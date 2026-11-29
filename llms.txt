@@ -19,6 +19,9 @@
 - [Command line](https://kindtechuk.github.io/uk-open-data/api/cli/index.md): `uk-open-data analysis run` on a file, without writing Python
 - [Connector for chat assistants](https://kindtechuk.github.io/uk-open-data/api/connector/index.md): the MCP server, its tools, and the rule that the assistant sees totals, never rows
 - [Data sources](https://kindtechuk.github.io/uk-open-data/api/data-sources/index.md): the APIs behind each loader and their quirks
+- [Contribute](https://kindtechuk.github.io/uk-open-data/contribute/index.md): the four ways to contribute, and the checks to run
+- [Add a data source](https://kindtechuk.github.io/uk-open-data/contribute/add-a-data-source/index.md): the template, steps and checklist for a new loader
+- [Add an analysis](https://kindtechuk.github.io/uk-open-data/contribute/add-an-analysis/index.md): the template, steps and checklist for a new analysis
 
 ## Examples
 

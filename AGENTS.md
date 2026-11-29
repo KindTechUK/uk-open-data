@@ -4,6 +4,8 @@ For anyone, person or agent, changing this repository. Follow these guidelines p
 
 The shared [contributing guide](https://github.com/KindTechUK/.github/blob/main/CONTRIBUTING.md) and [AI policy](https://github.com/KindTechUK/.github/blob/main/AI_POLICY.md) apply here. This file adds what is specific to this repository. Setup and commands are in [DEVELOPERS.md](DEVELOPERS.md).
 
+To add a data source or an analysis, follow its guide in [docs/contribute/](docs/contribute/index.md). Each has the template for the issue and the checklist a pull request is held to.
+
 ## Core Development Rules
 
 1. Package Management

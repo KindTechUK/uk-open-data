@@ -68,6 +68,8 @@ plugins:
         User Guide:
           - api/*.md
           - faq/README.md
+        Contribute:
+          - contribute/*.md
         Blog:
           - blog/*.md
 
@@ -101,6 +103,10 @@ nav:
     - Connector for chat assistants: api/connector.md
     - Data Sources: api/data-sources.md
     - Package FAQ: faq/README.md
+  - Contribute:
+    - Overview: contribute/index.md
+    - Add a data source: contribute/add-a-data-source.md
+    - Add an analysis: contribute/add-an-analysis.md
   - Blog:
     - blog/index.md
     - Introduction: blog/introduction.md
