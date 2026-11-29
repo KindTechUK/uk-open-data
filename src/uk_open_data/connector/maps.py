@@ -22,8 +22,8 @@ logger = logging.getLogger(__name__)
 Boundaries = Callable[[AnalysisResult], dict[str, Any]]
 """Gives the outlines of every area on a result's map, as GeoJSON."""
 
-MAP_VIEW_URI = "ui://kindtech/analysis-map.html"
-MAP_META_KEY = "kindtech/map"
+MAP_VIEW_URI = "ui://uk-open-data/analysis-map.html"
+MAP_META_KEY = "uk-open-data/map"
 # Above this the pictures are not sent: an answer should not carry megabytes.
 MAX_PICTURE_BYTES = 1_500_000
 # How long an answer waits for the outlines of its map. They usually come in a
@@ -229,7 +229,7 @@ MAP_VIEW = """\
 <p id="note">Waiting for the result.</p>
 <script>
 (() => {
-  const KEY = "kindtech/map";
+  const KEY = "uk-open-data/map";
   const layers = document.getElementById("layers");
   const map = document.getElementById("map");
   const note = document.getElementById("note");
@@ -319,7 +319,7 @@ MAP_VIEW = """\
     }).observe(document.documentElement);
 
   request("ui/initialize", {
-    appInfo: { name: "kindtech-analysis-map", version: "1" },
+    appInfo: { name: "uk-open-data-analysis-map", version: "1" },
     appCapabilities: { availableDisplayModes: ["inline"] },
     protocolVersion: "2026-01-26",
   }).then(
