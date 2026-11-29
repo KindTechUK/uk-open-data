@@ -927,6 +927,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#raises_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Raises
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1696,6 +1707,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#raises_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Raises
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1963,7 +1985,13 @@
 </tbody>
 </table>
 <h4 id="returns_1">Returns</h4>
-<p><code>list[dict]</code> — Field metadata from ArcGIS (name, type, alias, etc.).</p>
+<p><code>list[dict]</code> — Field metadata from ArcGIS (name, type, alias, etc.). The list
+is empty when no service matches.</p>
+<h4 id="raises_1">Raises</h4>
+<ul>
+<li><code>requests.RequestException</code> — If the service cannot be reached or answers
+  with an error. Earlier versions returned an empty list instead.</li>
+</ul>
 <hr />
 <h3 id="get_available_geography_types"><code>get_available_geography_types()</code></h3>
 <p>List all supported geography types.</p>
