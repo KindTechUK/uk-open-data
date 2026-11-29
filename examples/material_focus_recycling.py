@@ -103,7 +103,7 @@ def _(geodata_to_properties, load_geodata, load_ons, pd, run):
         ["geography_code", "geography_name", "LAT", "LONG"]
     ].dropna()
 
-    pop = load_ons(
+    _pop = load_ons(
         "population",
         geography_type="LAD",
         time="latest",
@@ -113,7 +113,7 @@ def _(geodata_to_properties, load_geodata, load_ons, pd, run):
         select=["geography_code", "obs_value"],
     ).rename(columns={"obs_value": "population"})
 
-    lads = geo.merge(pop, on="geography_code", how="inner").reset_index(drop=True)
+    lads = geo.merge(_pop, on="geography_code", how="inner").reset_index(drop=True)
     return geojson, lads
 
 
@@ -144,14 +144,14 @@ def _(lads, np):
     rng = np.random.default_rng(5)
     n_points = 300
 
-    lat = lads["LAT"].to_numpy()
-    lon = lads["LONG"].to_numpy()
+    _lat = lads["LAT"].to_numpy()
+    _lon = lads["LONG"].to_numpy()
     weights = lads["population"].to_numpy() / lads["population"].sum()
 
     # Points sit near population centres, with ~4-6km of jitter.
     idx = rng.choice(len(lads), size=n_points, replace=True, p=weights)
-    point_lat = lat[idx] + rng.normal(0.0, 0.04, n_points)
-    point_lon = lon[idx] + rng.normal(0.0, 0.06, n_points)
+    point_lat = _lat[idx] + rng.normal(0.0, 0.04, n_points)
+    point_lon = _lon[idx] + rng.normal(0.0, 0.06, n_points)
     return point_lat, point_lon, rng
 
 
@@ -182,11 +182,11 @@ def _(lads, np, point_lat, point_lon):
     speed_kmh = 40.0
     max_minutes = 20.0
 
-    lat = lads["LAT"].to_numpy()
-    lon = lads["LONG"].to_numpy()
+    _lat = lads["LAT"].to_numpy()
+    _lon = lads["LONG"].to_numpy()
     nearest_km = np.full(len(lads), np.inf)
     for plat, plon in zip(point_lat, point_lon, strict=False):
-        nearest_km = np.minimum(nearest_km, _haversine_km(lat, lon, plat, plon))
+        nearest_km = np.minimum(nearest_km, _haversine_km(_lat, _lon, plat, plon))
 
     travel = lads.copy()
     travel["nearest_km"] = nearest_km
@@ -196,10 +196,10 @@ def _(lads, np, point_lat, point_lon):
 
 @app.cell
 def _(mo, travel):
-    pop = travel["population"]
-    within_12 = pop[travel["travel_minutes"] <= 12].sum() / pop.sum()
+    _pop = travel["population"]
+    _within_12 = _pop[travel["travel_minutes"] <= 12].sum() / _pop.sum()
     mo.md(
-        f"**{within_12:.0%} of people** live in a LAD within a **12-minute** "
+        f"**{_within_12:.0%} of people** live in a LAD within a **12-minute** "
         f"trip of a recycling point (median LAD trip "
         f"**{travel['travel_minutes'].median():.0f} min**, max "
         f"**{travel['travel_minutes'].max():.0f} min**) — reproducing the "
@@ -330,12 +330,12 @@ def _(alt, behav):
 
 @app.cell
 def _(correlation, mo, travel):
-    pop = travel["population"]
-    within_12 = pop[travel["travel_minutes"] <= 12].sum() / pop.sum()
+    _pop = travel["population"]
+    _within_12 = _pop[travel["travel_minutes"] <= 12].sum() / _pop.sum()
     mo.md(f"""
     ## What this shows
 
-    - **Good baseline coverage**: ~**{within_12:.0%}** of people are within a
+    - **Good baseline coverage**: ~**{_within_12:.0%}** of people are within a
       12-minute trip of a recycling point — the study's headline that
       infrastructure is broadly accessible, with a long tail of harder-to-reach
       areas.
