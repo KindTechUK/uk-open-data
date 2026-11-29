@@ -7,9 +7,6 @@ own, and get figures you can check.
 [Questions and ideas](https://github.com/KindTechUK/uk-open-data/discussions) ·
 [Contribute](https://kindtechuk.github.io/uk-open-data/contribute/)
 
-[Billy: Discussions is off on every Kindtech repo today. Turn it on in
-uk-open-data before this merges, or this link leads nowhere.]
-
 <img src="https://kindte.ch/assets/analysis-deprivation-map.png" width="480"
 alt="Map of Lewisham and Greenwich. Each neighbourhood is shaded by how many
 people a charity reached there, from fewer than 5 to 50 or more.">
