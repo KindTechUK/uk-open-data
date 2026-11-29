@@ -61,31 +61,25 @@ uv run --group dev mkdocs build --strict
 ## Releases
 
 PyPI releases are published by `.github/workflows/release.yml` when a version tag
-such as `v0.2.0` is pushed. One tag publishes two projects: `uk-open-data`, and
-`kindtech`, the package's old name, which is built from `packaging/kindtech` and
-depends on the same version of `uk-open-data`.
+such as `v0.2.0` is pushed. A tag publishes one project, `uk-open-data`.
 
-Before tagging, set the same version in `pyproject.toml` and in
-`packaging/kindtech/pyproject.toml` (its own version and the version of
-`uk-open-data` it depends on), run `uv lock`, merge the change to `main`, and
-confirm CI passes. The workflow verifies that the tag matches both versions,
-builds and smoke-tests the distributions of both projects, generates
-attestations, and publishes through the `pypi` environment using Trusted
-Publishing, `uk-open-data` first. Do not upload distributions manually.
+Before tagging, set the version in `pyproject.toml`, run `uv lock`, merge the
+change to `main`, and confirm CI passes. The workflow verifies that the tag
+matches the version, builds and smoke-tests the wheel and source distribution,
+generates attestations, and publishes through the `pypi` environment using
+Trusted Publishing. Do not upload distributions manually.
 
-### Why is the old name a package of its own?
+### What happened to `kindtech`, the old name?
 
-Version 0.1.0 was published as `kindtech` and owns the `kindtech` folder in a
-person's environment. If `uk-open-data` shipped that folder too, upgrading
-`kindtech` with pip would install the new files and then remove them with the
-old version. So `uk-open-data` holds only `uk_open_data`, and the `kindtech`
-distribution holds the old import name.
+Version 0.1.0 was published as `kindtech`. That project stays on PyPI at 0.1.0
+and gets no new releases. `uk-open-data` holds only `uk_open_data`, so it never
+overwrites the `kindtech` folder an old install left behind.
 
-### Do the projects need separate PyPI registration?
+### What does PyPI need to accept a release?
 
-Each needs its own trusted publisher on PyPI. A pending publisher can create a
-project during its first trusted publish, so no priming upload is needed. A
-pending publisher does not reserve the project name before that first publish.
+The `uk-open-data` project has a trusted publisher that names this repository,
+the workflow `release.yml` and the environment `pypi`. A release from any other
+repository, workflow or environment is refused.
 
 ### Why test installed wheel and source distributions?
 
