@@ -165,8 +165,8 @@ def test_decile_from_rank_boundaries():
 def test_wales_official_domains(mock_rows):
     mock_rows.return_value = _WALES_ROWS
 
-    by_name = load_imd(nation="Wales")
-    by_code = load_imd(nation="W")
+    by_name = load_imd(nation="Wales", year=2019)
+    by_code = load_imd(nation="W", year=2019)
 
     assert list(by_name["geography_code"]) == list(by_code["geography_code"])
     assert by_name.loc[0, "geography_code"] == "W01000001"
@@ -365,9 +365,98 @@ def test_year_2025_scotland_raises_no_release():
         load_imd(nation="Scotland", year=2025)
 
 
-def test_year_2025_wales_pending():
-    with pytest.raises(ValueError, match="WIMD 2025"):
-        load_imd(nation="Wales", year=2025)
+# WIMD 2025 as StatsWales serves it: a long table, one row per area, measure
+# and domain. The last rows are a local authority and a quintile, which are
+# not read.
+_WIMD_2025_CSV = (
+    "Data values,Data description,Area code,Area name,Domain,Notes\n"
+    "1,Rank,W01000240,Rhyl West 2,WIMD,\n"
+    "1,Decile,W01000240,Rhyl West 2,WIMD,\n"
+    "3,Rank,W01000240,Rhyl West 2,Income,\n"
+    "1,Decile,W01000240,Rhyl West 2,Income,\n"
+    "12,Rank,W01000241,Rhyl West 3,WIMD,\n"
+    "1,Decile,W01000241,Rhyl West 3,WIMD,\n"
+    "1500,Rank,W01001741,Ely 5,WIMD,\n"
+    "8,Decile,W01001741,Ely 5,WIMD,\n"
+    "2,Rank,W06000004,Denbighshire,WIMD,Not available\n"
+    "1,Quintile,W01000240,Rhyl West 2,WIMD,\n"
+)
+# The dataset's list of areas: each local authority with its neighbourhoods.
+_WIMD_2025_FILTERS = (
+    '[{"factTableColumn": "Areacode_pub", "columnName": "Area name", "values": ['
+    '{"reference": "W06000004", "description": "Denbighshire", "children": ['
+    '{"reference": "W01000240", "description": "Rhyl West 2"},'
+    '{"reference": "W01000241", "description": "Rhyl West 3"}]},'
+    '{"reference": "W06000015", "description": "Cardiff", "children": ['
+    '{"reference": "W01001741", "description": "Ely 5"}]}]}]'
+)
+# Mid-2022 residents from Nomis, as it answers with the columns asked for.
+_WALES_RESIDENTS_CSV = (
+    '"GEOGRAPHY_CODE","OBS_VALUE"\n'
+    '"W01000240",1745\n'
+    '"W01000241",1602\n'
+    '"W01001741",2210\n'
+)
+
+
+def _statswales_and_nomis(url, **kwargs):
+    """Answer as StatsWales and Nomis would, by the address asked for."""
+    if "nomisweb" in url:
+        text = _WALES_RESIDENTS_CSV
+    elif url.endswith("/filters"):
+        text = _WIMD_2025_FILTERS
+    else:
+        text = _WIMD_2025_CSV
+    return mock.MagicMock(status_code=200, text=text)
+
+
+@mock.patch("uk_open_data._http.requests.get", side_effect=_statswales_and_nomis)
+def test_wales_2025_has_the_columns_england_has(mock_get):
+    wales = load_imd(nation="Wales")
+
+    # The columns England's 2025 index has that an analysis reads.
+    assert {
+        "geography_code",
+        "geography_name",
+        "lad_code",
+        "lad_name",
+        "imd_rank",
+        "imd_decile",
+        "population",
+        "nation",
+    } <= set(wales.columns)
+    assert list(wales["geography_code"]) == ["W01000240", "W01000241", "W01001741"]
+    rhyl = wales.iloc[0]
+    assert rhyl["geography_name"] == "Rhyl West 2"
+    assert (rhyl["lad_code"], rhyl["lad_name"]) == ("W06000004", "Denbighshire")
+    assert (rhyl["imd_rank"], rhyl["imd_decile"]) == (1, 1)
+    assert (rhyl["income_rank"], rhyl["income_decile"]) == (3, 1)
+    assert rhyl["population"] == 1745
+    assert rhyl["nation"] == "W"
+    ely = wales.iloc[2]
+    assert (ely["lad_name"], ely["imd_decile"], ely["population"]) == (
+        "Cardiff",
+        8,
+        2210,
+    )
+
+
+def test_wales_2025_can_be_kept_and_read_back():
+    with mock.patch(
+        "uk_open_data._http.requests.get", side_effect=_statswales_and_nomis
+    ):
+        fetched = load_imd(nation="Wales", year=2025)
+    keep_imd(fetched, "invented for a test.", year=2025, nation="Wales")
+    imd_api._CACHE.clear()
+
+    with mock.patch("uk_open_data._http.requests.get") as mock_get:
+        kept = load_imd(nation="Wales")
+
+    mock_get.assert_not_called()
+    assert list(kept["geography_code"]) == ["W01000240", "W01000241", "W01001741"]
+    assert list(kept["population"]) == [1745, 1602, 2210]
+    assert list(kept["lad_name"]) == ["Denbighshire", "Denbighshire", "Cardiff"]
+    assert kept_imd_note(2025, "Wales") == "invented for a test."
 
 
 def test_unknown_year_raises():

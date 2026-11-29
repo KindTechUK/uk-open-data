@@ -2,17 +2,17 @@
 
 Takes the postcodes of the people a charity helped (or counts already totalled
 by neighbourhood), places each in a 2021 Lower layer Super Output Area, and sets
-the result against the English Indices of Deprivation 2025.
+the result against the nation's own index of deprivation: the English
+Indices of Deprivation 2025, or the Welsh Index of Multiple Deprivation 2025.
+Each nation ranks only its own neighbourhoods, so a result covers one nation.
 """
 
 from __future__ import annotations
 
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from typing import Any
-
-import narwhals as nw
 
 import uk_open_data
 from uk_open_data.analyses._answers import (
@@ -23,7 +23,15 @@ from uk_open_data.analyses._answers import (
     shown_first,
     values,
 )
-from uk_open_data.analyses._inputs import is_blank
+from uk_open_data.analyses._deprivation import (
+    INDICES,
+    WALES,
+    YEAR,
+    Area,
+    Index,
+    areas_from,
+    nations_named,
+)
 from uk_open_data.analyses._labels import LABELS, said
 from uk_open_data.analyses._model import (
     Analysis,
@@ -57,6 +65,7 @@ from uk_open_data.analyses._privacy import (
 )
 from uk_open_data.analyses._steps import (
     HOW_TO_NAME_A_PLACE,
+    NATIONS,
     POSTCODE_LOOKUP,
     SUPPRESS_BELOW,
     Counted,
@@ -64,6 +73,7 @@ from uk_open_data.analyses._steps import (
     Trail,
     before_rounding,
     find_postcodes,
+    nations_label,
     note_neighbourhood_counts,
     note_placed,
     percent,
@@ -73,7 +83,6 @@ from uk_open_data.analyses._steps import (
     use_postcode_table,
     which_entries,
 )
-from uk_open_data.analyses.sources import IOD_2025, kept_copy
 from uk_open_data.imd import imd_path, kept_imd_note, load_imd
 
 ANALYSIS_ID = "reach-deprivation"
@@ -91,10 +100,9 @@ LARGE_SHARE_OUTSIDE = 0.2
 DECILES = tuple(range(1, 11))
 MOST_DEPRIVED = (0, 1)  # positions of deciles 1 and 2
 ELSEWHERE = tuple(range(2, 10))  # positions of deciles 3 to 10
-ENGLAND = "England"
-# The first character of a neighbourhood code in Wales, Scotland and Northern
-# Ireland (W01, S01, and 95 or N for Northern Ireland).
-OTHER_NATIONS = ("W", "S", "N", "9")
+# The nation of a neighbourhood code, by its first character: E01, W01, S01,
+# and 95 or N for Northern Ireland.
+NATION_OF_CODE = {"E": "E", "W": "W", "S": "S", "N": "N", "9": "N"}
 
 INFO = AnalysisInfo(
     id=ANALYSIS_ID,
@@ -102,7 +110,8 @@ INFO = AnalysisInfo(
     question="Are we reaching people in the most deprived neighbourhoods?",
     summary=(
         "Places the people you helped in their neighbourhoods and shows how "
-        "many live in the most deprived parts of England. It also compares "
+        "many live in the most deprived parts of England, or of Wales. It also "
+        "compares "
         "your reach in the most deprived neighbourhoods of your area with your "
         "reach in the rest of it."
     ),
@@ -149,8 +158,9 @@ INFO = AnalysisInfo(
             label=LABELS["catchment"],
             description=(
                 "The area you serve: a list of local authority names or codes, "
-                "or 'England'. Left empty, the analysis uses the local authorities "
-                "where most of your people live."
+                "or 'England' or 'Wales'. Left empty, the analysis uses the local "
+                "authorities where most of your people live. The area is in one "
+                "nation, because each nation has its own index."
             ),
             default=None,
         ),
@@ -165,17 +175,22 @@ INFO = AnalysisInfo(
             default=0.05,
         ),
     ),
-    coverage="England",
+    coverage="England and Wales",
 )
 
-CAVEATS = (
-    "Deprivation is measured for neighbourhoods, not people. Someone who lives "
-    "in a deprived neighbourhood is not necessarily deprived, and the reverse.",
-    "Deciles rank neighbourhoods within England only. They cannot be compared "
-    "with the indices for Wales, Scotland or Northern Ireland.",
-    "Reach per 1,000 uses all residents of all ages. If you serve one group, "
-    "such as older people, the true reach among that group is higher.",
-)
+
+def _caveats(index: Index) -> tuple[str, ...]:
+    """What the figures cannot say, for the nation the result covers."""
+    others = nations_label((n for n in NATIONS if n != index.nation), "or")
+    return (
+        "Deprivation is measured for neighbourhoods, not people. Someone who "
+        "lives in a deprived neighbourhood is not necessarily deprived, and the "
+        "reverse.",
+        f"Deciles rank neighbourhoods within {index.name} only. They cannot be "
+        f"compared with the indices for {others}.",
+        "Reach per 1,000 uses all residents of all ages. If you serve one "
+        "group, such as older people, the true reach among that group is higher.",
+    )
 
 
 DECILE_CHART = Chart(
@@ -187,20 +202,8 @@ DECILE_CHART = Chart(
         ChartSeries("share_of_people", "Your people", "percent"),
         ChartSeries("share_of_residents", "Residents of the area", "percent"),
     ),
-    note="Decile 1 is the most deprived tenth of neighbourhoods in England.",
+    note="Decile 1 is the most deprived tenth of neighbourhoods in the nation.",
 )
-
-
-@dataclass(frozen=True)
-class _Area:
-    """One neighbourhood from the deprivation index."""
-
-    code: str
-    name: str
-    lad_code: str
-    lad_name: str
-    decile: int
-    residents: float
 
 
 @dataclass(frozen=True)
@@ -210,12 +213,13 @@ class _Catchment:
     lad_codes: frozenset[str]
     names: tuple[str, ...]
     reason: str
+    country: str
     whole_country: bool = False
 
     @property
     def label(self) -> str:
         """The catchment in words."""
-        return ENGLAND if self.whole_country else ", ".join(self.names)
+        return self.country if self.whole_country else ", ".join(self.names)
 
 
 def run(analysis_input: AnalysisInput) -> AnalysisResult:
@@ -234,11 +238,11 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
         given = read_neighbourhood_counts(
             analysis_input.values["lsoa_code"], analysis_input.values["count"]
         )
-    areas, kept_note = _load_areas(trail)
-    located = _keep_english(given.counts, areas, threshold)
-    catchment = _choose_catchment(
-        located, areas, analysis_input.options.get("catchment"), min_share
-    )
+    wanted = analysis_input.options.get("catchment")
+    index = _choose_index(wanted, given.counts)
+    areas, kept_note = _load_areas(index, trail)
+    located = _keep_in_index(given.counts, areas, threshold, index)
+    catchment = _choose_catchment(located, areas, wanted, min_share, index)
     in_catchment = _keep_catchment(located, areas, catchment, threshold)
     # Nothing that counts people is written until the totals that would give
     # away a few people left out are known.
@@ -257,27 +261,29 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     else:
         note_neighbourhood_counts(given, trail, privacy)
     _note_kept_index(kept_note, trail)
-    _note_english(given.counts, located, privacy, trail)
+    _note_in_index(given.counts, located, privacy, trail, index, threshold)
     _note_catchment(located, in_catchment, catchment, privacy, trail)
 
     people = _by_decile(in_catchment, areas)
     residents = _residents_by_decile(areas, catchment)
     hide = cells_to_hide(people, threshold, groups=(MOST_DEPRIVED, ELSEWHERE))
     tables = [
-        _decile_table(people, residents, hide, trail),
+        _decile_table(people, residents, hide, trail, index),
         _authority_table(located, areas, catchment, privacy, trail),
     ]
     map_spec = None
     if catchment.whole_country:
         trail.warnings.append(
             "No map was made because the area you serve is the whole of "
-            f"England. Name local authorities in {said('catchment')} to get "
+            f"{index.name}. Name local authorities in {said('catchment')} to get "
             "one."
         )
     else:
         tables.append(_neighbourhood_table(in_catchment, areas, catchment, threshold))
-        map_spec = _map_spec(threshold)
-    figures = _figures(given.supplied, n_located, people, residents, hide, privacy)
+        map_spec = _map_spec(threshold, index)
+    figures = _figures(
+        given.supplied, n_located, people, residents, hide, privacy, index
+    )
     trail.hidden += sum(figure.suppressed for figure in figures)
     trail.working.append(
         Step(
@@ -300,14 +306,20 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
         tables=tuple(tables),
         map=map_spec,
         working=tuple(trail.working),
-        choices=(*trail.choices, *_choices(catchment, threshold)),
+        choices=(*trail.choices, *_choices(catchment, threshold, index)),
         checks=_checks(analysis_input.mode.name, catchment),
-        caveats=CAVEATS,
+        caveats=_caveats(index),
         warnings=tuple(trail.warnings),
         sources=tuple(trail.sources),
         privacy=_privacy(threshold, trail),
-        charts=(DECILE_CHART,),
-        answer=_answer(figures, catchment.whole_country),
+        charts=(
+            replace(
+                DECILE_CHART,
+                note="Decile 1 is the most deprived tenth of neighbourhoods in "
+                f"{index.name}.",
+            ),
+        ),
+        answer=_answer(figures, catchment.whole_country, index),
         key_figures=shown_first(figures, KEY_FIGURES),
     )
 
@@ -318,8 +330,37 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
 # --- deprivation -----------------------------------------------------------
 
 
-def _load_areas(trail: Trail) -> tuple[dict[str, _Area], str | None]:
-    """Load the deprivation index as one record per neighbourhood.
+def _choose_index(wanted: Any, counts: Counter[str]) -> Index:
+    """Choose the nation whose index the result reads.
+
+    It is the nation of the area served, when the area names places. Otherwise
+    it is the nation where most people were placed: England when as many are
+    in Wales.
+
+    Raises:
+        AnalysisInputError: If the area served names places in both nations.
+    """
+    items = [wanted] if isinstance(wanted, str) else wanted
+    named = set()
+    if isinstance(items, list | tuple):
+        named = nations_named(item for item in items if isinstance(item, str))
+    if len(named) > 1:
+        msg = (
+            f"{said('catchment')} names places in England and in Wales. Each "
+            "nation has its own index of deprivation, so name places in one "
+            "nation and run the analysis again for the other."
+        )
+        raise AnalysisInputError(msg, option="catchment")
+    if named:
+        return INDICES[named.pop()]
+    placed: Counter[str] = Counter()
+    for code, n in counts.items():
+        placed[NATION_OF_CODE.get(code[:1].upper(), "")] += n
+    return WALES if placed["W"] > placed["E"] else INDICES["E"]
+
+
+def _load_areas(index: Index, trail: Trail) -> tuple[dict[str, Area], str | None]:
+    """Load a nation's index as one record per neighbourhood.
 
     The index is read from a copy kept on this machine when there is one (see
     :func:`uk_open_data.imd.keep_imd`), and the result then says so.
@@ -329,43 +370,21 @@ def _load_areas(trail: Trail) -> tuple[dict[str, _Area], str | None]:
         machine, or None when the index was downloaded. The working says so
         later, with :func:`_note_kept_index`, after the rows that were read.
     """
-    kept = imd_path(2025) is not None
+    kept = imd_path(YEAR, index.name) is not None
     try:
-        loaded = load_imd(nation=ENGLAND, year=2025)
-        note = kept_imd_note(2025)
+        loaded = load_imd(nation=index.name, year=YEAR)
+        note = kept_imd_note(YEAR, index.name)
     except ValueError as error:
         if not kept:
             raise
+        how = "()" if index.nation == "E" else f"({YEAR}, {index.name!r})"
         msg = (
             "The deprivation index kept on this machine could not be read. "
-            "Fetch it again with uk_open_data.imd.download_imd()."
+            f"Fetch it again with uk_open_data.imd.download_imd{how}."
         )
         raise AnalysisInputError(msg) from error
-    trail.sources.append(IOD_2025 if note is None else kept_copy(IOD_2025, note))
-    frame = nw.from_native(loaded, eager_only=True)
-    names = (
-        "geography_code",
-        "geography_name",
-        "lad_code",
-        "lad_name",
-        "imd_decile",
-        "population",
-    )
-    columns = [frame[name].to_list() for name in names]
-    areas = {
-        str(code): _Area(
-            code=str(code),
-            name=str(name),
-            lad_code=str(lad_code),
-            lad_name=str(lad_name),
-            decile=int(decile),
-            residents=0.0 if is_blank(residents) else float(residents),
-        )
-        for code, name, lad_code, lad_name, decile, residents in zip(
-            *columns, strict=True
-        )
-    }
-    return areas, note
+    trail.sources.extend(index.cite(note))
+    return areas_from(loaded), note
 
 
 def _note_kept_index(note: str | None, trail: Trail) -> None:
@@ -383,39 +402,74 @@ def _note_kept_index(note: str | None, trail: Trail) -> None:
     )
 
 
-def _keep_english(
-    counts: Counter[str], areas: dict[str, _Area], threshold: int
+def _keep_in_index(
+    counts: Counter[str], areas: dict[str, Area], threshold: int, index: Index
 ) -> dict[str, int]:
     """Keep the people placed in a neighbourhood the index covers.
 
-    Nothing is written yet: see :func:`_note_english`.
+    Nothing is written yet: see :func:`_note_in_index`.
     """
     located = {code: n for code, n in counts.items() if code in areas and n > 0}
     n_located = sum(located.values())
     if n_located < threshold:
         outside = sum(counts.values()) - n_located
-        elsewhere = sum(
-            n for code, n in counts.items() if code[:1].upper() in OTHER_NATIONS
+        elsewhere = _in_other_nations(counts, index)
+        raise AnalysisInputError(
+            _too_few_placed(outside, sum(elsewhere.values()), threshold, index)
+            + _run_again(elsewhere, threshold)
         )
-        raise AnalysisInputError(_too_few_placed(outside, elsewhere, threshold))
     return located
 
 
-def _note_english(
-    counts: Counter[str], located: dict[str, int], privacy: LeftOut, trail: Trail
+def _in_other_nations(counts: Counter[str], index: Index) -> Counter[str]:
+    """People placed in each nation other than the one the index covers."""
+    elsewhere: Counter[str] = Counter()
+    for code, n in counts.items():
+        nation = NATION_OF_CODE.get(code[:1].upper())
+        if nation is not None and nation != index.nation:
+            elsewhere[nation] += n
+    return elsewhere
+
+
+def _run_again(elsewhere: Counter[str], threshold: int) -> str:
+    """Say how to measure the people in the other nation an index covers.
+
+    It is said only when they are too many to point at anyone, and gives no
+    count of them.
+    """
+    other = next(
+        (index for nation, index in INDICES.items() if elsewhere[nation] >= threshold),
+        None,
+    )
+    if other is None:
+        return ""
+    return (
+        f" To measure the people placed in {other.name} against the "
+        f"{other.adjective} index, set {said('catchment')} to '{other.name}'."
+    )
+
+
+def _note_in_index(
+    counts: Counter[str],
+    located: dict[str, int],
+    privacy: LeftOut,
+    trail: Trail,
+    index: Index,
+    threshold: int,
 ) -> None:
     """Write how many people were placed in a neighbourhood the index covers."""
     n_located = sum(located.values())
     total = sum(counts.values())
     outside = sentence_case(privacy.count(total - n_located))
     detail = (
-        f"{outside} people live outside England or have a code the index does not list."
+        f"{outside} people live outside {index.name} or have a code the index "
+        "does not list."
     )
     if privacy.total(n_located) is not None:
         detail = (
             f"{n_located} people live in a neighbourhood covered by the "
-            f"English Indices of Deprivation 2025. {outside} live outside "
-            "England or have a code the index does not list."
+            f"{index.title}. {outside} live outside {index.name} or have a code "
+            "the index does not list."
         )
     trail.working.append(
         Step(
@@ -427,43 +481,46 @@ def _note_english(
     )
     if total - n_located:
         trail.warnings.append(
-            f"{outside} people were placed outside England, or in a "
-            "neighbourhood code the 2025 index does not list (for example a "
-            "2011 code). This analysis covers England only, so they are left out."
+            f"{outside} people were placed outside {index.name}, or in a "
+            f"neighbourhood code the {YEAR} index does not list (for example a "
+            f"2011 code). This result covers {index.name} only, so they are left "
+            "out." + _run_again(_in_other_nations(counts, index), threshold)
         )
 
 
-def _too_few_placed(outside: int, elsewhere: int, threshold: int) -> str:
+def _too_few_placed(outside: int, elsewhere: int, threshold: int, index: Index) -> str:
     """Say why too few people could be placed: few were given, or few fitted."""
     if outside < threshold:
         return (
-            f"Fewer than {threshold} people could be placed in an English "
-            "neighbourhood, which is too few to give figures that do not "
-            "point at individuals."
+            f"Fewer than {threshold} people could be placed in "
+            f"{index.a_neighbourhood}, which is too few to give figures that do "
+            "not point at individuals."
         )
     if elsewhere >= threshold:
+        others = nations_label((n for n in NATIONS if n != index.nation), "or")
         return (
-            f"{elsewhere} people live in Wales, Scotland or Northern Ireland. "
-            "This analysis covers England only, because each nation has its "
-            "own index of deprivation, so too few are left to give figures."
+            f"{elsewhere} people live in {others}. This result covers "
+            f"{index.name} only, because each nation has its own index of "
+            "deprivation, so too few are left to give figures."
         )
     return (
-        f"{outside} people are outside England, or in a neighbourhood the 2025 "
-        "index does not list, so too few are left to give figures. Check the "
-        "places in your data: a neighbourhood must be given by its 2021 code, "
-        "which starts with E01."
+        f"{outside} people are outside {index.name}, or in a neighbourhood the "
+        f"{YEAR} index does not list, so too few are left to give figures. Check "
+        "the places in your data: a neighbourhood must be given by its 2021 "
+        f"code, which starts with {index.nation}01."
     )
 
 
 def _choose_catchment(
     located: dict[str, int],
-    areas: dict[str, _Area],
+    areas: dict[str, Area],
     wanted: Any,
     min_share: float,
+    index: Index,
 ) -> _Catchment:
     """Work out the area served, from the option or from where people live."""
     if wanted is not None:
-        return _named_catchment(wanted, areas)
+        return _named_catchment(wanted, areas, index)
     per_authority: Counter[str] = Counter()
     for code, n in located.items():
         per_authority[areas[code].lad_code] += n
@@ -472,12 +529,13 @@ def _choose_catchment(
     if not chosen:
         return _Catchment(
             lad_codes=frozenset(),
-            names=(ENGLAND,),
+            names=(index.name,),
             reason=(
                 "No local authority holds as much as "
                 f"{min_share:.0%} of the people located, so the whole of "
-                "England is used."
+                f"{index.name} is used."
             ),
+            country=index.name,
             whole_country=True,
         )
     lad_names = _authority_names(areas)
@@ -488,10 +546,11 @@ def _choose_catchment(
             f"Each of these local authorities holds at least {min_share:.0%} "
             "of the people located."
         ),
+        country=index.name,
     )
 
 
-def _named_catchment(wanted: Any, areas: dict[str, _Area]) -> _Catchment:
+def _named_catchment(wanted: Any, areas: dict[str, Area], index: Index) -> _Catchment:
     """Turn the catchment option into a set of local authorities."""
     items = [wanted] if isinstance(wanted, str) else wanted
     if (
@@ -501,15 +560,16 @@ def _named_catchment(wanted: Any, areas: dict[str, _Area]) -> _Catchment:
     ):
         msg = (
             f"{said('catchment')} must be a local authority name or code, a "
-            "list of them, or 'England'."
+            "list of them, or 'England' or 'Wales'."
         )
         raise AnalysisInputError(msg, option="catchment")
     cleaned = [item.strip() for item in items]
-    if [item.lower() for item in cleaned] == [ENGLAND.lower()]:
+    if [item.lower() for item in cleaned] == [index.name.lower()]:
         return _Catchment(
             lad_codes=frozenset(),
-            names=(ENGLAND,),
-            reason="You gave the whole of England as the area.",
+            names=(index.name,),
+            reason=f"You gave the whole of {index.name} as the area.",
+            country=index.name,
             whole_country=True,
         )
     lad_names = _authority_names(areas)
@@ -522,8 +582,9 @@ def _named_catchment(wanted: Any, areas: dict[str, _Area]) -> _Catchment:
     ]
     if unknown:
         msg = (
-            f"These entries in {said('catchment')} are not English local "
-            f"authorities in the 2025 index: {which_entries(unknown, len(cleaned))}. "
+            f"These entries in {said('catchment')} are not {index.adjective} "
+            f"local authorities in the {YEAR} index: "
+            f"{which_entries(unknown, len(cleaned))}. "
             f"{HOW_TO_NAME_A_PLACE}"
         )
         raise AnalysisInputError(msg, option="catchment")
@@ -532,22 +593,23 @@ def _named_catchment(wanted: Any, areas: dict[str, _Area]) -> _Catchment:
         lad_codes=frozenset(chosen),
         names=tuple(lad_names[lad] for lad in chosen),
         reason="You gave the area.",
+        country=index.name,
     )
 
 
-def _authority_names(areas: dict[str, _Area]) -> dict[str, str]:
+def _authority_names(areas: dict[str, Area]) -> dict[str, str]:
     """Return local authority code to name for every authority in the index."""
     return {area.lad_code: area.lad_name for area in areas.values()}
 
 
-def _inside(area: _Area, catchment: _Catchment) -> bool:
+def _inside(area: Area, catchment: _Catchment) -> bool:
     """Return True when a neighbourhood is in the catchment."""
     return catchment.whole_country or area.lad_code in catchment.lad_codes
 
 
 def _keep_catchment(
     located: dict[str, int],
-    areas: dict[str, _Area],
+    areas: dict[str, Area],
     catchment: _Catchment,
     threshold: int,
 ) -> dict[str, int]:
@@ -599,7 +661,7 @@ def _note_catchment(
         )
 
 
-def _by_decile(counts: dict[str, int], areas: dict[str, _Area]) -> list[int]:
+def _by_decile(counts: dict[str, int], areas: dict[str, Area]) -> list[int]:
     """Total people by deprivation decile, most deprived first."""
     totals = [0] * len(DECILES)
     for code, n in counts.items():
@@ -607,7 +669,7 @@ def _by_decile(counts: dict[str, int], areas: dict[str, _Area]) -> list[int]:
     return totals
 
 
-def _residents_by_decile(areas: dict[str, _Area], catchment: _Catchment) -> list[float]:
+def _residents_by_decile(areas: dict[str, Area], catchment: _Catchment) -> list[float]:
     """Total catchment residents by deprivation decile, most deprived first."""
     totals = [0.0] * len(DECILES)
     for area in areas.values():
@@ -625,7 +687,11 @@ def _per_1000(people: int, residents: float) -> float | None:
 
 
 def _decile_table(
-    people: list[int], residents: list[float], hide: list[bool], trail: Trail
+    people: list[int],
+    residents: list[float],
+    hide: list[bool],
+    trail: Trail,
+    index: Index,
 ) -> Table:
     """People, residents and reach by deprivation decile, in the catchment."""
     total = sum(people)
@@ -650,7 +716,7 @@ def _decile_table(
             title="Counted people and residents by deprivation decile",
             detail=(
                 "Decile 1 is the most deprived tenth of neighbourhoods in "
-                "England and decile 10 the least. For each decile, the people "
+                f"{index.name} and decile 10 the least. For each decile, the people "
                 "you reached in the area you serve were set against everyone who "
                 "lives in its neighbourhoods of that decile (mid-2022 "
                 "population)."
@@ -677,7 +743,7 @@ def _decile_table(
 
 def _authority_table(
     located: dict[str, int],
-    areas: dict[str, _Area],
+    areas: dict[str, Area],
     catchment: _Catchment,
     privacy: LeftOut,
     trail: Trail,
@@ -762,7 +828,7 @@ def _authority_table(
 
 def _neighbourhood_table(
     in_catchment: dict[str, int],
-    areas: dict[str, _Area],
+    areas: dict[str, Area],
     catchment: _Catchment,
     threshold: int,
 ) -> Table:
@@ -800,7 +866,7 @@ def _neighbourhood_table(
     )
 
 
-def _map_spec(threshold: int) -> MapSpec:
+def _map_spec(threshold: int, index: Index) -> MapSpec:
     """Describe the map of the catchment."""
     return MapSpec(
         title="Deprivation and people reached, by neighbourhood",
@@ -814,7 +880,7 @@ def _map_spec(threshold: int) -> MapSpec:
                 label="Deprivation decile",
                 value_column="imd_decile",
                 kind="sequential",
-                note="1 is the most deprived tenth of neighbourhoods in England.",
+                note=f"1 is the most deprived tenth of neighbourhoods in {index.name}.",
                 categories=DECILES,
                 emphasis="low",
             ),
@@ -843,13 +909,14 @@ def _figures(
     residents: list[float],
     hide: list[bool],
     privacy: LeftOut,
+    index: Index,
 ) -> list[Figure]:
     """Build the headline figures."""
     threshold = privacy.threshold
     figures = [
         privacy.figure("people_supplied", "People in the data you gave", supplied),
         privacy.figure(
-            "people_located", "People placed in an English neighbourhood", located
+            "people_located", f"People placed in {index.a_neighbourhood}", located
         ),
         Figure(
             "people_in_catchment",
@@ -861,7 +928,7 @@ def _figures(
         _share_figure(
             "share_most_deprived_10",
             "Share of your people in the area you serve who live in the 10% "
-            "most deprived neighbourhoods in England",
+            f"most deprived neighbourhoods in {index.name}",
             people,
             hide,
             (0,),
@@ -870,7 +937,7 @@ def _figures(
         _share_figure(
             "share_most_deprived_20",
             "Share of your people in the area you serve who live in the 20% "
-            "most deprived neighbourhoods in England",
+            f"most deprived neighbourhoods in {index.name}",
             people,
             hide,
             MOST_DEPRIVED,
@@ -879,14 +946,14 @@ def _figures(
         Figure(
             "catchment_share_most_deprived_20",
             "Share of residents of the area you serve who live in the 20% "
-            "most deprived neighbourhoods in England",
+            f"most deprived neighbourhoods in {index.name}",
             percent(sum(residents[:2]), sum(residents)),
             "percent",
             note="The comparison for the share of your people.",
             exact=before_rounding(sum(residents[:2]), sum(residents)),
         ),
     ]
-    return figures + _reach_figures(people, hide, residents, threshold)
+    return figures + _reach_figures(people, hide, residents, threshold, index)
 
 
 def _share_figure(
@@ -918,14 +985,18 @@ def _share_figure(
 
 
 def _reach_figures(
-    people: list[int], hide: list[bool], residents: list[float], threshold: int
+    people: list[int],
+    hide: list[bool],
+    residents: list[float],
+    threshold: int,
+    index: Index,
 ) -> list[Figure]:
     """Reach per 1,000 in the most deprived fifth and in the rest."""
     groups = (
         (
             "reach_per_1000_most_deprived_20",
             "People reached per 1,000 residents in the neighbourhoods of the "
-            "area you serve that are among the 20% most deprived in England",
+            f"area you serve that are among the 20% most deprived in {index.name}",
             MOST_DEPRIVED,
         ),
         (
@@ -981,30 +1052,30 @@ def _reach_figure(
 # --- what the person needs to know -----------------------------------------
 
 
-def _answer(figures: list[Figure], whole_country: bool) -> str:
+def _answer(figures: list[Figure], whole_country: bool, index: Index) -> str:
     """Say whether the charity reaches the most deprived neighbourhoods."""
     shown = values(figures)
     ours = shown["share_most_deprived_20"]
     theirs = shown["catchment_share_most_deprived_20"]
-    area = ENGLAND if whole_country else AREA
+    area = index.name if whole_country else AREA
     if not theirs:
         return (
             f"No neighbourhood in {area} is among the 20% most deprived in "
-            "England, so none of your people there live in one."
+            f"{index.name}, so none of your people there live in one."
         )
     if ours is None:
         return (
             f"Of everyone who lives in {area}, {number(theirs)}% live in the 20% "
-            "most deprived neighbourhoods in England. The share of your people "
+            f"most deprived neighbourhoods in {index.name}. The share of your people "
             f"who do is {HIDDEN}."
         ) + _left_out(shown)
     verdict = "in line with"
     if ours != theirs:
         verdict = "more than" if ours > theirs else "less than"
-    again = ENGLAND if whole_country else "that area"
+    again = index.name if whole_country else "that area"
     return (
         f"Of your people in {area}, {number(ours)}% live in the 20% most "
-        f"deprived neighbourhoods in England. Of everyone who lives in {again}, "
+        f"deprived neighbourhoods in {index.name}. Of everyone who lives in {again}, "
         f"{number(theirs)}% do, so you reach those neighbourhoods {verdict} "
         "their share."
     ) + _left_out(shown)
@@ -1027,14 +1098,14 @@ def _left_out(shown: dict[str, Any]) -> str:
     )
 
 
-def _choices(catchment: _Catchment, threshold: int) -> tuple[Choice, ...]:
+def _choices(catchment: _Catchment, threshold: int, index: Index) -> tuple[Choice, ...]:
     """List the choices the analysis made."""
     return (
         Choice(
             id="deprivation_measure",
             label="Measure of deprivation",
-            value="English Indices of Deprivation 2025, overall index",
-            reason="It is the current official measure for England.",
+            value=f"{index.title}, overall index",
+            reason=f"It is the current official measure for {index.name}.",
         ),
         Choice(
             id="most_deprived",

@@ -95,10 +95,11 @@ Use this only when comparing areas in different nations; its `imd_rank` /
 `imd_decile` are the UK re-ranking, not a nation's official figures (those are
 in `nation_decile`, or use the single-nation calls above).
 
-## Keeping the English index on this machine
+## Keeping an index on this machine
 
 `load_imd(nation="England")` downloads the published file from gov.uk the
-first time a program asks for it. To run with no download, keep a copy in the
+first time a program asks for it, and `load_imd(nation="Wales")` asks
+StatsWales and Nomis. To run with no download, keep a copy in the
 data folder, the same one that holds the
 [postcode table](postcodes.md#looking-up-postcodes-on-this-machine):
 
@@ -117,8 +118,11 @@ at least `geography_code`, `geography_name`, `lad_code`, `lad_name`,
 `imd_decile` and `population`. Columns you leave out come back empty. The
 `note` says where the figures came from, and `kept_imd_note()` reads it back.
 
-Pass `year=2019` to any of these for the 2019 index. Only the English index
-can be kept. A `url` given to `load_imd` is always downloaded.
+Pass `year=2019` to any of these for the 2019 English index. Pass
+`nation="Wales"` for the Welsh 2025 index, such as
+`download_imd(2025, "Wales")`. Only these can be kept: the English index of
+2019 or 2025, and the Welsh index of 2025. A `url` given to `load_imd` is
+always downloaded.
 
 ## Joining to boundaries and statistics
 

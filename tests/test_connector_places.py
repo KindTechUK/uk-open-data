@@ -7,6 +7,7 @@ the tests are isolated and repeatable.
 import json
 
 import connector_fakes as fakes
+import pandas as pd
 import pytest
 import requests
 
@@ -14,6 +15,56 @@ from uk_open_data.connector import describe_place, places
 from uk_open_data.postcodes import offline
 
 pytestmark = pytest.mark.usefixtures("england")
+
+_WALES_DOMAINS = (
+    "income",
+    "employment",
+    "health",
+    "education",
+    "access",
+    "housing",
+    "community_safety",
+    "physical_environment",
+)
+
+
+def _welsh(code, name, lad_code, lad_name, rank, decile, population) -> dict:
+    """One invented Welsh neighbourhood, every domain at its overall decile."""
+    row = {
+        "geography_code": code,
+        "geography_name": name,
+        "lad_code": lad_code,
+        "lad_name": lad_name,
+        "imd_rank": rank,
+        "imd_decile": decile,
+        "population": population,
+        "nation": "W",
+    }
+    for domain in _WALES_DOMAINS:
+        row[f"{domain}_rank"] = rank
+        row[f"{domain}_decile"] = decile
+    return row
+
+
+# Invented figures for three real Welsh neighbourhoods in two local authorities.
+WALES = pd.DataFrame(
+    [
+        _welsh("W01001741", "Ely 5", "W06000015", "Cardiff", 3, 1, 2000),
+        _welsh("W01001742", "Ely 6", "W06000015", "Cardiff", 1500, 8, 1800),
+        _welsh("W01000240", "Rhyl West 2", "W06000004", "Denbighshire", 1, 1, 1745),
+    ]
+)
+
+
+@pytest.fixture
+def with_wales(england: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Serve the small England, and the small Wales when Wales is asked for."""
+    places.clear_cache()
+
+    def load_imd(nation: str, year: int) -> pd.DataFrame:
+        return WALES.copy() if nation == "Wales" else fakes.england_frame()
+
+    monkeypatch.setattr(places, "load_imd", load_imd)
 
 
 def _figure(answer: dict, figure_id: str) -> object:
@@ -120,39 +171,36 @@ def test_unknown_neighbourhood_code() -> None:
     assert describe_place("E01999999")["status"] == "not_found"
 
 
-@pytest.mark.parametrize("code", ["W01000001", "S01006506", "N00000001", "W06000015"])
+@pytest.mark.parametrize("code", ["S01006506", "N00000001"])
 def test_other_nations_are_not_covered(code: str) -> None:
     assert describe_place(code)["status"] == "not_covered"
 
 
+@pytest.mark.usefixtures("with_wales")
 @pytest.mark.parametrize(
-    "name",
-    [
-        "Cardiff",
-        "cardiff council",
-        "City of Cardiff Council",
-        "Anglesey",
-        "Rhondda Cynon Taf",
-        "Vale of Glamorgan",
-        "Newport",
-    ],
+    "name", ["Cardiff", "cardiff council", "City of Cardiff Council", "W06000015"]
 )
-def test_a_welsh_council_is_not_covered_and_the_answer_says_why(name: str) -> None:
+def test_a_welsh_council_is_described_from_the_welsh_index(name: str) -> None:
     answer = describe_place(name)
 
-    assert answer["status"] == "not_covered"
-    assert "in Wales" in answer["message"]
-    assert "analyses that cover England and Wales" in answer["message"]
-
-
-@pytest.mark.parametrize("code", ["W06000015", "W01000001"])
-def test_a_welsh_code_says_it_is_in_wales(code: str) -> None:
-    assert "in Wales" in describe_place(code)["message"]
+    assert answer["status"] == "found"
+    assert answer["place"]["code"] == "W06000015"
+    assert answer["place"]["coverage"] == "Wales"
+    assert [source["id"] for source in answer["sources"]] == [
+        "wimd-2025",
+        "nomis-nm_2014_1",
+    ]
+    assert _figure(answer, "share_neighbourhoods_most_deprived_20") == 50.0
+    # 2,000 + 1,745 of Wales's 5,545 residents live in deciles 1 and 2.
+    assert _figure(answer, "wales_share_residents_most_deprived_20") == 67.5
+    assert "Deciles compare neighbourhoods across Wales only." in " ".join(
+        answer["caveats"]
+    )
 
 
 @pytest.mark.parametrize("code", ["S01006506", "N00000001"])
 def test_another_nations_code_does_not_say_wales(code: str) -> None:
-    assert "Wales" not in describe_place(code)["message"]
+    assert "in Wales" not in describe_place(code)["message"]
 
 
 @pytest.mark.parametrize("name", ["Atlantis", "Edinburgh", "the", "council"])
@@ -203,7 +251,7 @@ def test_a_street_address_is_not_accepted_or_looked_up(
     assert answer == {
         "status": "not_accepted",
         "message": places.ADDRESS,
-        "coverage": "England",
+        "coverage": "England and Wales",
     }
     assert "Do not send an address" in places.ADDRESS
 
@@ -329,8 +377,15 @@ class TestWithAPostcodeTable:
         ]
         assert answer["privacy"]["sent_to_third_parties"] == []
 
-    def test_welsh_postcode_district_is_not_covered(self) -> None:
-        assert describe_place("CF10")["status"] == "not_covered"
+    @pytest.mark.usefixtures("with_wales")
+    def test_welsh_postcode_district_is_described_from_the_welsh_index(
+        self,
+    ) -> None:
+        answer = describe_place("CF10")
+
+        assert answer["status"] == "found"
+        assert answer["place"]["name"] == "Cardiff"
+        assert answer["sources"][0]["id"] == "wimd-2025"
 
     def test_unknown_postcode_district(self) -> None:
         assert describe_place("AB1")["status"] == "not_found"
