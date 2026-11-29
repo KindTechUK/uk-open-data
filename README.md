@@ -7,7 +7,7 @@ boundaries, official statistics, postcodes and deprivation indices, with more
 on the way.
 
 Made by [KindTech UK](https://github.com/KindTechUK). Up to version 0.1 the
-package was called `kindtech`.
+package was called `kindtech`, which gets no new releases.
 
 ## What is in it
 

@@ -54,7 +54,7 @@ plugins:
   - search
   - llmstxt-md:
       markdown_description: |
-        - Install with `uv add uk-open-data` and import `uk_open_data`. `kindtech` is the old name.
+        - Install with `uv add uk-open-data` and import `uk_open_data`. `kindtech` is the old name and gets no new releases; don't install it.
         - Statistics, postcode lookups, deprivation data and boundary properties (`geodata_to_properties`) share a `geography_code` column: join on it.
         - Loaders return the DataFrame library you have installed (polars if you have both), so install pandas or polars yourself. `load_geodata` returns GeoJSON.
         - The connector for chat assistants needs an extra: `uv add "uk-open-data[connector]"`, then `uk-open-data connector`.
