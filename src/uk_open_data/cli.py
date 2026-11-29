@@ -4,8 +4,6 @@
     uk-open-data analysis describe reach-deprivation
     uk-open-data analysis run reach-deprivation clients.csv \\
         --column postcode="Client postcode"
-
-The same command is also installed as ``kindtech``.
 """
 
 from __future__ import annotations
