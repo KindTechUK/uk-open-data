@@ -701,8 +701,9 @@ def _how_listed(words: NeedWords) -> str:
 def _map_spec(words: NeedWords, rows: list[_Row]) -> MapSpec:
     """Describe the map of need and provision, in the words for the measure.
 
-    Each note says how few places were grouped, when there are fewer than
-    the key has groups.
+    The map opens on its first layer, provision, which is what the analysis
+    is about. Each note says how few places were grouped, when there are
+    fewer than the key has groups.
     """
     provided = sum(row.provision_band != NO_PROVISION for row in rows)
     return MapSpec(
@@ -712,17 +713,6 @@ def _map_spec(words: NeedWords, rows: list[_Row]) -> MapSpec:
         table="by_local_authority",
         code_column="geography_code",
         layers=(
-            MapLayer(
-                id="need",
-                label=sentence_case(words.noun),
-                value_column="need_band",
-                kind="ordinal",
-                note=(
-                    f"Local authorities in five equal groups by {words.noun}."
-                    f"{few_in_need_bands(len(rows))}"
-                ),
-                categories=NEED_BANDS,
-            ),
             MapLayer(
                 id="provision",
                 label=f"Provision per 1,000 {words.noun}",
@@ -734,6 +724,17 @@ def _map_spec(words: NeedWords, rows: list[_Row]) -> MapSpec:
                     "nothing." + few_places(provided, len(PROVISION_BANDS) - 1)
                 ),
                 categories=PROVISION_BANDS,
+            ),
+            MapLayer(
+                id="need",
+                label=sentence_case(words.noun),
+                value_column="need_band",
+                kind="ordinal",
+                note=(
+                    f"Local authorities in five equal groups by {words.noun}."
+                    f"{few_in_need_bands(len(rows))}"
+                ),
+                categories=NEED_BANDS,
             ),
         ),
     )

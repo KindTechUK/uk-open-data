@@ -892,7 +892,8 @@ and its message lists the needs to choose from.
 
 The charts `need_in_priority_areas` and `provision_in_priority_areas` show
 people in need and provision per 1,000 in need for the places in
-`priority_areas`. The map has two layers, `need` and `provision`.
+`priority_areas`. The map has two layers, `provision` and `need`, and opens
+on provision.
 
 | Table | Rows |
 | --- | --- |

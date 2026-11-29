@@ -273,10 +273,10 @@ def test_labels_follow_the_measure(nomis):
         "Provision per 1,000 residents in the places listed",
     ]
     layers = [layer.label for layer in result.map.layers]
-    assert layers == ["Residents", "Provision per 1,000 residents"]
+    assert layers == ["Provision per 1,000 residents", "Residents"]
     assert result.map.title == "Residents and provision, by local authority"
     read = [*labels.values(), table.title, *table.headings.values(), *charts]
-    read += [*layers, result.map.title, result.map.layers[0].note]
+    read += [*layers, result.map.title, result.map.layers[1].note]
     assert not [text for text in read if "need" in text.lower()]
     assert not any("high need" in caveat for caveat in result.caveats)
     # The working, the check and the source follow the measure too.
@@ -620,9 +620,9 @@ def test_map_is_described_by_local_authority(nomis):
     spec = result.map
     assert (spec.geography_type, spec.geography_year) == ("LAD", 2023)
     assert spec.table == "by_local_authority"
-    assert [layer.id for layer in spec.layers] == ["need", "provision"]
-    assert spec.layers[0].categories == NEED_BANDS
-    assert spec.layers[1].categories == PROVISION_BANDS
+    assert [layer.id for layer in spec.layers] == ["provision", "need"]
+    assert spec.layers[0].categories == PROVISION_BANDS
+    assert spec.layers[1].categories == NEED_BANDS
     table = result.table(spec.table)
     assert table.detail is True
     rows = _by_name(table)
@@ -643,10 +643,10 @@ def test_map_is_described_by_local_authority(nomis):
 
 def test_map_says_so_when_few_places_have_provision(nomis):
     two = _run(_volumes(Lewisham=90, Greenwich=40)).map
-    assert "fewer places" not in two.layers[0].note
-    assert two.layers[1].note.endswith(FEW_PLACES)
+    assert "fewer places" not in two.layers[1].note
+    assert two.layers[0].note.endswith(FEW_PLACES)
     one = _run(_volumes(Lewisham=90)).map
-    assert one.layers[1].note.endswith(ONE_PLACE)
+    assert one.layers[0].note.endswith(ONE_PLACE)
 
 
 def _square(number: int, code: str) -> dict:
