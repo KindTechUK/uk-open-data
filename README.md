@@ -1,13 +1,47 @@
 # uk-open-data
 
-UK open data in Python for civil society, from charities and community groups
-to researchers and students. Load public data from official sources, join it
-to your own, and get figures you can check. The first datasets are geographic
-boundaries, official statistics, postcodes and deprivation indices, with more
-on the way.
+UK open data in Python for civil society: load public data, join it to your
+own, and get figures you can check.
+
+[Docs](https://kindtechuk.github.io/uk-open-data/) ·
+[Questions and ideas](https://github.com/KindTechUK/uk-open-data/discussions) ·
+[Contribute](https://kindtechuk.github.io/uk-open-data/contribute/)
+
+[Billy: Discussions is off on every Kindtech repo today. Turn it on in
+uk-open-data before this merges, or this link leads nowhere.]
+
+<img src="https://kindte.ch/assets/analysis-deprivation-map.png" width="480"
+alt="Map of Lewisham and Greenwich. Each neighbourhood is shaded by how many
+people a charity reached there, from fewer than 5 to 50 or more.">
+
+People reached, by neighbourhood, drawn by this package. Real neighbourhoods of
+Lewisham and Greenwich; the counts are invented.
+
+## Try it
+
+You need [uv](https://docs.astral.sh/uv/). These lines install the
+`uk-open-data` command, list the five analyses and run one on a spreadsheet of
+your own.
+
+```bash
+uv tool install --with pandas "git+https://github.com/KindTechUK/uk-open-data"
+uk-open-data analysis list
+uk-open-data postcodes download
+uk-open-data analysis run reach-deprivation clients.csv --column postcode="Client postcode"
+```
+
+Put your own file in place of `clients.csv`, and the name of your postcode
+column in place of `Client postcode`. `postcodes download` fetches a table of
+postcodes once, so the analysis looks them up on your machine and sends none
+out. The report holds totals only.
+
+[Billy: once 0.2.0 is on PyPI, change the first line to
+`uv tool install --with pandas uk-open-data`.]
 
 Made by [KindTech UK](https://github.com/KindTechUK). Up to version 0.1 the
-package was called `kindtech`, which gets no new releases.
+package was called `kindtech`, which gets no new releases. The first datasets
+are geographic boundaries, official statistics, postcodes and deprivation
+indices, with more on the way.
 
 ## What is in it
 
@@ -120,7 +154,10 @@ explains the APIs behind them. The notebooks above run in the browser with
 nothing to install.
 
 Students and researchers are welcome to contribute: a new data source, a worked
-analysis, or a fix to the docs. Read the
+analysis, or a fix to the docs. The guides to
+[adding a data source](https://kindtechuk.github.io/uk-open-data/contribute/add-a-data-source/)
+and [adding an analysis](https://kindtechuk.github.io/uk-open-data/contribute/add-an-analysis/)
+walk through each one. Read the
 [contributing guide](https://github.com/KindTechUK/.github/blob/main/CONTRIBUTING.md)
 and [DEVELOPERS.md](https://github.com/KindTechUK/uk-open-data/blob/main/DEVELOPERS.md),
 then open an [issue](https://github.com/KindTechUK/uk-open-data/issues) to say
