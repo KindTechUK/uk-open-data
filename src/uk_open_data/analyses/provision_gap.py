@@ -11,7 +11,7 @@ no count. Counts of people belong in the need against reach analysis.
 
 from __future__ import annotations
 
-from collections import Counter
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
 from typing import Any
@@ -362,14 +362,14 @@ def _amounts(raw: list[Any], skip: list[bool] | None = None) -> list[float]:
 
 def _volume_by_postcode(
     postcodes: list[Any], amounts: list[float], use_table: bool, trail: Trail
-) -> tuple[Counter[str], float]:
+) -> tuple[dict[str, float], float]:
     """Place each site in a local authority and total the volume there.
 
     Returns:
         Volume per local authority code, and the volume supplied.
     """
     placed = place_postcodes(postcodes, use_table, trail, LOCAL_AUTHORITY)
-    totals: Counter[str] = Counter()
+    totals: defaultdict[str, float] = defaultdict(float)
     for code, amount in zip(placed, amounts, strict=True):
         if code is not None:
             totals[code] += amount
@@ -389,7 +389,7 @@ def _volume_by_authority(
     raw: list[Any],
     authorities: dict[str, Authority],
     trail: Trail,
-) -> tuple[Counter[str], float]:
+) -> tuple[dict[str, float], float]:
     """Total the volume given for each local authority name or code.
 
     A row with no local authority is left out, so its volume is not checked.
@@ -397,7 +397,7 @@ def _volume_by_authority(
     amounts = _amounts(raw, skip=[is_blank(place) for place in places])
     by_key = {code.casefold(): code for code in authorities}
     by_key.update({area.name.casefold(): code for code, area in authorities.items()})
-    totals: Counter[str] = Counter()
+    totals: defaultdict[str, float] = defaultdict(float)
     blank = 0
     not_listed: list[int] = []
     for row, (place, amount) in enumerate(zip(places, amounts, strict=True), start=1):
@@ -430,7 +430,7 @@ def _volume_by_authority(
 
 
 def _keep_listed(
-    volumes: Counter[str], authorities: dict[str, Authority], trail: Trail
+    volumes: dict[str, float], authorities: dict[str, Authority], trail: Trail
 ) -> dict[str, float]:
     """Keep the volume placed in a local authority the need figures list."""
     located: dict[str, float] = {

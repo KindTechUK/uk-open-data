@@ -96,6 +96,9 @@ ignore = []
 "examples/*.py" = ["B018"]
 
 [tool.ruff.format]
+# Ruff 0.17 also formats code blocks in Markdown. The docs line up their
+# comments by hand, so only Python files are formatted.
+exclude = ["*.md"]
 quote-style = "double"
 indent-style = "space"
 line-ending = "auto"

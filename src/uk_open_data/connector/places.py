@@ -438,7 +438,7 @@ def _decile_table(rows: list[dict[str, Any]]) -> dict[str, Any]:
 
 def _domain_table(rows: list[dict[str, Any]]) -> dict[str, Any]:
     """Share of neighbourhoods in the most deprived 20% for each domain."""
-    table_rows = []
+    table_rows: list[dict[str, Any]] = []
     for domain, label in DOMAINS.items():
         most_20 = [row for row in rows if row[f"{domain}_decile"] <= 2]
         table_rows.append(

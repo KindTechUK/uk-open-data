@@ -9,7 +9,7 @@ study as a function.
 from __future__ import annotations
 
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
@@ -552,7 +552,7 @@ def _fetch_residents(characteristic_id: str) -> _Residents:
     # For each local authority and group: the group's own row when Nomis has
     # one, and the sum of its detailed rows when not.
     own: dict[tuple[str, int], float] = {}
-    detailed: Counter[tuple[str, int]] = Counter()
+    detailed: defaultdict[tuple[str, int], float] = defaultdict(float)
     names: dict[str, str] = {}
     found: set[int] = set()
     columns = [frame[name].to_list() for name in wanted]
