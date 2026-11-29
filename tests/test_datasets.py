@@ -6,12 +6,7 @@ import connector_fakes as fakes
 import pandas as pd
 import pytest
 
-from uk_open_data.analyses import (
-    list_analyses,
-    list_datasets,
-    reach_deprivation,
-    run_analysis,
-)
+from uk_open_data.analyses import list_analyses, list_datasets, run_analysis
 from uk_open_data.analyses.access_distance import keep_centres
 from uk_open_data.analyses.need_reach import MEASURES, keep_need_figures
 from uk_open_data.analyses.who_we_miss import keep_residents
@@ -57,18 +52,6 @@ LEWISHAM = {"catchment": ["Lewisham"]}
 
 # Each analysis, in each way it can be run without the network: its id, the
 # rows, and the options.
-# Invented figures for one Welsh neighbourhood, in the index's own columns.
-WALES = pd.DataFrame(
-    {
-        "geography_code": ["W01000240"],
-        "geography_name": ["Rhyl West 2"],
-        "lad_code": ["W06000004"],
-        "lad_name": ["Denbighshire"],
-        "imd_decile": [1],
-        "population": [1745],
-        "nation": ["W"],
-    }
-)
 WELSH_COUNTS = [{"lsoa_code": "W01000240", "count": 20}]
 RUNS = [
     ("reach-deprivation", NEIGHBOURHOOD_COUNTS, {}),
@@ -84,16 +67,6 @@ RUNS = [
 
 
 @pytest.fixture
-def with_wales(england, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Serve the small England, and one Welsh neighbourhood when Wales is asked."""
-
-    def load_imd(nation: str, year: int) -> pd.DataFrame:
-        return WALES.copy() if nation == "Wales" else fakes.england_frame()
-
-    monkeypatch.setattr(reach_deprivation, "load_imd", load_imd)
-
-
-@pytest.fixture
 def kept_figures(postcode_table: None) -> None:
     """Keep invented public figures, so no analysis fetches anything."""
     for need in MEASURES:
@@ -103,7 +76,7 @@ def kept_figures(postcode_table: None) -> None:
     keep_centres(CENTRES, NOTE)
 
 
-@pytest.mark.usefixtures("with_wales", "kept_figures")
+@pytest.mark.usefixtures("england", "kept_figures")
 @pytest.mark.parametrize(("analysis_id", "rows", "options"), RUNS)
 def test_every_source_a_result_cites_is_listed(
     analysis_id: str, rows: list[dict], options: dict

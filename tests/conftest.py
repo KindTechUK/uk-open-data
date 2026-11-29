@@ -8,7 +8,7 @@ import pytest
 import requests
 
 from uk_open_data import _http
-from uk_open_data.analyses import reach_deprivation
+from uk_open_data.analyses import _deprivation
 from uk_open_data.analyses.access_distance import clear_centres_cache
 from uk_open_data.analyses.maps import clear_outline_cache
 from uk_open_data.analyses.need_reach import clear_need_cache
@@ -53,13 +53,10 @@ def outlines_log_put_back() -> Iterator[None]:
 
 
 @pytest.fixture
-def england(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Replace the deprivation download with a ten-neighbourhood England."""
+def england(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Replace the deprivation download with a small England and a small Wales."""
     places.clear_cache()
-    for module in (places, reach_deprivation):
-        monkeypatch.setattr(
-            module, "load_imd", lambda *args, **kwargs: fakes.england_frame()
-        )
+    monkeypatch.setattr(_deprivation, "load_imd", fakes.load_imd)
     yield
     places.clear_cache()
 

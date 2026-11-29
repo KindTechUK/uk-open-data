@@ -4,39 +4,21 @@ import connector_fakes as fakes
 import pandas as pd
 import pytest
 
-from uk_open_data.analyses import reach_deprivation, run_analysis
+from uk_open_data.analyses import _deprivation, run_analysis
 
 COLUMNS = {"lsoa_code": "lsoa_code", "count": "count"}
-# Invented figures for four real Welsh neighbourhoods in two local authorities:
-# code, name, local authority code and name, decile, residents.
-WALES = pd.DataFrame(
-    [
-        ("W01000240", "Rhyl West 2", "W06000004", "Denbighshire", 1, 1745),
-        ("W01000241", "Rhyl West 3", "W06000004", "Denbighshire", 2, 1602),
-        ("W01001741", "Ely 5", "W06000015", "Cardiff", 8, 2210),
-        ("W01001742", "Ely 6", "W06000015", "Cardiff", 10, 1900),
-    ],
-    columns=[
-        "geography_code",
-        "geography_name",
-        "lad_code",
-        "lad_name",
-        "imd_decile",
-        "population",
-    ],
-).assign(nation="W")
 
 
 @pytest.fixture(autouse=True)
-def both_indices(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+def both_indices(england: None, monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Serve the small England and the small Wales, and note which is asked for."""
     asked: list[str] = []
 
     def load_imd(nation: str, year: int) -> pd.DataFrame:
         asked.append(nation)
-        return WALES.copy() if nation == "Wales" else fakes.england_frame()
+        return fakes.load_imd(nation, year)
 
-    monkeypatch.setattr(reach_deprivation, "load_imd", load_imd)
+    monkeypatch.setattr(_deprivation, "load_imd", load_imd)
     return asked
 
 
@@ -44,7 +26,9 @@ def _counts(**people: int) -> list[dict]:
     return [{"lsoa_code": code, "count": n} for code, n in people.items()]
 
 
-def test_people_in_wales_are_measured_against_the_welsh_index(both_indices):
+def test_people_in_wales_are_measured_against_the_welsh_index(
+    both_indices: list[str],
+) -> None:
     rows = _counts(W01000240=30, W01000241=10, W01001741=20)
 
     result = run_analysis("reach-deprivation", rows, columns=COLUMNS)
@@ -66,7 +50,21 @@ def test_people_in_wales_are_measured_against_the_welsh_index(both_indices):
     assert "most deprived neighbourhoods in Wales" in result.answer
 
 
-def test_a_run_covers_one_nation_and_says_who_was_left_out():
+@pytest.mark.parametrize("catchment", ["Cardiff Council", "City of Cardiff"])
+def test_a_welsh_council_named_loosely_reads_the_welsh_index(
+    catchment: str, both_indices: list[str]
+) -> None:
+    rows = _counts(W01001741=20, W01001742=15)
+
+    result = run_analysis(
+        "reach-deprivation", rows, columns=COLUMNS, options={"catchment": catchment}
+    )
+
+    assert both_indices == ["Wales"]
+    assert result.figure("people_in_catchment").value == 35
+
+
+def test_a_run_covers_one_nation_and_says_who_was_left_out() -> None:
     rows = _counts(E01000001=40, E01000002=30, W01000240=12)
 
     england = run_analysis("reach-deprivation", rows, columns=COLUMNS)

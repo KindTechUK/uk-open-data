@@ -460,8 +460,25 @@ def test_wales_2025_can_be_kept_and_read_back():
 
 
 def test_unknown_year_raises():
-    with pytest.raises(ValueError, match="year=2019 or year=2025"):
+    with pytest.raises(ValueError, match="England IoD is available for year=2019"):
         load_imd(nation="England", year=2024)
+
+
+def test_wales_2025_without_residents_is_an_error() -> None:
+    """Neighbourhoods with no residents would read as nobody living there."""
+
+    def nomis_has_none(url: str, **kwargs: object) -> mock.MagicMock:
+        if "nomisweb" in url:
+            return mock.MagicMock(
+                status_code=200, text='"GEOGRAPHY_CODE","OBS_VALUE"\n'
+            )
+        return _statswales_and_nomis(url, **kwargs)
+
+    with (
+        mock.patch("uk_open_data._http.requests.get", side_effect=nomis_has_none),
+        pytest.raises(ValueError, match="no residents for 3 of the 3 neighbourhoods"),
+    ):
+        load_imd(nation="Wales")
 
 
 # England IoD 2019: official, on 2011 LSOAs.

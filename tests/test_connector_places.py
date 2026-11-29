@@ -7,64 +7,14 @@ the tests are isolated and repeatable.
 import json
 
 import connector_fakes as fakes
-import pandas as pd
 import pytest
 import requests
 
+from uk_open_data.analyses import _deprivation
 from uk_open_data.connector import describe_place, places
 from uk_open_data.postcodes import offline
 
 pytestmark = pytest.mark.usefixtures("england")
-
-_WALES_DOMAINS = (
-    "income",
-    "employment",
-    "health",
-    "education",
-    "access",
-    "housing",
-    "community_safety",
-    "physical_environment",
-)
-
-
-def _welsh(code, name, lad_code, lad_name, rank, decile, population) -> dict:
-    """One invented Welsh neighbourhood, every domain at its overall decile."""
-    row = {
-        "geography_code": code,
-        "geography_name": name,
-        "lad_code": lad_code,
-        "lad_name": lad_name,
-        "imd_rank": rank,
-        "imd_decile": decile,
-        "population": population,
-        "nation": "W",
-    }
-    for domain in _WALES_DOMAINS:
-        row[f"{domain}_rank"] = rank
-        row[f"{domain}_decile"] = decile
-    return row
-
-
-# Invented figures for three real Welsh neighbourhoods in two local authorities.
-WALES = pd.DataFrame(
-    [
-        _welsh("W01001741", "Ely 5", "W06000015", "Cardiff", 3, 1, 2000),
-        _welsh("W01001742", "Ely 6", "W06000015", "Cardiff", 1500, 8, 1800),
-        _welsh("W01000240", "Rhyl West 2", "W06000004", "Denbighshire", 1, 1, 1745),
-    ]
-)
-
-
-@pytest.fixture
-def with_wales(england: None, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Serve the small England, and the small Wales when Wales is asked for."""
-    places.clear_cache()
-
-    def load_imd(nation: str, year: int) -> pd.DataFrame:
-        return WALES.copy() if nation == "Wales" else fakes.england_frame()
-
-    monkeypatch.setattr(places, "load_imd", load_imd)
 
 
 def _figure(answer: dict, figure_id: str) -> object:
@@ -176,7 +126,6 @@ def test_other_nations_are_not_covered(code: str) -> None:
     assert describe_place(code)["status"] == "not_covered"
 
 
-@pytest.mark.usefixtures("with_wales")
 @pytest.mark.parametrize(
     "name", ["Cardiff", "cardiff council", "City of Cardiff Council", "W06000015"]
 )
@@ -190,12 +139,33 @@ def test_a_welsh_council_is_described_from_the_welsh_index(name: str) -> None:
         "wimd-2025",
         "nomis-nm_2014_1",
     ]
-    assert _figure(answer, "share_neighbourhoods_most_deprived_20") == 50.0
-    # 2,000 + 1,745 of Wales's 5,545 residents live in deciles 1 and 2.
-    assert _figure(answer, "wales_share_residents_most_deprived_20") == 67.5
+    # Neither Cardiff neighbourhood is in deciles 1 or 2.
+    assert _figure(answer, "share_neighbourhoods_most_deprived_20") == 0.0
+    # 1,745 + 1,602 of Wales's 7,457 residents live in deciles 1 and 2.
+    assert _figure(answer, "wales_share_residents_most_deprived_20") == 44.9
     assert "Deciles compare neighbourhoods across Wales only." in " ".join(
         answer["caveats"]
     )
+
+
+def test_a_scottish_council_beginning_with_w_does_not_load_wales(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[str] = []
+
+    def load_imd(nation: str = "UK", year: int | None = None) -> object:
+        asked.append(nation)
+        return fakes.load_imd(nation, year)
+
+    monkeypatch.setattr(_deprivation, "load_imd", load_imd)
+    monkeypatch.setattr(
+        places, "lookup_outcodes", lambda outcode: fakes.outcode_frame("West Lothian")
+    )
+
+    answer = describe_place("EH54")
+
+    assert answer["status"] == "not_covered"
+    assert "Wales" not in asked
 
 
 @pytest.mark.parametrize("code", ["S01006506", "N00000001"])
@@ -289,6 +259,7 @@ def test_postcode_district_in_one_authority(monkeypatch: pytest.MonkeyPatch) -> 
 
 def test_postcode_district_across_authorities(monkeypatch: pytest.MonkeyPatch) -> None:
     # "Bristol, City of" holds a comma, as the joined list from postcodes.io does.
+    # Cardiff is in Wales: a district across the border offers both nations.
     monkeypatch.setattr(
         places,
         "lookup_outcodes",
@@ -301,6 +272,7 @@ def test_postcode_district_across_authorities(monkeypatch: pytest.MonkeyPatch) -
     assert {match["name"] for match in answer["matches"]} == {
         "Bristol, City of",
         "County Durham",
+        "Cardiff",
     }
 
 
@@ -319,7 +291,7 @@ def test_unreachable_source_is_reported_plainly(
         raise requests.ConnectionError("no route")
 
     places.clear_cache()
-    monkeypatch.setattr(places, "load_imd", offline)
+    monkeypatch.setattr(_deprivation, "load_imd", offline)
 
     answer = describe_place("Lewisham")
 
@@ -377,7 +349,6 @@ class TestWithAPostcodeTable:
         ]
         assert answer["privacy"]["sent_to_third_parties"] == []
 
-    @pytest.mark.usefixtures("with_wales")
     def test_welsh_postcode_district_is_described_from_the_welsh_index(
         self,
     ) -> None:

@@ -1,12 +1,22 @@
 """The four nations of the UK, named once for the whole package.
 
 An area code starts with its nation's letter: E for England, W for Wales, S
-for Scotland and N for Northern Ireland.
+for Scotland and N for Northern Ireland, whose small areas also start with 95.
 """
 
 from collections.abc import Iterable
 
 NATIONS = {"E": "England", "W": "Wales", "S": "Scotland", "N": "Northern Ireland"}
+# Each nation as a word before a noun, such as "the English index".
+ADJECTIVES = {"E": "English", "W": "Welsh", "S": "Scottish", "N": "Northern Irish"}
+
+
+def nation_of(code: str) -> str | None:
+    """Return the letter of the nation an area code is in, or None."""
+    first = str(code)[:1].upper()
+    if first == "9":
+        return "N"
+    return first if first in NATIONS else None
 
 
 def nations_label(nations: Iterable[str], joined_by: str = "and") -> str:

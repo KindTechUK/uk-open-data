@@ -1,9 +1,10 @@
-"""Stand-ins for the connector tests: a small England and a fake analysis engine.
+"""Stand-ins for the tests: a small England and Wales, and a fake analysis engine.
 
 The deprivation rows are invented and tiny, but have the columns
-``load_imd(nation="England")`` returns. The fake engine stands in for
-``uk_open_data.analyses`` where a test needs an analysis the real engine does not
-have: one with no counts mode, or one that breaks the contract.
+``load_imd(nation="England")`` and ``load_imd(nation="Wales")`` return. The fake
+engine stands in for ``uk_open_data.analyses`` where a test needs an analysis the
+real engine does not have: one with no counts mode, or one that breaks the
+contract.
 """
 
 from types import SimpleNamespace
@@ -12,7 +13,7 @@ from typing import Any
 import pandas as pd
 
 from uk_open_data._mapping import geo_code_field
-from uk_open_data.connector.places import DOMAINS
+from uk_open_data.analyses._deprivation import ENGLAND, WALES
 
 # (LSOA code, LSOA name, LAD code, LAD name, rank, decile, residents)
 _AREAS = [
@@ -132,12 +133,51 @@ def england_frame() -> pd.DataFrame:
             "population": float(residents),
             "nation": "E",
         }
-        for position, domain in enumerate(DOMAINS):
+        for position, domain in enumerate(ENGLAND.domains):
             # Income follows the overall decile; later domains drift less deprived.
             row[f"{domain}_decile"] = min(10, decile + position)
             row[f"{domain}_rank"] = min(10, rank + position)
         rows.append(row)
     return pd.DataFrame(rows)
+
+
+# Invented figures for four real Welsh neighbourhoods in two local authorities:
+# (LSOA code, LSOA name, LAD code, LAD name, rank, decile, residents).
+_WELSH_AREAS = [
+    ("W01000240", "Rhyl West 2", "W06000004", "Denbighshire", 1, 1, 1745),
+    ("W01000241", "Rhyl West 3", "W06000004", "Denbighshire", 200, 2, 1602),
+    ("W01001741", "Ely 5", "W06000015", "Cardiff", 1500, 8, 2210),
+    ("W01001742", "Ely 6", "W06000015", "Cardiff", 1900, 10, 1900),
+]
+
+
+def wales_frame() -> pd.DataFrame:
+    """A four-neighbourhood Wales in the shape ``load_imd`` returns for 2025.
+
+    Every type of deprivation sits at the overall rank and decile.
+    """
+    rows = []
+    for code, name, lad_code, lad_name, rank, decile, residents in _WELSH_AREAS:
+        row: dict[str, Any] = {
+            "geography_code": code,
+            "geography_name": name,
+            "lad_code": lad_code,
+            "lad_name": lad_name,
+            "imd_rank": rank,
+            "imd_decile": decile,
+            "population": residents,
+            "nation": "W",
+        }
+        for domain in WALES.domains:
+            row[f"{domain}_rank"] = rank
+            row[f"{domain}_decile"] = decile
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def load_imd(nation: str = "UK", year: int | None = None) -> pd.DataFrame:
+    """Stand in for ``load_imd``: the small Wales for Wales, else the small England."""
+    return wales_frame() if nation == "Wales" else england_frame()
 
 
 def square_outlines(result: Any) -> dict[str, Any]:

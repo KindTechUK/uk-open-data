@@ -86,7 +86,7 @@ COUNTS = [
 def result():
     """An analysis result on invented counts."""
     with mock.patch(
-        "uk_open_data.analyses.reach_deprivation.load_imd", return_value=_index()
+        "uk_open_data.analyses._deprivation.load_imd", return_value=_index()
     ):
         return run_analysis(ANALYSIS_ID, COUNTS)
 
@@ -485,7 +485,7 @@ def test_unknown_layer_names_the_known_ones(result):
 
 def test_result_without_a_map_is_an_error():
     with mock.patch(
-        "uk_open_data.analyses.reach_deprivation.load_imd", return_value=_index()
+        "uk_open_data.analyses._deprivation.load_imd", return_value=_index()
     ):
         result = run_analysis(ANALYSIS_ID, COUNTS, options={"catchment": "England"})
     with pytest.raises(ValueError, match="no map"):
@@ -838,7 +838,7 @@ def test_command_line_saves_the_map(tmp_path):
     picture = tmp_path / "map.svg"
     with (
         mock.patch(
-            "uk_open_data.analyses.reach_deprivation.load_imd", return_value=_index()
+            "uk_open_data.analyses._deprivation.load_imd", return_value=_index()
         ),
         mock.patch(
             "uk_open_data.analyses.maps.load_geodata", return_value=_boundaries()

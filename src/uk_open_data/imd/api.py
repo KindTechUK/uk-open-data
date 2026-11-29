@@ -46,7 +46,7 @@ from uk_open_data._frames import (
     read_spreadsheet_rows,
 )
 from uk_open_data._kept import kept_file, read_kept, write_kept
-from uk_open_data._nations import NATIONS
+from uk_open_data._nations import ADJECTIVES, NATIONS
 from uk_open_data.ons.api import load_ons
 
 # England-anchored composite (all four nations on one UK scale), 2017-2020.
@@ -205,7 +205,7 @@ _ENGLAND_2025_DOMAINS = {
 
 # WIMD 2025 domains: the name StatsWales gives each -> this package's prefix.
 # "WIMD" is the overall index. Each comes as a rank and a decile.
-_WALES_2025_DOMAINS = {
+WALES_2025_DOMAINS = {
     "WIMD": "imd",
     "Income": "income",
     "Employment": "employment",
@@ -224,7 +224,7 @@ _WALES_2025_COLUMNS = (
     "lad_name",
     *(
         f"{prefix}_{part}"
-        for prefix in _WALES_2025_DOMAINS.values()
+        for prefix in WALES_2025_DOMAINS.values()
         for part in _WALES_2025_PARTS.values()
     ),
     "population",
@@ -281,8 +281,6 @@ _NATION_CODES = {
     "NI": "N",
     "NORTHERN IRELAND": "N",
 }
-# How each nation's own index is named in a sentence.
-_INDEX_OF = {"E": "English", "W": "Welsh", "S": "Scottish", "N": "Northern Irish"}
 
 # A copy of an index kept on this machine (see keep_imd).
 IMD_FOLDER = "imd"
@@ -424,6 +422,13 @@ def _load_wales_2025(url: str) -> Any:
         values = _wales_2025_values(_fetch(url).text)
         authorities = _wales_2025_authorities()
         residents = _wales_residents()
+        unknown = sum(code not in residents for code in values)
+        if unknown:
+            msg = (
+                f"Nomis gave no residents for {unknown} of the "
+                f"{len(values)} neighbourhoods in WIMD 2025."
+            )
+            raise ValueError(msg)
         rows = [
             {
                 "geography_code": code,
@@ -431,7 +436,7 @@ def _load_wales_2025(url: str) -> Any:
                 "lad_code": authorities.get(code, (None, None))[0],
                 "lad_name": authorities.get(code, (None, None))[1],
                 **held,
-                "population": residents.get(code),
+                "population": residents[code],
                 "nation": "W",
             }
             for code, held in values.items()
@@ -453,7 +458,7 @@ def _wales_2025_values(text: str) -> dict[str, dict[str, Any]]:
     values: dict[str, dict[str, Any]] = {}
     for row in csv.DictReader(StringIO(text.lstrip("\ufeff"))):
         code = row["Area code"]
-        domain = _WALES_2025_DOMAINS.get(row["Domain"])
+        domain = WALES_2025_DOMAINS.get(row["Domain"])
         part = _WALES_2025_PARTS.get(row["Data description"])
         if not code.startswith("W01") or domain is None or part is None:
             continue
@@ -579,15 +584,15 @@ def load_imd(
     # England: official IoD, 2019 (2011 LSOAs) or 2025 (2021 LSOAs).
     if nation_code == "E":
         year = 2025 if year is None else year
+        if year not in (2019, 2025):
+            msg = "England IoD is available for year=2019 or year=2025."
+            raise ValueError(msg)
         kept = _read_kept_index("E", year) if url is None else None
         if kept is not None:
             return kept
         if year == 2025:
             return _load_england(ENGLAND_IMD_2025_URL, _ENGLAND_2025_COLUMNS, url)
-        if year == 2019:
-            return _load_england(ENGLAND_IMD_2019_URL, _ENGLAND_2019_COLUMNS, url)
-        msg = "England IoD is available for year=2019 or year=2025."
-        raise ValueError(msg)
+        return _load_england(ENGLAND_IMD_2019_URL, _ENGLAND_2019_COLUMNS, url)
 
     # Wales 2025: WIMD 2025 from StatsWales (2021 LSOAs).
     if nation_code == "W" and year in (None, 2025):
@@ -617,11 +622,16 @@ KEPT_INDICES = (("E", 2025), ("E", 2019), ("W", 2025))
 def imd_path(year: int = 2025, nation: str = "England") -> Path | None:
     """Return where a nation's index is kept on this machine, or None.
 
+    None too for a nation and year that cannot be kept.
+
     Args:
         year: ``2025`` or ``2019`` for England, ``2025`` for Wales.
         nation: ``"England"`` or ``"Wales"``.
     """
-    path = kept_file(IMD_FOLDER, _kept_name(_kept_nation(nation, year), year))
+    code = _resolve_nation(nation)
+    if (code, year) not in KEPT_INDICES:
+        return None
+    path = kept_file(IMD_FOLDER, _kept_name(str(code), year))
     return path if path.is_file() else None
 
 
@@ -631,13 +641,12 @@ def kept_imd_note(year: int = 2025, nation: str = "England") -> str | None:
     Raises:
         ValueError: If the kept file cannot be read.
     """
-    code = _kept_nation(nation, year)
     path = imd_path(year, nation)
     if path is None:
         return None
     key = _kept_key(path)
     if key not in _NOTES:
-        kept = read_kept(IMD_FOLDER, _kept_name(code, year), IMD_FILE_FORMAT)
+        kept = read_kept(IMD_FOLDER, path.stem, IMD_FILE_FORMAT)
         if kept is None:
             return None
         _NOTES[key] = kept["note"]
@@ -796,14 +805,9 @@ def _read_kept_index(nation_code: str, year: int) -> Any:
         columns = (kept or {}).get("columns")
         wanted = _kept_columns(nation_code, year)
         if not isinstance(columns, dict) or any(n not in columns for n in wanted):
-            how = (
-                "download_imd()"
-                if nation_code == "E"
-                else f"download_imd({year}, {name!r})"
-            )
             msg = (
-                f"{path.name} does not hold the {_INDEX_OF[nation_code]} index. "
-                f"Fetch it again with uk_open_data.imd.{how}."
+                f"{path.name} does not hold the {ADJECTIVES[nation_code]} index. "
+                f"Fetch it again with uk_open_data.imd.download_imd({year}, {name!r})."
             )
             raise ValueError(msg)
         _NOTES[key] = (kept or {})["note"]

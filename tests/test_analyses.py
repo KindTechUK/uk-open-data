@@ -114,7 +114,7 @@ class _World:
         """Run the analysis against the invented index and lookup."""
         with (
             mock.patch(
-                "uk_open_data.analyses.reach_deprivation.load_imd",
+                "uk_open_data.analyses._deprivation.load_imd",
                 return_value=_index(),
             ),
             mock.patch(
@@ -867,7 +867,7 @@ def test_an_index_kept_on_this_machine_that_cannot_be_read_is_an_input_error():
 def test_an_error_from_the_download_is_not_blamed_on_a_kept_copy():
     with (
         mock.patch(
-            "uk_open_data.analyses.reach_deprivation.load_imd",
+            "uk_open_data.analyses._deprivation.load_imd",
             side_effect=ValueError("the published file changed"),
         ),
         pytest.raises(ValueError, match="the published file changed") as raised,
