@@ -197,7 +197,7 @@ projects, each chaining several connectors on `geography_code`. See the
 # Case Studies
 
 End-to-end reproductions of real [DataKind UK](https://www.datakind.org.uk/)
-charity projects, rebuilt with KindTech. Each one chains several connectors on a
+charity projects, rebuilt with uk-open-data. Each one chains several connectors on a
 shared `geography_code`, and — because real client data is private — pairs the
 public data with a transparent synthetic stand-in so the full analysis runs.
 
@@ -218,12 +218,12 @@ locally with `uv run marimo edit examples/<notebook>.py`.
 - **Problem statement** — the question the charity set out to answer.
 - **Dataset involved** — the open (and, where relevant, synthetic) data used.
 - **Desired output** — what the original analysis produced.
-- **Reproduction with KindTech** — the connector pipeline, with figures.
+- **Reproduction with uk-open-data** — the connector pipeline, with figures.
 - **Lessons learned** — takeaways and where the approach generalises.
 
 ## Have a case study to share?
 
-Using KindTech in your own work? We'd love to feature it — open an issue or PR
+Using uk-open-data in your own work? We'd love to feature it — open an issue or PR
 on the [GitHub repository](https://github.com/KindTechUK/uk-open-data).
 
 
@@ -262,7 +262,7 @@ Citizens Advice Lewisham (CAL) needed to identify 'vulnerability hotspots' - are
 ![CAL map data dashboard](../images/case-studies/deprivation-vs-client-per-capita.jpg)
 *Figure 1: Geographic distribution of CAL clients per capita across Lewisham LSOAs and IMD scores*
 
-## Replicating the Output with KindTech
+## Replicating the Output with uk-open-data
 
 ### Data Requirements
 
@@ -290,7 +290,7 @@ Citizens Advice Lewisham (CAL) needed to identify 'vulnerability hotspots' - are
 
 A runnable, end-to-end reproduction lives in
 [`examples/cal_vulnerable_client.py`](https://github.com/KindTechUK/uk-open-data/blob/main/examples/cal_vulnerable_client.py)
-(a [marimo](https://marimo.io/) notebook). It chains three KindTech connectors,
+(a [marimo](https://marimo.io/) notebook). It chains three uk-open-data connectors,
 all joining on the 2021 LSOA `geography_code`:
 
 [![Open in marimo](https://marimo.io/molab-shield.svg)](https://molab.marimo.io/github/KindTechUK/uk-open-data/blob/main/examples/cal_vulnerable_client.py)
@@ -397,7 +397,7 @@ Material Focus needed to gather evidence to demonstrate to stakeholders what int
 ![Recycling map](../images/case-studies/recycling-map.jpg)
 *Figure 1: Average travel time in minutes to any recycling location for people living in the area, moving from a maximum of 20 minutes to under six minutes.*
 
-## Replicating the Output with KindTech
+## Replicating the Output with uk-open-data
 
 ### Analysis Workflow
 
@@ -414,7 +414,7 @@ Or
 A runnable, end-to-end reproduction lives in
 [`examples/material_focus_recycling.py`](https://github.com/KindTechUK/uk-open-data/blob/main/examples/material_focus_recycling.py)
 (a [marimo](https://marimo.io/) notebook). It builds the headline travel-time
-map from two KindTech connectors, joining on `geography_code`:
+map from two uk-open-data connectors, joining on `geography_code`:
 
 [![Open in marimo](https://marimo.io/molab-shield.svg)](https://molab.marimo.io/github/KindTechUK/uk-open-data/blob/main/examples/material_focus_recycling.py)
 &nbsp;— run it live in the browser (the molab cloud runtime fetches real ONS
@@ -444,7 +444,7 @@ one.
     capped at 20 minutes. That reproduces the *pattern* and the headline
     statistic well, but it is not a true drive-time. A faithful road travel-time
     map needs a **routing engine** (e.g. [OSRM](https://project-osrm.org/) or
-    [OpenRouteService](https://openrouteservice.org/)); KindTech does not wrap
+    [OpenRouteService](https://openrouteservice.org/)); uk-open-data does not wrap
     one yet. If more case studies need real travel time, a small `uk_open_data`
     routing connector would be worth adding.
 
@@ -540,7 +540,7 @@ Smart Works needed to identify gaps in their service provision and optimize thei
 - **Strategic Opportunities**: Clear geographic areas where Smart Works could expand their reach
 - **Outreach Optimization**: Evidence-based guidance for future center locations and targeted outreach
 
-## Replicating the Output with KindTech
+## Replicating the Output with uk-open-data
 
 ### Data Requirements
 
@@ -568,7 +568,7 @@ Smart Works needed to identify gaps in their service provision and optimize thei
 
 A runnable, end-to-end reproduction lives in
 [`examples/smart_works_unemployment.py`](https://github.com/KindTechUK/uk-open-data/blob/main/examples/smart_works_unemployment.py)
-(a [marimo](https://marimo.io/) notebook). It uses only the public KindTech
+(a [marimo](https://marimo.io/) notebook). It uses only the public uk-open-data
 API plus a deterministic synthetic client list (the real client records are
 private):
 
@@ -684,7 +684,7 @@ The project successfully obtained data from multiple sources to provide a compre
 - **Service Quality Gap**: The quality of health service support in the region was below the London average
 - **Critical Self-Harm Rates**: Hammersmith & Fulham recorded the highest rate of BAME self-harm incidents in London
 
-## Replicating the Output with KindTech
+## Replicating the Output with uk-open-data
 
 ### Data Requirements
 
@@ -700,7 +700,7 @@ The project successfully obtained data from multiple sources to provide a compre
 
 A runnable, end-to-end reproduction lives in
 [`examples/sobus_bame_referrals.py`](https://github.com/KindTechUK/uk-open-data/blob/main/examples/sobus_bame_referrals.py)
-(a [marimo](https://marimo.io/) notebook). It chains three KindTech connectors,
+(a [marimo](https://marimo.io/) notebook). It chains three uk-open-data connectors,
 all joining on the 2021 LSOA `geography_code`:
 
 [![Open in marimo](https://marimo.io/molab-shield.svg)](https://molab.marimo.io/github/KindTechUK/uk-open-data/blob/main/examples/sobus_bame_referrals.py)
@@ -832,7 +832,7 @@ Starlight Children's Foundation needed to understand where there is overlap betw
 - **Admission vs. Service Mismatch**: Other regions had significantly more hospital admissions than boxes distributed
 - **Strategic Opportunity**: Clear evidence that Starlight could be more strategic about directing help to places with the greatest need
 
-## Replicating the Output with KindTech
+## Replicating the Output with uk-open-data
 
 ### Data Requirements
 
@@ -874,7 +874,7 @@ icbs = pd.DataFrame(geodata_to_properties(geojson, "ICB", 2023))
 
 !!! note "ICBs, not CCGs"
     Clinical Commissioning Groups were abolished in July 2022 and replaced by
-    **Integrated Care Boards**. KindTech serves the current ICB boundaries, so
+    **Integrated Care Boards**. uk-open-data serves the current ICB boundaries, so
     the reproduction uses the 42 ICBs as the commissioning unit; the workflow is
     identical to the original CCG analysis.
 
@@ -2101,8 +2101,8 @@ analysis keeps:
 
 # Command line
 
-The package installs one command under two names, `uk-open-data` and
-`kindtech`. It runs [analyses](analyses.md) on a file without writing any Python.
+The package installs the `uk-open-data` command. It runs
+[analyses](analyses.md) on a file without writing any Python.
 
 ```bash
 uv add uk-open-data pandas        # the command needs pandas or polars installed
@@ -2280,7 +2280,7 @@ configuration, with the path to your checkout:
 ```json
 {
   "mcpServers": {
-    "kindtech": {
+    "uk-open-data": {
       "command": "uv",
       "args": [
         "run", "--directory", "/path/to/uk-open-data", "--extra", "connector",
@@ -2463,9 +2463,9 @@ only, and that it runs on the Kindtech Evidence page or with the command line to
 An analysis result describes a map, and the table that feeds it is one of the
 tables left out of an answer. So the server draws the map itself, one picture
 for each thing the map can be coloured by, and sends the pictures beside the
-answer: in the tool result's `_meta`, under `kindtech/map`, which is for the
+answer: in the tool result's `_meta`, under `uk-open-data/map`, which is for the
 app the person is using and is not part of what a model is given. The tool
-points to a small page, `ui://kindtech/analysis-map.html`, that shows them. An
+points to a small page, `ui://uk-open-data/analysis-map.html`, that shows them. An
 assistant app that supports [MCP Apps](https://github.com/modelcontextprotocol/ext-apps)
 shows that page with the answer, so the person sees the map in the chat. An
 app that does not shows the answer alone, as before.

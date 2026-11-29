@@ -46,7 +46,7 @@ Material Focus needed to gather evidence to demonstrate to stakeholders what int
 ![Recycling map](../images/case-studies/recycling-map.jpg)
 *Figure 1: Average travel time in minutes to any recycling location for people living in the area, moving from a maximum of 20 minutes to under six minutes.*
 
-## Replicating the Output with KindTech
+## Replicating the Output with uk-open-data
 
 ### Analysis Workflow
 
@@ -63,7 +63,7 @@ Or
 A runnable, end-to-end reproduction lives in
 [`examples/material_focus_recycling.py`](https://github.com/KindTechUK/uk-open-data/blob/main/examples/material_focus_recycling.py)
 (a [marimo](https://marimo.io/) notebook). It builds the headline travel-time
-map from two KindTech connectors, joining on `geography_code`:
+map from two uk-open-data connectors, joining on `geography_code`:
 
 [![Open in marimo](https://marimo.io/molab-shield.svg)](https://molab.marimo.io/github/KindTechUK/uk-open-data/blob/main/examples/material_focus_recycling.py)
 &nbsp;— run it live in the browser (the molab cloud runtime fetches real ONS
@@ -93,7 +93,7 @@ one.
     capped at 20 minutes. That reproduces the *pattern* and the headline
     statistic well, but it is not a true drive-time. A faithful road travel-time
     map needs a **routing engine** (e.g. [OSRM](https://project-osrm.org/) or
-    [OpenRouteService](https://openrouteservice.org/)); KindTech does not wrap
+    [OpenRouteService](https://openrouteservice.org/)); uk-open-data does not wrap
     one yet. If more case studies need real travel time, a small `uk_open_data`
     routing connector would be worth adding.
 

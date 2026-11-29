@@ -31,7 +31,7 @@ Citizens Advice Lewisham (CAL) needed to identify 'vulnerability hotspots' - are
 ![CAL map data dashboard](../images/case-studies/deprivation-vs-client-per-capita.jpg)
 *Figure 1: Geographic distribution of CAL clients per capita across Lewisham LSOAs and IMD scores*
 
-## Replicating the Output with KindTech
+## Replicating the Output with uk-open-data
 
 ### Data Requirements
 
@@ -59,7 +59,7 @@ Citizens Advice Lewisham (CAL) needed to identify 'vulnerability hotspots' - are
 
 A runnable, end-to-end reproduction lives in
 [`examples/cal_vulnerable_client.py`](https://github.com/KindTechUK/uk-open-data/blob/main/examples/cal_vulnerable_client.py)
-(a [marimo](https://marimo.io/) notebook). It chains three KindTech connectors,
+(a [marimo](https://marimo.io/) notebook). It chains three uk-open-data connectors,
 all joining on the 2021 LSOA `geography_code`:
 
 [![Open in marimo](https://marimo.io/molab-shield.svg)](https://molab.marimo.io/github/KindTechUK/uk-open-data/blob/main/examples/cal_vulnerable_client.py)
