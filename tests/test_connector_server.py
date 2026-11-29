@@ -75,6 +75,15 @@ def test_every_argument_is_described() -> None:
             assert schema.get("description"), f"{name}.{argument}"
 
 
+def test_the_run_tool_tells_the_model_how_to_name_a_nomis_table() -> None:
+    # People read the need option's help in plain words, so the exact keys
+    # live where only the model reads them.
+    options = _tools()["run_analysis_on_counts"]["inputSchema"]["properties"]["options"]
+    assert "{'dataset':" in options["description"]
+    assert "'label':" in options["description"]
+    assert "'filters':" in options["description"]
+
+
 def test_the_run_tool_asks_before_hiding_counts_unless_told_to_accept() -> None:
     hidden_counts = _tools()["run_analysis_on_counts"]["inputSchema"]["properties"][
         "hidden_counts"

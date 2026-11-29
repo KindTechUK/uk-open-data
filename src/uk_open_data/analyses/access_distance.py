@@ -165,8 +165,8 @@ INFO = AnalysisInfo(
             description=(
                 "The people to measure distance for: one of "
                 "the measures listed, or a table Nomis publishes by local "
-                "authority, as {'dataset': a Nomis dataset id, 'label': what "
-                "it counts, 'filters': the categories to add up}."
+                "authority. A table is given by its Nomis id, what it counts "
+                "and the categories to add up."
             ),
             default=RESIDENTS.id,
             choices=tuple(

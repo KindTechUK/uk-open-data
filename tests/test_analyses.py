@@ -907,6 +907,16 @@ def test_what_a_person_reads_about_an_option_holds_no_code_name():
             assert "option" not in read.lower()
 
 
+def test_what_a_person_reads_about_an_option_holds_no_code():
+    shows_code = [
+        (info["id"], option["name"])
+        for info in (analysis.to_dict() for analysis in list_analyses())
+        for option in info["options"]
+        if "{" in option["description"] or "}" in option["description"]
+    ]
+    assert shows_code == []
+
+
 def test_a_bad_option_says_which_one_by_its_plain_name(world):
     with pytest.raises(AnalysisInputError) as raised:
         world.run(options={"suppress_below": 1})
