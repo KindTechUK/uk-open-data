@@ -500,7 +500,8 @@ def _load_residents(characteristic: _Characteristic, trail: Trail) -> _Residents
         )
         raise AnalysisInputError(msg) from error
     if residents is not None:
-        source = kept_copy(source, residents.note)
+        if residents.note is not None:
+            source = kept_copy(source, residents.note)
         where = KEPT_COPY_USED
     else:
         try:
