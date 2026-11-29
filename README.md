@@ -24,7 +24,7 @@ You need [uv](https://docs.astral.sh/uv/). These lines install the
 your own.
 
 ```bash
-uv tool install --with pandas "git+https://github.com/KindTechUK/uk-open-data"
+uv tool install --with pandas uk-open-data
 uk-open-data analysis list
 uk-open-data postcodes download
 uk-open-data analysis run reach-deprivation clients.csv --column postcode="Client postcode"
@@ -34,9 +34,6 @@ Put your own file in place of `clients.csv`, and the name of your postcode
 column in place of `Client postcode`. `postcodes download` fetches a table of
 postcodes once, so the analysis looks them up on your machine and sends none
 out. The report holds totals only.
-
-[Billy: once 0.2.0 is on PyPI, change the first line to
-`uv tool install --with pandas uk-open-data`.]
 
 Made by [KindTech UK](https://github.com/KindTechUK). Up to version 0.1 the
 package was called `kindtech`, which gets no new releases. The first datasets
