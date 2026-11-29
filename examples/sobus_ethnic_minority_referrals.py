@@ -27,8 +27,9 @@ def _(mo):
     mo.md("""
     # Sobus: Mental-Health Referrals of Ethnic Minorities in Hammersmith & Fulham
 
-    A reproduction of the [Sobus case
-    study](../docs/case-studies/sobus-bame-analysis.md) using **uk-open-data**.
+    A reproduction of the
+    [Sobus case study](../docs/case-studies/sobus-ethnic-minority-referrals.md)
+    using **uk-open-data**.
 
     Sobus wanted to map the **mental-health landscape for ethnic minorities** in
     Hammersmith & Fulham — were ethnic minority residents **over-represented**
