@@ -1,10 +1,10 @@
 # Developer Guide
 
-This guide provides instructions for developers working on the KindTech project.
+This guide provides instructions for developers working on the Kindtech project.
 
 ## Setup
 
-KindTech uses `uv` for dependency management instead of traditional pip. Make sure you have `uv` installed before proceeding and that you become familiar
+Kindtech uses `uv` for dependency management instead of traditional pip. Make sure you have `uv` installed before proceeding and that you become familiar
 with `uv`'s syntax.
 
 ### Initial Setup
@@ -18,6 +18,14 @@ cd uk-open-data
 
 # Install the package in development mode with all dev dependencies
 uv sync --group dev
+```
+
+## Tests
+
+Run the tests with pytest:
+
+```bash
+uv run pytest
 ```
 
 ## Code Quality Tools

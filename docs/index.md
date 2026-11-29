@@ -40,11 +40,17 @@ Run a real notebook in your browser. Each one fetches live ONS data through the 
 
 ## Install
 
-Install [uk-open-data from PyPI](https://pypi.org/project/uk-open-data/):
+Install [uk-open-data from PyPI](https://pypi.org/project/uk-open-data/) with
+a DataFrame library, pandas or polars. `uv add` needs a uv project, so make one
+first if you are not in one:
 
 ```bash
-uv add uk-open-data
+uv init
+uv add uk-open-data pandas
 ```
+
+To try it without a project, `uv run --with uk-open-data --with pandas python`
+opens Python with both installed.
 
 uk-open-data depends on requests, narwhals, and python-calamine. You bring your own
 DataFrame library (pandas or polars). The [package FAQ](faq/README.md) explains
@@ -87,6 +93,10 @@ located.merge(population, on="geography_code")
 # 0  SE13 7HX      E09000023       Lewisham     301037
 # 1   SE6 4RU      E09000023       Lewisham     301037
 ```
+
+`postcodes_to_geography` sends the postcodes to postcodes.io, even when the
+postcode table is installed. To keep postcodes on your machine, run an analysis
+after `uk-open-data postcodes download`.
 
 ## Bring Your Own DataFrame
 
