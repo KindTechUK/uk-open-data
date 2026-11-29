@@ -238,7 +238,11 @@ def run_analysis_handler(
                 "Where an analysis needs one, such as 'catchment' (the area "
                 "you serve), ask the person for it. A message names an option "
                 "by its label in quotes, such as 'Area you serve'; "
-                "find_analysis gives the label beside each name."
+                "find_analysis gives the label beside each name. The 'need' "
+                "option takes one of the measures find_analysis lists, or a "
+                "Nomis table as {'dataset': the Nomis dataset id, 'label': "
+                "what it counts, 'filters': {category name: the codes to add "
+                "up}}."
             ),
         ] = None,
         hidden_counts: Annotated[
