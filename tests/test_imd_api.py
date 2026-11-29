@@ -8,6 +8,7 @@ import unittest.mock as mock
 
 import pandas as pd
 import pytest
+import requests
 
 from uk_open_data.imd import api as imd_api
 from uk_open_data.imd import download_imd, imd_path, keep_imd, kept_imd_note, load_imd
@@ -29,9 +30,11 @@ def _clear_cache():
     """The connector caches fetched data per URL — reset between tests."""
     imd_api._CACHE.clear()
     imd_api._BYTES.clear()
+    imd_api._TEXT.clear()
     yield
     imd_api._CACHE.clear()
     imd_api._BYTES.clear()
+    imd_api._TEXT.clear()
 
 
 def _mock_get():
@@ -204,6 +207,18 @@ def test_ni_official_domains(mock_rows):
     # NI-specific domains.
     assert ni.loc[0, "living_environment_rank"] == 7
     assert ni.loc[0, "crime_disorder_rank"] == 8
+
+
+@mock.patch("uk_open_data.imd.api.requests.get")
+def test_northern_ireland_download_error_is_raised(mock_get):
+    # Open Data NI answers an error page instead of the CSV.
+    resp = mock.MagicMock()
+    resp.raise_for_status.side_effect = requests.HTTPError("404 Not Found")
+    resp.text = "<!DOCTYPE html><html><body>Not found</body></html>"
+    mock_get.return_value = resp
+
+    with pytest.raises(requests.HTTPError):
+        load_imd(nation="Northern Ireland")
 
 
 def test_unknown_nation_raises():

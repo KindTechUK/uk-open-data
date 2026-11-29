@@ -250,9 +250,11 @@ logger = logging.getLogger(__name__)
 
 # In-process caches keyed by URL — these are static releases, so one fetch per
 # source per session is enough. ``_CACHE`` holds parsed CSV frames; ``_BYTES``
-# holds raw spreadsheet (XLSX/ODS) bytes.
+# holds raw spreadsheet (XLSX/ODS) bytes; ``_TEXT`` holds CSV text read row by
+# row.
 _CACHE: dict[str, nw.DataFrame] = {}
 _BYTES: dict[str, bytes] = {}
+_TEXT: dict[str, str] = {}
 # The note of each kept copy that has been read, under the same key as its
 # frame in ``_CACHE``, so the note does not cost a second read of the file.
 _NOTES: dict[str, str] = {}
@@ -290,6 +292,16 @@ def _fetch_bytes(url: str) -> bytes:
     return _BYTES[url]
 
 
+def _fetch_text(url: str) -> str:
+    """Fetch text (for CSV sources read row by row), cached by URL."""
+    if url not in _TEXT:
+        logger.info("Fetching IMD data: %s", url)
+        response = requests.get(url, timeout=60)
+        response.raise_for_status()
+        _TEXT[url] = response.text
+    return _TEXT[url]
+
+
 def _renamed(url: str, columns: dict[str, str]) -> nw.DataFrame:
     """Fetch a source and rename/select to KindTech columns."""
     frame = _fetch_raw(url)
@@ -311,8 +323,7 @@ def _national_source_rows(nation_code: str) -> list[dict[str, Any]]:
     """Fetch and parse the raw rows of a nation's official index."""
     cfg = _NATIONAL_SOURCES[nation_code]
     if cfg["format"] == "csv":
-        text = requests.get(cfg["url"], timeout=60).text
-        return list(csv.DictReader(StringIO(text)))
+        return list(csv.DictReader(StringIO(_fetch_text(cfg["url"]))))
     return read_spreadsheet_rows(
         _fetch_bytes(cfg["url"]), cfg["sheet"], cfg["header_row"]
     )
