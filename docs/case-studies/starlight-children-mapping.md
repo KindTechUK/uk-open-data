@@ -49,7 +49,7 @@ Starlight Children's Foundation needed to understand where there is overlap betw
 - **Admission vs. Service Mismatch**: Other regions had significantly more hospital admissions than boxes distributed
 - **Strategic Opportunity**: Clear evidence that Starlight could be more strategic about directing help to places with the greatest need
 
-## Replicating the Output with KindTech
+## Replicating the Output with uk-open-data
 
 ### Data Requirements
 
@@ -91,7 +91,7 @@ icbs = pd.DataFrame(geodata_to_properties(geojson, "ICB", 2023))
 
 !!! note "ICBs, not CCGs"
     Clinical Commissioning Groups were abolished in July 2022 and replaced by
-    **Integrated Care Boards**. KindTech serves the current ICB boundaries, so
+    **Integrated Care Boards**. uk-open-data serves the current ICB boundaries, so
     the reproduction uses the 42 ICBs as the commissioning unit; the workflow is
     identical to the original CCG analysis.
 
