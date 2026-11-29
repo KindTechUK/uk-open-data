@@ -270,7 +270,7 @@ def outcode_to_geography(
         centroid = _get(f"{base_url}/outcodes/{outcode}")
         nearest = None
         if centroid and centroid.get("longitude") is not None:
-            results = _get_list(
+            results = _get(
                 f"{base_url}/postcodes",
                 params={
                     "lon": centroid["longitude"],
@@ -295,17 +295,8 @@ def _post(url: str, payload: dict) -> dict:
     return _http.post(url, json=payload).json()
 
 
-def _get(url: str, params: dict | None = None) -> dict | None:
-    """GET a single-object endpoint, returning its ``result`` (or None on 404)."""
-    logger.info("GET %s", url)
-    response = _http.get(url, params=params, allow=(404,))
-    if response.status_code == 404:
-        return None
-    return response.json().get("result")
-
-
-def _get_list(url: str, params: dict | None = None) -> list | None:
-    """GET a list endpoint, returning its ``result`` list (or None)."""
+def _get(url: str, params: dict | None = None) -> Any:
+    """GET an endpoint and return its ``result``, or None when it finds nothing."""
     logger.info("GET %s", url)
     response = _http.get(url, params=params, allow=(404,))
     if response.status_code == 404:

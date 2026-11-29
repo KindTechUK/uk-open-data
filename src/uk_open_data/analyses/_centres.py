@@ -302,13 +302,17 @@ def _fetch_centres() -> tuple[tuple[str, float, float], ...]:
     Raises:
         ValueError: If the boundaries could not be fetched, or hold no centre.
     """
-    geojson = load_geodata(
-        "LAD",
-        year=str(CENTRES_YEAR),
-        month="DEC",
-        coverage="UK",
-        boundary_type="BUC",
-    )
+    try:
+        geojson = load_geodata(
+            "LAD",
+            year=str(CENTRES_YEAR),
+            month="DEC",
+            coverage="UK",
+            boundary_type="BUC",
+        )
+    except requests.RequestException as error:
+        msg = "The boundary service could not be reached."
+        raise ValueError(msg) from error
     field = geo_code_field("LAD", CENTRES_YEAR)
     rows = []
     for feature in geojson.get("features", []):

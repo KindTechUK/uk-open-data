@@ -258,8 +258,7 @@ def get_field_info(
     if not service:
         return []
 
-    layer_url = _layer_url(service["url"])
-    return _http.get(layer_url, params={"f": "json"}).json().get("fields", [])
+    return _ask(_layer_url(service["url"]), {"f": "json"}).get("fields", [])
 
 
 def get_available_geography_types() -> list[dict[str, str]]:
@@ -364,8 +363,10 @@ def _layer_url(service_url: str) -> str:
 def _first_layer(service_url: str) -> int | None:
     """Ask a service for the number of its first layer, or None if it has none."""
     try:
-        answer = _http.get(service_url, params={"f": "json"}).json()
-        layers = answer.get("layers") or []
+        layers = _ask(service_url, {"f": "json"}).get("layers") or []
+    except (requests.ConnectionError, requests.Timeout):
+        # The service cannot be reached: asking for layer 0 would wait again.
+        raise
     except (requests.exceptions.RequestException, ValueError) as error:
         logger.warning("Could not list the layers of %s: %s", service_url, error)
         return None
@@ -376,7 +377,26 @@ def _first_layer(service_url: str) -> int | None:
 def _query_page(layer_url: str, params: dict[str, Any], offset: int) -> dict[str, Any]:
     """Ask for one page of a layer, starting after ``offset`` features."""
     asked = {**params, "resultOffset": offset} if offset else params
-    return _http.get(layer_url + "/query", params=asked).json()
+    return _ask(layer_url + "/query", asked)
+
+
+def _ask(url: str, params: dict[str, Any]) -> dict[str, Any]:
+    """Ask a boundary service, raising when it answers with an error.
+
+    The service can answer 200 with an error in the body, so that is checked
+    as well as the status.
+
+    Raises:
+        requests.RequestException: If the service cannot be reached, or
+            answers with an error.
+    """
+    answer = _http.get(url, params=params).json()
+    if isinstance(answer, dict) and answer.get("error"):
+        error = answer["error"]
+        reason = error.get("message") if isinstance(error, dict) else error
+        msg = f"The boundary service answered with an error: {reason}"
+        raise requests.HTTPError(msg)
+    return answer
 
 
 def _cut_short(page: dict[str, Any]) -> bool:

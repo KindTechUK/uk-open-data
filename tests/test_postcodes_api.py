@@ -104,7 +104,7 @@ def test_invalid_postcode_flagged_not_dropped(mock_post):
 @mock.patch("uk_open_data._http.requests.post")
 def test_bulk_batched_over_100(mock_post):
     # 250 postcodes -> 3 batches (100, 100, 50).
-    def side_effect(url, json, timeout, headers=None):
+    def side_effect(url: str, json: dict, timeout: float, headers: dict) -> object:
         return _mock_post({"result": [_bulk_result(p) for p in json["postcodes"]]})
 
     mock_post.side_effect = side_effect

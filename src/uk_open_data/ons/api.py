@@ -109,6 +109,8 @@ def load_ons(
     Raises:
         ValueError: If the dataset ID doesn't exist, the response
             can't be parsed, or conflicting geography params are given.
+        requests.RequestException: If Nomis cannot be reached or answers
+            with an error.
         ImportError: If neither pandas nor polars is installed.
     """
     dataset_id = resolve_dataset_id(dataset_id)

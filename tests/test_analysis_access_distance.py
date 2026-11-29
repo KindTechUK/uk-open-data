@@ -681,7 +681,7 @@ def test_download_fetches_and_keeps_the_centres():
 def _pages(asked: list, rows: list[tuple]) -> mock.Mock:
     """The boundary service, giving two neighbourhoods at a time."""
 
-    def get(url, params, timeout, headers=None):
+    def get(url: str, params: dict, timeout: float, headers: dict) -> mock.Mock:
         asked.append((url, dict(params), timeout))
         start = params["resultOffset"]
         features = [
@@ -764,11 +764,17 @@ def test_keeping_centres_for_an_unknown_level_is_refused():
         keep_centres(NEIGHBOURHOOD_CENTRES, "invented for a test.", "street")
 
 
-def test_centres_that_cannot_be_fetched_are_an_input_error():
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"return_value": {"type": "FeatureCollection", "features": []}},
+        {"side_effect": requests.ConnectionError("the boundary service is down")},
+    ],
+)
+def test_centres_that_cannot_be_fetched_are_an_input_error(answer: dict) -> None:
     keep_need_figures("residents", NEED, "invented for a test.")
-    empty = {"type": "FeatureCollection", "features": []}
     with (
-        mock.patch("uk_open_data.analyses._centres.load_geodata", return_value=empty),
+        mock.patch("uk_open_data.analyses._centres.load_geodata", **answer),
         pytest.raises(AnalysisInputError, match="download_centres"),
     ):
         _run()
