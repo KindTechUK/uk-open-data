@@ -115,6 +115,9 @@ class TestResolveDatasetId:
     def test_nm_id_passthrough(self):
         assert resolve_dataset_id("NM_1_1") == "NM_1_1"
 
+    def test_nm_id_is_trimmed_and_normalised(self):
+        assert resolve_dataset_id(" nm_1_1 ") == "NM_1_1"
+
     def test_population_alias(self):
         assert resolve_dataset_id("population") == "NM_2002_1"
 
