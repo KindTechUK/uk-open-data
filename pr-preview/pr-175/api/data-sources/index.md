@@ -537,10 +537,10 @@ for dataset in list_datasets():
 
 | Field | What it holds |
 |---|---|
-| `source` | How a result cites it: the same `Source` (id, name, publisher, address, licence, edition) that appears in `result.sources` |
+| `source` | The published source: id, name, publisher, address, licence, edition and credit lines. A result cites it by the same `source.id`, with its own words for what it was used for and the edition of any copy kept on the machine |
 | `topic` | The [data.gov.uk](https://www.data.gov.uk/) collection it belongs under: `people`, `business-and-economy`, `environment`, `government-and-parliament`, `land-and-property` or `transport` |
 | `area` | The kind of area its figures are for, with its edition, such as "Lower layer Super Output Areas (2021)" |
-| `nations` | The nations it covers: `E`, `W`, `S` and `N` |
+| `nations` | The nations the package reads it for: `E`, `W`, `S` and `N` |
 | `used_by` | The analyses that can cite it. It is empty for an index that only `load_imd` offers |
 
 Every source an analysis result cites is in the list, and a test checks
@@ -557,13 +557,23 @@ Every loader fetches the same way:
 - Each request names the package in its `User-Agent` header, as
   `uk-open-data/<version> (+https://github.com/KindTechUK/uk-open-data)`, so a
   publisher can tell who is asking.
-- A request that cannot connect, times out, or gets 429, 500, 502, 503 or 504
-  is tried again, up to three times in all, after waiting one second and then
-  two.
+- A request is tried again, up to three times in all, when the connection
+  fails or drops part way through an answer, or the source answers 429, 500,
+  502, 503 or 504. It waits one second and then two, or as long as the
+  source's `Retry-After` header asks, up to 30 seconds. A source that is too
+  slow to answer is not asked again, because it would only be slow again; nor
+  is one whose certificate or proxy fails.
 - A source that still fails, or answers with another error, raises a
-  `requests.RequestException`. No loader returns an empty table or collection
-  because a request failed. An empty result means the source has nothing that
-  matches.
+  `requests.RequestException`. The ONS boundary service can answer with an
+  error in the body of a successful reply, and that raises too. Some calls
+  turn the error into one of their own: `download_postcode_table` raises
+  `PostcodeTableError`, and `download_centres` raises `ValueError`, which the
+  access and distance analysis gives as an `AnalysisInputError`.
+- No loader returns an empty table or collection because a request failed.
+  An empty result means the source has nothing that matches, with one
+  exception: `load_geodata` gives an empty collection, and logs an error, when
+  a boundary service keeps paging without end or gives the same page twice,
+  so that a part of a layer is never taken for the whole.
 
 ---
 

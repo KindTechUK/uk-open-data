@@ -3149,7 +3149,7 @@ described once:</p>
 <tbody>
 <tr>
 <td><code>source</code></td>
-<td>How a result cites it: the same <code>Source</code> (id, name, publisher, address, licence, edition) that appears in <code>result.sources</code></td>
+<td>The published source: id, name, publisher, address, licence, edition and credit lines. A result cites it by the same <code>source.id</code>, with its own words for what it was used for and the edition of any copy kept on the machine</td>
 </tr>
 <tr>
 <td><code>topic</code></td>
@@ -3161,7 +3161,7 @@ described once:</p>
 </tr>
 <tr>
 <td><code>nations</code></td>
-<td>The nations it covers: <code>E</code>, <code>W</code>, <code>S</code> and <code>N</code></td>
+<td>The nations the package reads it for: <code>E</code>, <code>W</code>, <code>S</code> and <code>N</code></td>
 </tr>
 <tr>
 <td><code>used_by</code></td>
@@ -3180,13 +3180,23 @@ footnote rather than citing them as a source.</p>
 <li>Each request names the package in its <code>User-Agent</code> header, as
   <code>uk-open-data/&lt;version&gt; (+https://github.com/KindTechUK/uk-open-data)</code>, so a
   publisher can tell who is asking.</li>
-<li>A request that cannot connect, times out, or gets 429, 500, 502, 503 or 504
-  is tried again, up to three times in all, after waiting one second and then
-  two.</li>
+<li>A request is tried again, up to three times in all, when the connection
+  fails or drops part way through an answer, or the source answers 429, 500,
+  502, 503 or 504. It waits one second and then two, or as long as the
+  source's <code>Retry-After</code> header asks, up to 30 seconds. A source that is too
+  slow to answer is not asked again, because it would only be slow again; nor
+  is one whose certificate or proxy fails.</li>
 <li>A source that still fails, or answers with another error, raises a
-  <code>requests.RequestException</code>. No loader returns an empty table or collection
-  because a request failed. An empty result means the source has nothing that
-  matches.</li>
+  <code>requests.RequestException</code>. The ONS boundary service can answer with an
+  error in the body of a successful reply, and that raises too. Some calls
+  turn the error into one of their own: <code>download_postcode_table</code> raises
+  <code>PostcodeTableError</code>, and <code>download_centres</code> raises <code>ValueError</code>, which the
+  access and distance analysis gives as an <code>AnalysisInputError</code>.</li>
+<li>No loader returns an empty table or collection because a request failed.
+  An empty result means the source has nothing that matches, with one
+  exception: <code>load_geodata</code> gives an empty collection, and logs an error, when
+  a boundary service keeps paging without end or gives the same page twice,
+  so that a part of a layer is never taken for the whole.</li>
 </ul>
 <hr />
 <h2 id="architecture">Architecture</h2>
