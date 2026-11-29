@@ -420,6 +420,15 @@ def test_volumes_are_shown_however_small(nomis):
     assert any("one site" in note for note in result.privacy.notes)
 
 
+def test_caveats_say_local_authorities_are_compared_not_health_boards(nomis):
+    result = _run(SPREAD)
+    assert (
+        "This compares local authorities. The Starlight case study it follows "
+        "compared hospital trusts and health boards, so its figures will not match "
+        "these."
+    ) in result.caveats
+
+
 # --- the catchment ---------------------------------------------------------
 
 

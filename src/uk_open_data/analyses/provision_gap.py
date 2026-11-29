@@ -204,6 +204,9 @@ CAVEATS = (
     "already provide in a place where you provide little.",
     "Provision is counted where a site is. People travel, so a site can serve "
     "the local authority next door.",
+    "This compares local authorities. The Starlight case study it follows "
+    "compared hospital trusts and health boards, so its figures will not match "
+    "these.",
 )
 LARGE_PLACES_LISTED = (
     "Need is a count of people, so a large local authority is more likely to "
