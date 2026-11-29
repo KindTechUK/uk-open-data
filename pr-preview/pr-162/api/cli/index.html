@@ -6,6 +6,8 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
+        <meta name="description" content="UK open data in Python for civil society, from charities and community groups to researchers and students. Load public data and join it to your own.">
+      
       
       
         <link rel="canonical" href="https://kindtechuk.github.io/uk-open-data/api/cli/">
@@ -22,7 +24,7 @@
     
     
       
-        <title>Command Line - KindTech</title>
+        <title>Command Line - uk-open-data</title>
       
     
     
@@ -92,7 +94,7 @@
 
 <header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../.." title="KindTech" class="md-header__button md-logo" aria-label="KindTech" data-md-component="logo">
+    <a href="../.." title="uk-open-data" class="md-header__button md-logo" aria-label="uk-open-data" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
@@ -106,7 +108,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            KindTech
+            uk-open-data
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -341,13 +343,13 @@
 
 <nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../.." title="KindTech" class="md-nav__button md-logo" aria-label="KindTech" data-md-component="logo">
+    <a href="../.." title="uk-open-data" class="md-nav__button md-logo" aria-label="uk-open-data" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
 
     </a>
-    KindTech
+    uk-open-data
   </label>
   
     <div class="md-nav__source">
@@ -1262,8 +1264,8 @@
 
 
 <h1 id="command-line">Command line</h1>
-<p>The package installs one command under two names, <code>uk-open-data</code> and
-<code>kindtech</code>. It runs <a href="../analyses/">analyses</a> on a file without writing any Python.</p>
+<p>The package installs the <code>uk-open-data</code> command. It runs
+<a href="../analyses/">analyses</a> on a file without writing any Python.</p>
 <div class="highlight"><pre><span></span><code>uv<span class="w"> </span>add<span class="w"> </span>uk-open-data<span class="w"> </span>pandas<span class="w">        </span><span class="c1"># the command needs pandas or polars installed</span>
 uv<span class="w"> </span>run<span class="w"> </span>uk-open-data<span class="w"> </span>analysis<span class="w"> </span>list
 </code></pre></div>
@@ -1351,7 +1353,9 @@ to answer, so the command first writes "Fetching the outlines for the map
 cannot be fetched, the report is still printed or written, no map file is made,
 and the command says so in one sentence and exits with status 3. Status 3 means
 the report is whole and only the map is missing, so a script can keep the
-report. Status 2 means nothing was made.</p>
+report. Status 2 means nothing was made. An analysis with no map yet, such as
+who-we-miss, refuses <code>--map</code> with status 2 before it reads the file or fetches
+anything.</p>
 <p>A run that prints its answer writes one line to the <code>uk_open_data.runs</code> logger,
 with the analysis, the input mode and the word <code>cli</code>. Nothing collects it on
 your machine and nothing is sent anywhere. See
