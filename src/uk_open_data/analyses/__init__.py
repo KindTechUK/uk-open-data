@@ -54,6 +54,7 @@ from uk_open_data.analyses._registry import (
     run_analysis,
 )
 from uk_open_data.analyses.maps import load_map_boundaries, render_map
+from uk_open_data.analyses.sources import Dataset, list_datasets
 
 # Analyses are listed in this order.
 for _analysis in (
@@ -69,6 +70,7 @@ __all__ = [
     "DOORS",
     "RUNS_LOGGER",
     "Chart",
+    "Dataset",
     "ChartSeries",
     "Check",
     "Choice",
@@ -90,6 +92,7 @@ __all__ = [
     "Table",
     "describe_analysis",
     "list_analyses",
+    "list_datasets",
     "load_map_boundaries",
     "record_run",
     "register_analysis",

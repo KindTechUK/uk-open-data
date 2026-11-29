@@ -520,6 +520,36 @@ geo_name_field("LAD", 2024)  # "LAD24NM"
 
 ---
 
+## Datasets the package uses
+
+`list_datasets()` lists every published dataset the package loads, each
+described once:
+
+```python
+from uk_open_data.analyses import list_datasets
+
+for dataset in list_datasets():
+    print(dataset.source.id, dataset.topic, dataset.nations, dataset.used_by)
+# iod-2025 people ('E',) ('reach-deprivation',)
+# nomis-nm_2124_1 business-and-economy ('E', 'W') ('need-reach', ...)
+# ...
+```
+
+| Field | What it holds |
+|---|---|
+| `source` | How a result cites it: the same `Source` (id, name, publisher, address, licence, edition) that appears in `result.sources` |
+| `topic` | The [data.gov.uk](https://www.data.gov.uk/) collection it belongs under: `people`, `business-and-economy`, `environment`, `government-and-parliament`, `land-and-property` or `transport` |
+| `area` | The kind of area its figures are for, with its edition, such as "Lower layer Super Output Areas (2021)" |
+| `nations` | The nations it covers: `E`, `W`, `S` and `N` |
+| `used_by` | The analyses that can cite it. It is empty for an index that only `load_imd` offers |
+
+Every source an analysis result cites is in the list, and a test checks
+this. The list leaves out a Nomis table that you choose yourself as the need,
+and the boundary outlines a map draws. Maps credit the outlines in their
+footnote rather than citing them as a source.
+
+---
+
 ## How requests are made
 
 Every loader fetches the same way:

@@ -30,7 +30,13 @@ from uk_open_data.analyses._steps import (
     plural,
     where_rows,
 )
-from uk_open_data.analyses.sources import KEPT_COPY_USED, kept_copy, nomis_table
+from uk_open_data.analyses.sources import (
+    CENSUS_SEX,
+    CENSUS_UNEMPLOYMENT,
+    KEPT_COPY_USED,
+    kept_copy,
+    nomis_table,
+)
 from uk_open_data.ons import load_ons
 
 DEFAULT_TOP = 10
@@ -72,7 +78,6 @@ class Measure:
 # unemployed people who are not full-time students. Full-time students who
 # were looking for work are status 4 and are not counted. Sex 1 is female and
 # 2 is male. Ages 2 to 5 are the bands from 16 to 64.
-_RM024 = "NM_2124_1"
 _WORKING_AGE = (2, 3, 4, 5)
 _NOT_STUDENTS = "not counting full-time students"
 
@@ -82,7 +87,7 @@ def _unemployed(measure_id: str, label: str, sexes: tuple[int, ...]) -> Measure:
     return Measure(
         id=measure_id,
         label=f"{label}, {_NOT_STUDENTS}",
-        dataset=_RM024,
+        dataset=CENSUS_UNEMPLOYMENT,
         filters={
             "c2021_eastat_7": 2,
             "c_sex": list(sexes),
@@ -101,7 +106,7 @@ def _unemployed(measure_id: str, label: str, sexes: tuple[int, ...]) -> Measure:
 RESIDENTS = Measure(
     id="residents",
     label="Residents of every age",
-    dataset="NM_2028_1",
+    dataset=CENSUS_SEX,
     filters={"c_sex": 0},
     reason="The census counts every local authority, with nothing hidden.",
     caveat=(
