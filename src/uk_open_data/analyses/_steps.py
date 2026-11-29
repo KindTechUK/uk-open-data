@@ -8,7 +8,7 @@ them keeps or reports a value from the data.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -26,7 +26,7 @@ from uk_open_data.analyses._model import (
     Step,
 )
 from uk_open_data.analyses._privacy import DEFAULT_SUPPRESS_BELOW, LeftOut, is_small
-from uk_open_data.analyses.sources import POSTCODES_IO, ons_postcode_lookup
+from uk_open_data.analyses.sources import NATIONS, POSTCODES_IO, ons_postcode_lookup
 from uk_open_data.postcodes import (
     PostcodeTableError,
     lookup_postcodes,
@@ -213,6 +213,20 @@ def use_postcode_table(options: dict[str, Any]) -> bool:
     if how == "auto":
         return postcode_table_path() is not None
     return how == "offline"
+
+
+def nations_label(codes: Iterable[str], joined_by: str = "and") -> str:
+    """Name the nations some area codes are in, such as "England and Wales".
+
+    Args:
+        codes: Area codes, or the letters of nations such as "E" and "W".
+        joined_by: The word before the last nation: "and", or "or".
+    """
+    present = {str(code)[:1].upper() for code in codes}
+    names = [name for letter, name in NATIONS.items() if letter in present]
+    if len(names) < 2:
+        return "".join(names)
+    return f"{', '.join(names[:-1])} {joined_by} {names[-1]}"
 
 
 def named_areas(

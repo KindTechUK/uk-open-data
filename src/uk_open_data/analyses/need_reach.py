@@ -99,6 +99,7 @@ from uk_open_data.analyses._steps import (
     bad_counts,
     before_rounding,
     find_postcodes,
+    nations_label,
     note_placed,
     percent,
     plural,
@@ -325,8 +326,11 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
             analysis_input.values["count"],
             authorities,
         )
-    located = _keep_listed(given.counts, authorities, threshold)
-    compared = _choose_area(options.get("catchment"), located, authorities, min_share)
+    where = nations_label(measure.nations)
+    located = _keep_listed(given.counts, authorities, threshold, measure.nations)
+    compared = _choose_area(
+        options.get("catchment"), located, authorities, min_share, measure.nations
+    )
     # Nothing that counts people is written until the totals that would give
     # away a few people left out are known.
     privacy = _left_out(given, located, compared, threshold)
@@ -334,7 +338,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
         note_placed(given, trail, privacy)
     else:
         _note_by_authority(given, privacy, trail)
-    _note_listed(given.counts, located, privacy, trail)
+    _note_listed(given.counts, located, privacy, trail, where)
     words = need_words(measure.id == RESIDENTS.id)
     rows = _rows(located, authorities, compared, residents, words, privacy, trail)
     by_rate = rows[0].need_rate is not None
@@ -475,16 +479,18 @@ def _keep_listed(
     counts: Counter[str],
     authorities: dict[str, Authority],
     threshold: int,
+    nations: tuple[str, ...],
 ) -> dict[str, int]:
     """Keep the people placed in a local authority the need figures list.
 
-    Nothing is written yet: see :func:`_note_listed`.
+    ``nations`` are the nations the need figures cover. Nothing is written
+    yet: see :func:`_note_listed`.
     """
     located = {code: n for code, n in counts.items() if code in authorities and n > 0}
     n_located = sum(located.values())
     if n_located < threshold:
         outside = sum(counts.values()) - n_located
-        raise AnalysisInputError(_too_few_placed(outside, threshold))
+        raise AnalysisInputError(_too_few_placed(outside, threshold, nations))
     return located
 
 
@@ -524,21 +530,25 @@ def _left_out(
 
 
 def _note_listed(
-    counts: Counter[str], located: dict[str, int], privacy: LeftOut, trail: Trail
+    counts: Counter[str],
+    located: dict[str, int],
+    privacy: LeftOut,
+    trail: Trail,
+    where: str,
 ) -> None:
     """Write how many people were placed where the need figures reach."""
     n_located = sum(located.values())
     total = sum(counts.values())
     outside = sentence_case(privacy.count(total - n_located))
     detail = (
-        f"{outside} people live outside England and Wales, or in a local "
-        "authority the need figures do not list."
+        f"{outside} people live outside {where}, or in a local authority the "
+        "need figures do not list."
     )
     if privacy.total(n_located) is not None:
         detail = (
             f"{n_located} people live in a local authority the need "
-            f"figures list. {outside} live outside England and Wales, or "
-            "in a local authority the figures do not list."
+            f"figures list. {outside} live outside {where}, or in a local "
+            "authority the figures do not list."
         )
     trail.working.append(
         Step(
@@ -550,23 +560,23 @@ def _note_listed(
     )
     if total - n_located:
         trail.warnings.append(
-            f"{outside} people were placed outside England and Wales, or in a "
-            "local authority the need figures do not list (for example one "
-            "whose boundary has changed). They are left out."
+            f"{outside} people were placed outside {where}, or in a local "
+            "authority the need figures do not list (for example one whose "
+            "boundary has changed). They are left out."
         )
 
 
-def _too_few_placed(outside: int, threshold: int) -> str:
+def _too_few_placed(outside: int, threshold: int, nations: tuple[str, ...]) -> str:
     """Say why too few people could be placed: few were given, or few fitted."""
     if outside < threshold:
         return (
             f"Fewer than {threshold} people could be placed in a local "
-            "authority in England or Wales, which is too few to give figures "
-            "that do not point at individuals."
+            f"authority in {nations_label(nations, 'or')}, which is too few "
+            "to give figures that do not point at individuals."
         )
     return (
         f"{outside} people are in a place the need figures do not list, or "
-        "outside England and Wales, so too few are left to give figures. "
+        f"outside {nations_label(nations)}, so too few are left to give figures. "
         f"Check the places in your data. {HOW_TO_NAME_A_PLACE}"
     )
 
@@ -576,11 +586,12 @@ def _choose_area(
     located: dict[str, int],
     authorities: dict[str, Authority],
     min_share: float,
+    nations: tuple[str, ...],
 ) -> Compared:
     """Work out the area to compare, from the option or from where people live."""
     if wanted is None:
-        return guess_compared(located, authorities, min_share)
-    return choose_compared(wanted, authorities)
+        return guess_compared(located, authorities, min_share, nations)
+    return choose_compared(wanted, authorities, nations)
 
 
 # --- the comparison --------------------------------------------------------
@@ -898,7 +909,8 @@ def _figures(
         privacy.figure("people_supplied", "People in the data you gave", supplied),
         privacy.figure(
             "people_located",
-            "People placed in a local authority in England or Wales",
+            "People placed in a local authority in "
+            f"{nations_label(measure.nations, 'or')}",
             located,
         ),
         Figure(

@@ -80,6 +80,7 @@ from uk_open_data.analyses._steps import (
     Trail,
     bad_counts,
     before_rounding,
+    nations_label,
     percent,
     place_postcodes,
     plural,
@@ -287,8 +288,8 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
         volumes, supplied = _volume_by_postcode(
             postcodes, amounts, use_postcode_table(options), trail
         )
-    located = _keep_listed(volumes, authorities, trail)
-    compared = choose_compared(options.get("catchment"), authorities)
+    located = _keep_listed(volumes, authorities, trail, measure.nations)
+    compared = choose_compared(options.get("catchment"), authorities, measure.nations)
     words = need_words(measure.id == RESIDENTS.id)
     rows = _rows(located, authorities, compared, words, trail)
     figures = _figures(supplied, sum(located.values()), rows, words, measure)
@@ -433,9 +434,16 @@ def _volume_by_authority(
 
 
 def _keep_listed(
-    volumes: dict[str, float], authorities: dict[str, Authority], trail: Trail
+    volumes: dict[str, float],
+    authorities: dict[str, Authority],
+    trail: Trail,
+    nations: tuple[str, ...],
 ) -> dict[str, float]:
-    """Keep the volume placed in a local authority the need figures list."""
+    """Keep the volume placed in a local authority the need figures list.
+
+    ``nations`` are the nations the need figures cover.
+    """
+    where = nations_label(nations)
     located: dict[str, float] = {
         code: amount
         for code, amount in volumes.items()
@@ -448,21 +456,22 @@ def _keep_listed(
             title="Joined provision to the need figures",
             detail=(
                 f"Provision of {_tidy(inside):,} is in a local authority the "
-                f"need figures list. {_tidy(outside):,} is outside England "
-                "and Wales, or in a local authority the figures do not list."
+                f"need figures list. {_tidy(outside):,} is outside {where}, "
+                "or in a local authority the figures do not list."
             ),
         )
     )
     if outside:
         trail.warnings.append(
-            f"Provision of {_tidy(outside):,} was placed outside England and "
-            "Wales, or in a local authority the need figures do not list "
-            "(for example one whose boundary has changed). It is left out."
+            f"Provision of {_tidy(outside):,} was placed outside {where}, or "
+            "in a local authority the need figures do not list (for example "
+            "one whose boundary has changed). It is left out."
         )
     if not located:
         msg = (
             "None of the provision could be placed in a local authority in "
-            "England or Wales. Check the column that says where each row is. "
+            f"{nations_label(nations, 'or')}. Check the column that says where "
+            "each row is. "
             f"{HOW_TO_NAME_A_PLACE} A postcode must be a full one in England "
             "or Wales."
         )
@@ -744,7 +753,8 @@ def _figures(
         ),
         Figure(
             "volume_located",
-            "Provision placed in a local authority in England or Wales",
+            "Provision placed in a local authority in "
+            f"{nations_label(measure.nations, 'or')}",
             _tidy(located),
             "count",
         ),

@@ -1,15 +1,17 @@
 """People in need by local authority, shared by the analyses that compare places.
 
-The need figures come from Nomis, are held in memory once fetched, and can be
-kept as a file on this machine. The helpers here also choose the local
-authorities an analysis compares and put them in bands by need.
+A need measure says where its figures come from and which nations they cover.
+The built-in measures come from Nomis. Figures are held in memory once
+fetched, and can be kept as a file on this machine. The helpers here also
+choose the local authorities an analysis compares and put them in bands by
+need.
 """
 
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
@@ -22,11 +24,10 @@ from uk_open_data.analyses._inputs import is_blank
 from uk_open_data.analyses._labels import LABELS, said
 from uk_open_data.analyses._model import AnalysisInputError, Source, Step
 from uk_open_data.analyses._steps import (
-    COUNTRIES,
-    EVERYWHERE,
     HOW_TO_NAME_A_PLACE,
     Trail,
     named_areas,
+    nations_label,
     plural,
     where_rows,
 )
@@ -64,14 +65,57 @@ _Rows = tuple[tuple[str, str, float], ...]
 
 @dataclass(frozen=True)
 class Measure:
-    """A count of people in need that Nomis publishes by local authority."""
+    """A count of people in need by local authority, and where it comes from.
+
+    Attributes:
+        id: The name the need option takes, or ``custom``.
+        label: What is counted, in a few words.
+        source: The published source to cite.
+        fetch: Fetches the figures: local authority code, name and count, one
+            per local authority. It may hold them in memory once fetched.
+        origin: Where the figures are fetched from, such as "Nomis", for the
+            working and for the note of a kept copy.
+        nations: The nations the figures cover, as letters such as "E" and
+            "W". Local authorities in other nations are left out.
+        reason: Why the measure is a fair one to use.
+        caveat: What to bear in mind about the figures.
+    """
 
     id: str
     label: str
-    dataset: str
-    filters: Mapping[str, Any]
+    source: Source
+    fetch: Callable[[], _Rows]
+    origin: str
+    nations: tuple[str, ...]
     reason: str
     caveat: str
+
+
+def nomis_measure(
+    measure_id: str,
+    label: str,
+    dataset: str,
+    filters: Mapping[str, Any],
+    reason: str,
+    caveat: str,
+    nations: tuple[str, ...] = ("E", "W"),
+) -> Measure:
+    """Describe a count that Nomis publishes by local authority as a need.
+
+    The filters are turned into a query only when the figures are fetched, so
+    filters a person gave that cannot be sent are reported as their mistake.
+    """
+    asked = dict(filters)
+    return Measure(
+        id=measure_id,
+        label=label,
+        source=nomis_table(dataset, f"{LABELS['need']}: {label}."),
+        fetch=lambda: _fetch_need(dataset, json.dumps(asked, sort_keys=True)),
+        origin="Nomis",
+        nations=nations,
+        reason=reason,
+        caveat=caveat,
+    )
 
 
 # Census 2021 table RM024, economic activity status by sex by age. Status 2 is
@@ -84,8 +128,8 @@ _NOT_STUDENTS = "not counting full-time students"
 
 def _unemployed(measure_id: str, label: str, sexes: tuple[int, ...]) -> Measure:
     """Describe an unemployment measure from the 2021 Census."""
-    return Measure(
-        id=measure_id,
+    return nomis_measure(
+        measure_id=measure_id,
         label=f"{label}, {_NOT_STUDENTS}",
         dataset=CENSUS_UNEMPLOYMENT,
         filters={
@@ -103,8 +147,8 @@ def _unemployed(measure_id: str, label: str, sexes: tuple[int, ...]) -> Measure:
 
 
 # Census 2021 table TS008, sex. Sex 0 is everyone.
-RESIDENTS = Measure(
-    id="residents",
+RESIDENTS = nomis_measure(
+    measure_id="residents",
     label="Residents of every age",
     dataset=CENSUS_SEX,
     filters={"c_sex": 0},
@@ -205,8 +249,8 @@ def _custom_measure(wanted: Mapping[str, Any]) -> Measure:
         )
     if problems:
         raise AnalysisInputError(problems, option="need")
-    return Measure(
-        id="custom",
+    return nomis_measure(
+        measure_id="custom",
         label=str(label).strip(),
         dataset=str(dataset).strip(),
         filters=dict(filters),
@@ -231,18 +275,17 @@ def not_listed_rows(positions: list[int]) -> str:
 
 
 def load_need(measure: Measure, trail: Trail) -> dict[str, Authority]:
-    """Load people in need by local authority, for England and Wales.
+    """Load people in need by local authority, in the nations the measure covers.
 
     A copy kept on this machine is used when there is one. Otherwise the
-    figures are fetched from Nomis.
+    figures are fetched from where the measure says.
     """
-    source = nomis_table(measure.dataset, f"{LABELS['need']}: {measure.label}.")
     kept = _read_kept(measure.id) if measure.id in MEASURES else None
-    rows, source, where = _kept_or_fetched(measure, source, kept)
+    rows, source, where = _kept_or_fetched(measure, measure.source, kept)
     if not rows:
         msg = (
-            "The need figures list no local authority in England or Wales. "
-            f"Check {said('need')}."
+            "The need figures list no local authority in "
+            f"{nations_label(measure.nations, 'or')}. Check {said('need')}."
         )
         raise AnalysisInputError(msg, option="need")
     trail.sources.append(source)
@@ -251,8 +294,8 @@ def load_need(measure: Measure, trail: Trail) -> dict[str, Authority]:
             title="Loaded the need figures",
             detail=(
                 f"{measure.label}: {round(sum(need for _, _, need in rows)):,} "
-                f"people in {len(rows)} local authorities in England and "
-                f"Wales. From {source.name}. {where}"
+                f"people in {len(rows)} local authorities in "
+                f"{nations_label(measure.nations)}. From {source.name}. {where}"
             ),
         )
     )
@@ -274,7 +317,9 @@ def load_residents(trail: Trail, fetch: bool) -> dict[str, float] | None:
     kept = _read_kept(RESIDENTS.id)
     if kept is None and not fetch:
         return None
-    source = nomis_table(RESIDENTS.dataset, "Residents, to set people in need against.")
+    source = replace(
+        RESIDENTS.source, used_for="Residents, to set people in need against."
+    )
     rows, source, where = _kept_or_fetched(RESIDENTS, source, kept)
     trail.sources.append(source)
     trail.working.append(
@@ -293,7 +338,9 @@ def load_residents(trail: Trail, fetch: bool) -> dict[str, float] | None:
 def _kept_or_fetched(
     measure: Measure, source: Source, kept: tuple[_Rows, str] | None
 ) -> tuple[_Rows, Source, str]:
-    """Take the figures from a kept copy, or fetch them from Nomis.
+    """Take the figures from a kept copy, or fetch them.
+
+    Only local authorities in the nations the measure covers are kept.
 
     Returns:
         The figures, the source as it should be cited, and a sentence that
@@ -301,19 +348,26 @@ def _kept_or_fetched(
     """
     if kept is not None:
         rows, note = kept
-        return rows, kept_copy(source, note), KEPT_COPY_USED
+        return _in_nations(rows, measure), kept_copy(source, note), KEPT_COPY_USED
     try:
-        rows = _fetch_need(measure.dataset, json.dumps(measure.filters, sort_keys=True))
+        rows = _in_nations(measure.fetch(), measure)
     except (TypeError, ValueError) as error:
         # The error's own text can name the table a person gave, so it is
         # left out and the message says what to check instead.
-        msg = (
-            "The need figures could not be loaded from Nomis. Check that "
-            f"{said('need')} names a table Nomis publishes by local authority, "
-            "and that its filters are category names and codes."
-        )
+        msg = f"The need figures could not be loaded from {measure.origin}."
+        if measure.origin == "Nomis":
+            msg = (
+                f"{msg} Check that {said('need')} names a table Nomis publishes "
+                "by local authority, and that its filters are category names "
+                "and codes."
+            )
         raise AnalysisInputError(msg, option="need") from error
-    return rows, source, "Fetched from Nomis."
+    return rows, source, f"Fetched from {measure.origin}."
+
+
+def _in_nations(rows: _Rows, measure: Measure) -> _Rows:
+    """Keep the local authorities in the nations a measure covers."""
+    return tuple(row for row in rows if row[0][:1] in measure.nations)
 
 
 def need_per_1000(
@@ -365,7 +419,8 @@ def _fetch_need(dataset: str, filters: str) -> tuple[tuple[str, str, float], ...
         filters: The category filters, as JSON text so they can be a cache key.
 
     Returns:
-        Local authority code, name and people in need, for England and Wales.
+        Local authority code, name and people in need, for every local
+        authority Nomis lists.
 
     Raises:
         ValueError: If Nomis has no such table, or it has no count by local
@@ -395,7 +450,7 @@ def _fetch_need(dataset: str, filters: str) -> tuple[tuple[str, str, float], ...
     columns = [frame[name].to_list() for name in wanted]
     for code, name, value in zip(*columns, strict=True):
         key = str(code)
-        if key[:1] not in COUNTRIES.values() or is_blank(value):
+        if is_blank(value):
             continue
         totals[key] = totals.get(key, 0.0) + float(value)
         names[key] = str(name)
@@ -443,7 +498,7 @@ def keep_need_figures(
     content = {
         "need": need,
         "label": measure.label,
-        "dataset": measure.dataset,
+        "source": measure.source.id,
         "figures": [[code, name, people] for code, name, people in figures],
     }
     return write_kept(NEED_FOLDER, need, NEED_FILE_FORMAT, note, content)
@@ -470,8 +525,8 @@ def download_need_figures(need: str = "unemployed") -> Path:
         raise ValueError(msg)
     measure = MEASURES[need]
     clear_need_cache()
-    rows = _fetch_need(measure.dataset, json.dumps(measure.filters, sort_keys=True))
-    note = f"fetched from Nomis on {date.today().isoformat()}."
+    rows = _in_nations(measure.fetch(), measure)
+    note = f"fetched from {measure.origin} on {date.today().isoformat()}."
     return keep_need_figures(need, rows, note)
 
 
@@ -488,15 +543,22 @@ def clear_need_cache() -> None:
 # --- the area compared -----------------------------------------------------
 
 
-def choose_compared(wanted: Any, authorities: dict[str, Authority]) -> Compared:
-    """Work out which local authorities to compare, from the area given."""
+def choose_compared(
+    wanted: Any, authorities: dict[str, Authority], nations: Sequence[str]
+) -> Compared:
+    """Work out which local authorities to compare, from the area given.
+
+    With no area given, every local authority is compared, and the area is
+    named by ``nations``, the nations the need figures cover.
+    """
     if wanted is None:
+        everywhere = nations_label(nations)
         return Compared(
             codes=tuple(sorted(authorities)),
-            label=EVERYWHERE,
+            label=everywhere,
             reason=(
-                "No area was given, so every local authority in England and "
-                "Wales is compared."
+                f"No area was given, so every local authority in {everywhere} "
+                "is compared."
             ),
             named=False,
         )
@@ -506,12 +568,16 @@ def choose_compared(wanted: Any, authorities: dict[str, Authority]) -> Compared:
 
 
 def guess_compared(
-    located: dict[str, int], authorities: dict[str, Authority], min_share: float
+    located: dict[str, int],
+    authorities: dict[str, Authority],
+    min_share: float,
+    nations: Sequence[str],
 ) -> Compared:
     """Take the area served to be the local authorities where most people live.
 
     A local authority joins the area when it holds at least ``min_share`` of
-    the people located. When none does, every local authority is compared.
+    the people located. When none does, every local authority is compared,
+    and the area is named by ``nations``, the nations the need figures cover.
     """
     total = sum(located.values())
     chosen = [
@@ -520,13 +586,14 @@ def guess_compared(
         if total and n / total >= min_share
     ]
     if not chosen:
+        everywhere = nations_label(nations)
         return Compared(
             codes=tuple(sorted(authorities)),
-            label=EVERYWHERE,
+            label=everywhere,
             reason=(
                 f"No local authority holds as much as {min_share:.0%} of the "
-                "people located, so every local authority in England and "
-                "Wales is compared."
+                f"people located, so every local authority in {everywhere} is "
+                "compared."
             ),
             named=False,
         )
