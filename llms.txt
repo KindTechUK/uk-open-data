@@ -22,7 +22,7 @@
 - [CAL Vulnerable Client Analysis](https://kindtechuk.github.io/uk-open-data/case-studies/cal-vulnerable-client/index.md)
 - [Material Focus Recycling](https://kindtechuk.github.io/uk-open-data/case-studies/material-focus-recycling/index.md)
 - [Smart Works Women & Unemployment](https://kindtechuk.github.io/uk-open-data/case-studies/smart-works-woman-unemployment/index.md)
-- [SOBUS BAME referral mapping](https://kindtechuk.github.io/uk-open-data/case-studies/sobus-bame-analysis/index.md)
+- [SOBUS ethnic minority referral mapping](https://kindtechuk.github.io/uk-open-data/case-studies/sobus-ethnic-minority-referrals/index.md)
 - [Starlight Children's Foundation](https://kindtechuk.github.io/uk-open-data/case-studies/starlight-children-mapping/index.md)
 
 ## User Guide

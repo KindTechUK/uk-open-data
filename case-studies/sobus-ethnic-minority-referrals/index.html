@@ -10,7 +10,7 @@
       
       
       
-        <link rel="canonical" href="https://kindtechuk.github.io/uk-open-data/case-studies/sobus-bame-analysis/">
+        <link rel="canonical" href="https://kindtechuk.github.io/uk-open-data/case-studies/sobus-ethnic-minority-referrals/">
       
       
         <link rel="prev" href="../cal-vulnerable-client/">
@@ -27,7 +27,7 @@
     
     
       
-        <title>SOBUS BAME referral mapping - uk-open-data</title>
+        <title>SOBUS ethnic minority referral mapping - uk-open-data</title>
       
     
     
@@ -80,7 +80,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#sobus-bame-hospitalisation-analysis" class="md-skip">
+        <a href="#sobus-ethnic-minority-hospitalisation-analysis" class="md-skip">
           Skip to content
         </a>
       
@@ -116,7 +116,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              SOBUS BAME referral mapping
+              SOBUS ethnic minority referral mapping
             
           </span>
         </div>
@@ -578,7 +578,7 @@
   <span class="md-ellipsis">
     
   
-    SOBUS BAME referral mapping
+    SOBUS ethnic minority referral mapping
   
 
     
@@ -596,7 +596,7 @@
   <span class="md-ellipsis">
     
   
-    SOBUS BAME referral mapping
+    SOBUS ethnic minority referral mapping
   
 
     
@@ -1580,19 +1580,19 @@
   
 
 
-<h1 id="sobus-bame-hospitalisation-analysis">Sobus BAME hospitalisation analysis</h1>
+<h1 id="sobus-ethnic-minority-hospitalisation-analysis">Sobus ethnic minority hospitalisation analysis</h1>
 <p><strong>Reference article:</strong> <a href="https://www.datakind.org.uk/stories-news/sobus">DataKind UK - Sobus</a></p>
 <p><strong>More about what Sobus is doing:</strong> <a href="https://sobus.org.uk/">Sobus</a></p>
 <h2 id="problem-statement">Problem Statement</h2>
-<p>Sobus identified ongoing concerns about the disproportionate numbers of BAME (Black, Asian, and Minority Ethnic) people diagnosed with mental health conditions and under the care of mental health services, coupled with inadequate service provision to these communities.</p>
-<p><strong>Key Challenge</strong>: There was a lack of comprehensive local data mapping the BAME mental health landscape, making it difficult to understand the scope and nature of service gaps.</p>
+<p>Sobus identified ongoing concerns about the disproportionate numbers of people from ethnic minorities diagnosed with mental health conditions and under the care of mental health services, coupled with inadequate service provision to these communities.</p>
+<p><strong>Key Challenge</strong>: There was a lack of comprehensive local data mapping the mental health landscape for ethnic minorities, making it difficult to understand the scope and nature of service gaps.</p>
 <p><strong>Research Questions</strong>:</p>
 <ul>
-<li>Was there a disproportionate representation of BAME people diagnosed and under the care of Mental Health Services?</li>
-<li>What was the current service provision for the BAME community suffering from mental health issues?</li>
+<li>Was there a disproportionate representation of people from ethnic minorities diagnosed and under the care of Mental Health Services?</li>
+<li>What was the current service provision for ethnic minority communities suffering from mental health issues?</li>
 <li>How could data-driven insights inform more equitable mental health service delivery?</li>
 </ul>
-<p><strong>Objective</strong>: To map the BAME mental health landscape locally as a starting point for addressing service disparities and improving access to appropriate mental health support.</p>
+<p><strong>Objective</strong>: To map the mental health landscape for ethnic minorities locally as a starting point for addressing service disparities and improving access to appropriate mental health support.</p>
 <h2 id="dataset-involved">Dataset Involved</h2>
 <p>The project successfully obtained data from multiple sources to provide a comprehensive view of mental health services in West London:</p>
 <ul>
@@ -1606,9 +1606,9 @@
 <em>Figure 1: Distribution of mental health referrals by region in Hammersmith and Fulham</em></p>
 <p><strong>Key Findings</strong>:</p>
 <ul>
-<li><strong>Disproportionate Representation</strong>: BAME communities were overrepresented in mental health care, with rates 3-8 times higher than white equivalents across various diagnoses</li>
+<li><strong>Disproportionate Representation</strong>: Ethnic minority communities were overrepresented in mental health care, with rates 3-8 times higher than white equivalents across various diagnoses</li>
 <li><strong>Service Quality Gap</strong>: The quality of health service support in the region was below the London average</li>
-<li><strong>Critical Self-Harm Rates</strong>: Hammersmith &amp; Fulham recorded the highest rate of BAME self-harm incidents in London</li>
+<li><strong>Critical Self-Harm Rates</strong>: Hammersmith &amp; Fulham recorded the highest rate of self-harm incidents among ethnic minorities in London</li>
 </ul>
 <h2 id="replicating-the-output-with-uk-open-data">Replicating the Output with uk-open-data</h2>
 <h3 id="data-requirements">Data Requirements</h3>
@@ -1621,12 +1621,12 @@
 </ol>
 <h3 id="reproduction">Reproduction</h3>
 <p>A runnable, end-to-end reproduction lives in
-<a href="https://github.com/KindTechUK/uk-open-data/blob/main/examples/sobus_bame_referrals.py"><code>examples/sobus_bame_referrals.py</code></a>
+<a href="https://github.com/KindTechUK/uk-open-data/blob/main/examples/sobus_ethnic_minority_referrals.py"><code>examples/sobus_ethnic_minority_referrals.py</code></a>
 (a <a href="https://marimo.io/">marimo</a> notebook). It chains three uk-open-data connectors,
 all joining on the 2021 LSOA <code>geography_code</code>:</p>
-<p><a href="https://molab.marimo.io/github/KindTechUK/uk-open-data/blob/main/examples/sobus_bame_referrals.py"><img alt="Open in marimo" src="https://marimo.io/molab-shield.svg" /></a>
+<p><a href="https://molab.marimo.io/github/KindTechUK/uk-open-data/blob/main/examples/sobus_ethnic_minority_referrals.py"><img alt="Open in marimo" src="https://marimo.io/molab-shield.svg" /></a>
 &nbsp;— run it live in the browser (the molab cloud runtime fetches real ONS
-data), or locally with <code>uv run marimo edit examples/sobus_bame_referrals.py</code>.</p>
+data), or locally with <code>uv run marimo edit examples/sobus_ethnic_minority_referrals.py</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">uk_open_data</span><span class="w"> </span><span class="kn">import</span> <span class="n">outcode_to_geography</span><span class="p">,</span> <span class="n">load_ons</span><span class="p">,</span> <span class="n">load_geodata</span>
 
 <span class="c1"># 1. A referral&#39;s outcode -&gt; LSOA (the step real referral data would use)</span>
@@ -1637,15 +1637,16 @@ data), or locally with <code>uv run marimo edit examples/sobus_bame_referrals.py
     <span class="s2">&quot;NM_2041_1&quot;</span><span class="p">,</span>
     <span class="n">geography</span><span class="o">=</span><span class="s2">&quot;1778385172TYPE151&quot;</span><span class="p">,</span>  <span class="c1"># LSOAs within Hammersmith &amp; Fulham</span>
     <span class="n">time</span><span class="o">=</span><span class="s2">&quot;latest&quot;</span><span class="p">,</span>
-    <span class="n">c2021_eth_20</span><span class="o">=</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1004</span><span class="p">],</span>  <span class="c1"># Total, White -&gt; BAME = Total - White</span>
+    <span class="n">c2021_eth_20</span><span class="o">=</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1004</span><span class="p">],</span>  <span class="c1"># Total, White -&gt; ethnic minorities = Total - White</span>
 <span class="p">)</span>
 </code></pre></div>
 <div class="admonition note">
 <p class="admonition-title">Everything is on 2021 LSOAs — no crosswalk</p>
 <p>The postcode connector returns 2021 LSOA codes, <strong>Census 2021</strong> is on 2021
-LSOAs (and gives the population denominator <em>and</em> the BAME share), and the
-default LSOA boundaries are 2021. So ethnicity, population and referral
-geography line up on one <code>geography_code</code> with no vintage conversion.</p>
+LSOAs (and gives the population denominator <em>and</em> the ethnic minority
+share), and the default LSOA boundaries are 2021. So ethnicity, population
+and referral geography line up on one <code>geography_code</code> with no vintage
+conversion.</p>
 </div>
 <div class="admonition warning">
 <p class="admonition-title">Outcode → LSOA is a rough, centroid-based stand-in</p>
@@ -1656,21 +1657,24 @@ for an exact mapping. The analysis below runs at true LSOA resolution from
 the census; the outcode step only demonstrates the mechanism.</p>
 </div>
 <p>Real NHS Trust referrals are confidential, so the notebook generates synthetic
-referrals per LSOA at a rate that <strong>rises with the area's BAME share</strong>, and
-models a BAME resident as more likely to be referred than a White resident —
-reproducing the over-representation the study tested for.</p>
-<p><strong>Where is the need?</strong> — BAME share of population (left) and synthetic referral
-rate (right). Shared dark areas mean referrals come from the most-BAME LSOAs:</p>
+referrals per LSOA at a rate that <strong>rises with the area's ethnic minority
+share</strong>, and models an ethnic minority resident as more likely to be referred
+than a White resident — reproducing the over-representation the study tested
+for.</p>
+<p><strong>Where is the need?</strong> — Ethnic minority share of population (left) and synthetic
+referral rate (right). Shared dark areas mean referrals come from the LSOAs
+with the most ethnic minority residents:</p>
 <p><img alt="Reproduced Sobus maps" src="../../images/case-studies/sobus-reproduced-maps.png" />
-<em>Figure 2: BAME share of population (left) vs synthetic mental-health referrals
-per 1,000 residents (right) across Hammersmith &amp; Fulham's 115 LSOAs. The
-hotspots align.</em></p>
-<p><strong>Are BAME residents over-represented?</strong> Each LSOA's BAME share against its
-referral rate:</p>
+<em>Figure 2: Ethnic minority share of population (left) vs synthetic
+mental-health referrals per 1,000 residents (right) across Hammersmith &amp;
+Fulham's 115 LSOAs. The hotspots align.</em></p>
+<p><strong>Are ethnic minority residents over-represented?</strong> Each LSOA's ethnic minority
+share against its referral rate:</p>
 <p><img alt="Reproduced Sobus scatter" src="../../images/case-studies/sobus-reproduced-scatter.png" />
-<em>Figure 3: A clear positive correlation between BAME share and referrals per
-capita — the direction the original study found. Across the borough BAME
-residents are ~37% of the population but a higher share of referrals.</em></p>
+<em>Figure 3: A clear positive correlation between ethnic minority share and
+referrals per capita — the direction the original study found. Across the
+borough ethnic minority residents are ~37% of the population but a higher
+share of referrals.</em></p>
 <p>To run on real data, feed each referral's postcode through
 <code>postcodes_to_geography(..., "LSOA")</code>, tag it with the patient's ethnicity, and
 aggregate per <code>geography_code</code>; the census join, per-capita maths and maps are

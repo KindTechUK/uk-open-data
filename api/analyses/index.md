@@ -715,7 +715,7 @@ alone, so the order of the list gives nothing away.
 
 `who-we-miss` answers: who do we reach less than their share of the people who
 live here? It covers England and Wales, and is the method of the
-[Sobus case study](../case-studies/sobus-bame-analysis.md) turned into a
+[Sobus case study](../case-studies/sobus-ethnic-minority-referrals.md) turned into a
 function.
 
 It accepts three shapes of data:
