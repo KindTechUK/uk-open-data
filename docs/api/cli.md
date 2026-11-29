@@ -1,7 +1,7 @@
 # Command line
 
-The package installs one command under two names, `uk-open-data` and
-`kindtech`. It runs [analyses](analyses.md) on a file without writing any Python.
+The package installs the `uk-open-data` command. It runs
+[analyses](analyses.md) on a file without writing any Python.
 
 ```bash
 uv add uk-open-data pandas        # the command needs pandas or polars installed
