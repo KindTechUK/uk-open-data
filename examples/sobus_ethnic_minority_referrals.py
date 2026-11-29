@@ -272,15 +272,15 @@ def _(eth, geo, np):
 
 @app.cell
 def _(base, mo):
-    pop_share = base["minority"].sum() / base["population"].sum()
-    ref_minority = (base["minority_referral_share"] * base["referrals"]).sum()
-    ref_share = ref_minority / base["referrals"].sum()
+    _pop_share = base["minority"].sum() / base["population"].sum()
+    _ref_minority = (base["minority_referral_share"] * base["referrals"]).sum()
+    _ref_share = _ref_minority / base["referrals"].sum()
     mo.md(
         f"Generated **{int(base['referrals'].sum()):,} synthetic referrals** "
         f"across {len(base)} LSOAs. Ethnic minority residents are "
-        f"**{pop_share:.0%}** of the population but an estimated "
-        f"**{ref_share:.0%}** of referrals — an "
-        f"over-representation factor of **{ref_share / pop_share:.1f}×**."
+        f"**{_pop_share:.0%}** of the population but an estimated "
+        f"**{_ref_share:.0%}** of referrals — an "
+        f"over-representation factor of **{_ref_share / _pop_share:.1f}×**."
     )
     return
 
@@ -332,7 +332,7 @@ def _(alt, base, geojson):
                     f"properties.{value_col}:Q",
                     title=title,
                     scale=alt.Scale(scheme=scheme),
-                    legend=alt.Legend(format=fmt),
+                    legend=alt.Legend(format=fmt, titleLimit=320),
                 ),
                 tooltip=[
                     "properties.geography_code:N",
@@ -398,18 +398,18 @@ def _(alt, base):
 
 @app.cell
 def _(base, correlation, mo):
-    pop_share = base["minority"].sum() / base["population"].sum()
-    ref_minority = (base["minority_referral_share"] * base["referrals"]).sum()
-    ref_share = ref_minority / base["referrals"].sum()
+    _pop_share = base["minority"].sum() / base["population"].sum()
+    _ref_minority = (base["minority_referral_share"] * base["referrals"]).sum()
+    _ref_share = _ref_minority / base["referrals"].sum()
     mo.md(f"""
     ## What this shows
 
     - **Need is geographic**: the ethnic minority map and the referral-rate map
       share their dark areas — referrals come disproportionately from the
       LSOAs with the most ethnic minority residents (r = **{correlation:.2f}**).
-    - **Over-representation**: Ethnic minority residents are **{pop_share:.0%}**
-      of the borough but an estimated **{ref_share:.0%}** of referrals
-      (**{ref_share / pop_share:.1f}×**) — the direction the original study
+    - **Over-representation**: Ethnic minority residents are **{_pop_share:.0%}**
+      of the borough but an estimated **{_ref_share:.0%}** of referrals
+      (**{_ref_share / _pop_share:.1f}×**) — the direction the original study
       found, evidence for targeting culturally-appropriate provision at the
       most-affected areas.
 
