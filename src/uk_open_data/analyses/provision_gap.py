@@ -80,7 +80,6 @@ from uk_open_data.analyses._steps import (
     Trail,
     bad_counts,
     before_rounding,
-    nations_label,
     percent,
     place_postcodes,
     plural,
@@ -183,7 +182,7 @@ INFO = AnalysisInfo(
                 "The area you serve, with the places in it that you do not "
                 "reach yet: a list of local authority names or codes, or "
                 "'England', 'Wales' or 'England and Wales'. Left empty, every "
-                "local authority in England and Wales is compared."
+                "local authority the need figures cover is compared."
             ),
             default=None,
         ),
@@ -288,8 +287,8 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
         volumes, supplied = _volume_by_postcode(
             postcodes, amounts, use_postcode_table(options), trail
         )
-    located = _keep_listed(volumes, authorities, trail, measure.nations)
-    compared = choose_compared(options.get("catchment"), authorities, measure.nations)
+    located = _keep_listed(volumes, authorities, trail, measure)
+    compared = choose_compared(options.get("catchment"), authorities, measure)
     words = need_words(measure.id == RESIDENTS.id)
     rows = _rows(located, authorities, compared, words, trail)
     figures = _figures(supplied, sum(located.values()), rows, words, measure)
@@ -437,13 +436,10 @@ def _keep_listed(
     volumes: dict[str, float],
     authorities: dict[str, Authority],
     trail: Trail,
-    nations: tuple[str, ...],
+    measure: Measure,
 ) -> dict[str, float]:
-    """Keep the volume placed in a local authority the need figures list.
-
-    ``nations`` are the nations the need figures cover.
-    """
-    where = nations_label(nations)
+    """Keep the volume placed in a local authority the need figures list."""
+    where = measure.covers
     located: dict[str, float] = {
         code: amount
         for code, amount in volumes.items()
@@ -470,10 +466,10 @@ def _keep_listed(
     if not located:
         msg = (
             "None of the provision could be placed in a local authority in "
-            f"{nations_label(nations, 'or')}. Check the column that says where "
+            f"{measure.covers_either}. Check the column that says where "
             "each row is. "
-            f"{HOW_TO_NAME_A_PLACE} A postcode must be a full one in England "
-            "or Wales."
+            f"{HOW_TO_NAME_A_PLACE} A postcode must be a full one in "
+            f"{measure.covers_either}."
         )
         raise AnalysisInputError(msg)
     return located
@@ -753,8 +749,7 @@ def _figures(
         ),
         Figure(
             "volume_located",
-            "Provision placed in a local authority in "
-            f"{nations_label(measure.nations, 'or')}",
+            f"Provision placed in a local authority in {measure.covers_either}",
             _tidy(located),
             "count",
         ),

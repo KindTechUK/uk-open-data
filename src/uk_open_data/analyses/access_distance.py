@@ -180,7 +180,7 @@ INFO = AnalysisInfo(
                 "The area you serve, with the places in it that you do not "
                 "reach yet: a list of local authority names or codes, or "
                 "'England', 'Wales' or 'England and Wales'. Left empty, every "
-                "local authority in England and Wales is compared."
+                "local authority the need figures cover is compared."
             ),
             default=None,
         ),
@@ -276,7 +276,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
         placed = locate(postcodes, trail)
         sites = _in_the_uk([p for p in placed if p is not None], trail)
         supplied = len(postcodes)
-    compared = choose_compared(options.get("catchment"), authorities, measure.nations)
+    compared = choose_compared(options.get("catchment"), authorities, measure)
     rows = _rows(sites, authorities, centres, compared, within, trail)
     figures = _figures(supplied, len(sites), rows, measure, within)
     headings = need_words(measure.id == RESIDENTS.id).headings()

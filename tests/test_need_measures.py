@@ -4,7 +4,13 @@ import json
 
 import pytest
 
-from uk_open_data.analyses import AnalysisInputError, Source, _need, run_analysis
+from uk_open_data.analyses import (
+    AnalysisInputError,
+    AnalysisResult,
+    Source,
+    _need,
+    run_analysis,
+)
 from uk_open_data.analyses.access_distance import keep_centres
 from uk_open_data.analyses.need_reach import keep_need_figures
 
@@ -69,12 +75,12 @@ def england_only_need(monkeypatch: pytest.MonkeyPatch) -> None:
     keep_centres(CENTRES, NOTE)
 
 
-def _area(result) -> str:
+def _area(result: AnalysisResult) -> str:
     """The area the result compared, as it names it."""
     return next(choice.value for choice in result.choices if choice.id == "catchment")
 
 
-def test_a_need_measure_can_come_from_outside_nomis():
+def test_a_need_measure_can_come_from_outside_nomis() -> None:
     result = run_analysis(
         "need-reach",
         COUNCIL_COUNTS,
@@ -86,14 +92,15 @@ def test_a_need_measure_can_come_from_outside_nomis():
     assert "Cardiff" not in json.dumps(result.to_dict())
 
 
-def test_naming_wales_with_an_england_only_measure_is_an_input_error():
-    with pytest.raises(
-        AnalysisInputError, match="The need figures list no local authority in Wales"
-    ):
+@pytest.mark.parametrize("catchment", ["Wales", "England and Wales"])
+def test_naming_wales_with_an_england_only_measure_is_an_input_error(
+    catchment: str,
+) -> None:
+    with pytest.raises(AnalysisInputError, match="The need figures do not cover Wales"):
         run_analysis(
             "need-reach",
             COUNCIL_COUNTS,
-            options={"need": STAND_IN, "catchment": "Wales"},
+            options={"need": STAND_IN, "catchment": catchment},
         )
 
 
@@ -105,7 +112,9 @@ def test_naming_wales_with_an_england_only_measure_is_an_input_error():
         ("access-distance", SITES, {}),
     ],
 )
-def test_the_whole_area_follows_the_measures_nations(analysis_id, rows, options):
+def test_the_whole_area_follows_the_measures_nations(
+    analysis_id: str, rows: list[dict], options: dict
+) -> None:
     result = run_analysis(analysis_id, rows, options={"need": STAND_IN, **options})
 
     assert _area(result) == "England"

@@ -8,12 +8,13 @@ them keeps or reports a value from the data.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
 import narwhals as nw
 
+from uk_open_data._nations import nations_label
 from uk_open_data.analyses._answers import sentence_case
 from uk_open_data.analyses._inputs import is_blank, tidy_postcode, to_count
 from uk_open_data.analyses._labels import LABELS, said
@@ -26,7 +27,7 @@ from uk_open_data.analyses._model import (
     Step,
 )
 from uk_open_data.analyses._privacy import DEFAULT_SUPPRESS_BELOW, LeftOut, is_small
-from uk_open_data.analyses.sources import NATIONS, POSTCODES_IO, ons_postcode_lookup
+from uk_open_data.analyses.sources import POSTCODES_IO, ons_postcode_lookup
 from uk_open_data.postcodes import (
     PostcodeTableError,
     lookup_postcodes,
@@ -42,6 +43,12 @@ LOOKUP_CHOICES = ("auto", "offline", "online")
 EVERYWHERE = "England and Wales"
 # The first letter of a local authority code in each country.
 COUNTRIES = {"england": "E", "wales": "W"}
+ENGLAND_AND_WALES = tuple(COUNTRIES.values())
+# The whole areas a person can name, and the nations each holds.
+_WHOLE_AREAS = {
+    **{name: (letter,) for name, letter in COUNTRIES.items()},
+    EVERYWHERE.casefold(): ENGLAND_AND_WALES,
+}
 
 # A latitude and a longitude, in degrees.
 Position = tuple[float, float]
@@ -215,22 +222,11 @@ def use_postcode_table(options: dict[str, Any]) -> bool:
     return how == "offline"
 
 
-def nations_label(codes: Iterable[str], joined_by: str = "and") -> str:
-    """Name the nations some area codes are in, such as "England and Wales".
-
-    Args:
-        codes: Area codes, or the letters of nations such as "E" and "W".
-        joined_by: The word before the last nation: "and", or "or".
-    """
-    present = {str(code)[:1].upper() for code in codes}
-    names = [name for letter, name in NATIONS.items() if letter in present]
-    if len(names) < 2:
-        return "".join(names)
-    return f"{', '.join(names[:-1])} {joined_by} {names[-1]}"
-
-
 def named_areas(
-    wanted: Any, names: Mapping[str, str], listed_in: str
+    wanted: Any,
+    names: Mapping[str, str],
+    listed_in: str,
+    nations: Sequence[str] = ENGLAND_AND_WALES,
 ) -> tuple[tuple[str, ...], str]:
     """Turn the area a person named into local authority codes.
 
@@ -241,13 +237,14 @@ def named_areas(
             for.
         listed_in: What those figures are, for the message when a name is not
             among them, such as "need figures".
+        nations: The nations the figures cover, as letters.
 
     Returns:
         The codes, sorted, and a label for the area.
 
     Raises:
-        AnalysisInputError: If the option has the wrong shape, or names a place
-            the figures do not list.
+        AnalysisInputError: If the option has the wrong shape, names a nation
+            the figures do not cover, or names a place the figures do not list.
     """
     items = [wanted] if isinstance(wanted, str) else wanted
     if (
@@ -261,12 +258,17 @@ def named_areas(
         )
         raise AnalysisInputError(msg, option="catchment")
     cleaned = [item.strip() for item in items]
-    whole = cleaned[0].casefold() if len(cleaned) == 1 else ""
-    if whole == EVERYWHERE.casefold():
-        return tuple(sorted(names)), EVERYWHERE
-    if whole in COUNTRIES:
-        codes = sorted(code for code in names if code[0] == COUNTRIES[whole])
-        return tuple(codes), whole.capitalize()
+    whole = _WHOLE_AREAS.get(cleaned[0].casefold()) if len(cleaned) == 1 else None
+    if whole is not None:
+        missing = [nation for nation in whole if nation not in nations]
+        if missing:
+            msg = (
+                f"The {listed_in} do not cover {nations_label(missing, 'or')}. "
+                f"Name an area in {nations_label(nations, 'or')}."
+            )
+            raise AnalysisInputError(msg, option="catchment")
+        codes = sorted(code for code in names if code[:1] in whole)
+        return tuple(codes), nations_label(whole)
     by_key = {code.casefold(): code for code in names}
     by_key.update({name.casefold(): code for code, name in names.items()})
     unknown = [
