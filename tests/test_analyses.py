@@ -974,7 +974,8 @@ def test_options_with_a_fixed_list_say_what_can_be_picked():
             assert len(set(values)) == len(values)
             assert all(choice.label for choice in option.choices)
             # The value used when nothing is picked is one that can be picked.
-            assert not values or option.default in values
+            # An option with no such value must be picked.
+            assert not values or option.default is None or option.default in values
     lookup = {o.name: o for o in describe_analysis(ANALYSIS_ID).options}[
         "postcode_lookup"
     ]

@@ -128,7 +128,7 @@ changes the analysis options.
 | `reach-deprivation` | `{"lsoa_code": "E01003189", "count": 12}` | none |
 | `need-reach` | `{"local_authority": "Lewisham", "count": 120}` | none |
 | `who-we-miss` | `{"group": "Black Caribbean", "count": 40}` | `catchment`, the area you serve |
-| `provision-gap` | `{"local_authority": "Lewisham", "volume": 1200}` | none |
+| `provision-gap` | `{"local_authority": "Lewisham", "volume": 1200}` | `need`, the people you are trying to reach |
 
 A `volume` is what the charity provides in that place, such as sessions, places
 or hours. The provision gap analysis hides no small figure, because a volume is
@@ -290,10 +290,10 @@ An analysis that hides nothing, such as the provision gap analysis, never asks.
 When you host the connector, keep the public figures three of the analyses
 compare with on the server when the image is built, so a run does not wait on
 Nomis: `uk_open_data.analyses.need_reach.download_need_figures` for the need against
-reach analysis, the same function called with `"residents"` for the provision gap
-analysis, which sets provision against everyone who lives in a place unless told
-otherwise, and `uk_open_data.analyses.who_we_miss.download_residents` for the who we
-are missing analysis.
+reach analysis, the same function called with each built-in need for the provision
+gap analysis, which asks the person which need to use, and
+`uk_open_data.analyses.who_we_miss.download_residents` for the who we are missing
+analysis.
 
 The `"residents"` figures serve two analyses. Need against reach uses them too,
 to shade its map by people in need for each 1,000 residents. When the need

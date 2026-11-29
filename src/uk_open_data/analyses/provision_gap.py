@@ -168,9 +168,10 @@ INFO = AnalysisInfo(
                 "The people to set your provision against: one of "
                 "the measures listed, or a table Nomis publishes by local "
                 "authority. A table is given by its Nomis id, what it counts "
-                "and the categories to add up."
+                "and the categories to add up. It must be given, because the "
+                "places listed depend on it."
             ),
-            default=RESIDENTS.id,
+            default=None,
             choices=tuple(
                 OptionChoice(measure.id, measure.label) for measure in MEASURES.values()
             ),
@@ -266,7 +267,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     """Run the analysis. Use :func:`uk_open_data.analyses.run_analysis` to call it."""
     options = analysis_input.options
     top = read_top(options)
-    measure = read_measure(options.get("need"))
+    measure = _measure(options)
     mode = analysis_input.mode.name
     trail = Trail()
     authorities = load_need(measure, trail)
@@ -330,6 +331,24 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
 
 
 # --- reading the input -----------------------------------------------------
+
+
+def _measure(options: dict[str, Any]) -> Measure:
+    """Read the need, which the person must give.
+
+    Every resident is not a need, and the places listed depend on the need,
+    so the analysis does not choose one for them.
+    """
+    wanted = options.get("need")
+    if wanted is None:
+        *first, last = [measure.label for measure in MEASURES.values()]
+        msg = (
+            f"Fill in {said('need')}: {'; '.join(first)}; or {last}. The places "
+            "listed depend on who your provision is for, so the analysis does "
+            "not choose for you."
+        )
+        raise AnalysisInputError(msg, option="need")
+    return read_measure(wanted)
 
 
 def _amount(raw: Any) -> float | None:
