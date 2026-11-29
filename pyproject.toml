@@ -46,7 +46,6 @@ dependencies = [
 
 [project.scripts]
 uk-open-data = "uk_open_data.cli:main"
-kindtech = "uk_open_data.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/KindTechUK/uk-open-data"
@@ -70,7 +69,6 @@ package-dir = {"" = "src"}
 
 [dependency-groups]
 dev = [
-    "kindtech",
     "mcp>=2.3,<3",
     "mkdocs>=1.6.1",
     "mkdocs-llmstxt-md>=0.2.0",
@@ -86,12 +84,6 @@ ingestion = [
     "requests>=2.28",
 ]
 
-[tool.uv.workspace]
-members = ["packaging/kindtech"]
-
-[tool.uv.sources]
-kindtech = { workspace = true }
-
 [tool.ruff]
 line-length = 88
 target-version = "py310"
@@ -104,6 +96,9 @@ ignore = []
 "examples/*.py" = ["B018"]
 
 [tool.ruff.format]
+# Ruff 0.17 also formats code blocks in Markdown. The docs line up their
+# comments by hand, so only Python files are formatted.
+exclude = ["*.md"]
 quote-style = "double"
 indent-style = "space"
 line-ending = "auto"

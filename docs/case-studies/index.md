@@ -1,7 +1,7 @@
 # Case Studies
 
 End-to-end reproductions of real [DataKind UK](https://www.datakind.org.uk/)
-charity projects, rebuilt with KindTech. Each one chains several connectors on a
+charity projects, rebuilt with uk-open-data. Each one chains several connectors on a
 shared `geography_code`, and — because real client data is private — pairs the
 public data with a transparent synthetic stand-in so the full analysis runs.
 
@@ -22,10 +22,10 @@ locally with `uv run marimo edit examples/<notebook>.py`.
 - **Problem statement** — the question the charity set out to answer.
 - **Dataset involved** — the open (and, where relevant, synthetic) data used.
 - **Desired output** — what the original analysis produced.
-- **Reproduction with KindTech** — the connector pipeline, with figures.
+- **Reproduction with uk-open-data** — the connector pipeline, with figures.
 - **Lessons learned** — takeaways and where the approach generalises.
 
 ## Have a case study to share?
 
-Using KindTech in your own work? We'd love to feature it — open an issue or PR
+Using uk-open-data in your own work? We'd love to feature it — open an issue or PR
 on the [GitHub repository](https://github.com/KindTechUK/uk-open-data).

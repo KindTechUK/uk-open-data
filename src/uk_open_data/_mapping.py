@@ -115,9 +115,10 @@ def resolve_dataset_id(dataset_id: str) -> str:
     Raises:
         ValueError: If the alias is not recognised.
     """
-    if dataset_id.startswith("NM_"):
-        return dataset_id
-    key = dataset_id.lower().strip()
+    cleaned = dataset_id.strip()
+    if cleaned.upper().startswith("NM_"):
+        return cleaned.upper()
+    key = cleaned.lower()
     if key in DATASET_ALIASES:
         return DATASET_ALIASES[key]
     available = ", ".join(sorted(DATASET_ALIASES))

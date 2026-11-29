@@ -51,7 +51,7 @@ Smart Works needed to identify gaps in their service provision and optimize thei
 - **Strategic Opportunities**: Clear geographic areas where Smart Works could expand their reach
 - **Outreach Optimization**: Evidence-based guidance for future center locations and targeted outreach
 
-## Replicating the Output with KindTech
+## Replicating the Output with uk-open-data
 
 ### Data Requirements
 
@@ -79,7 +79,7 @@ Smart Works needed to identify gaps in their service provision and optimize thei
 
 A runnable, end-to-end reproduction lives in
 [`examples/smart_works_unemployment.py`](https://github.com/KindTechUK/uk-open-data/blob/main/examples/smart_works_unemployment.py)
-(a [marimo](https://marimo.io/) notebook). It uses only the public KindTech
+(a [marimo](https://marimo.io/) notebook). It uses only the public uk-open-data
 API plus a deterministic synthetic client list (the real client records are
 private):
 

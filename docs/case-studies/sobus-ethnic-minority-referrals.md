@@ -38,7 +38,7 @@ The project successfully obtained data from multiple sources to provide a compre
 - **Service Quality Gap**: The quality of health service support in the region was below the London average
 - **Critical Self-Harm Rates**: Hammersmith & Fulham recorded the highest rate of self-harm incidents among ethnic minorities in London
 
-## Replicating the Output with KindTech
+## Replicating the Output with uk-open-data
 
 ### Data Requirements
 
@@ -54,7 +54,7 @@ The project successfully obtained data from multiple sources to provide a compre
 
 A runnable, end-to-end reproduction lives in
 [`examples/sobus_ethnic_minority_referrals.py`](https://github.com/KindTechUK/uk-open-data/blob/main/examples/sobus_ethnic_minority_referrals.py)
-(a [marimo](https://marimo.io/) notebook). It chains three KindTech connectors,
+(a [marimo](https://marimo.io/) notebook). It chains three uk-open-data connectors,
 all joining on the 2021 LSOA `geography_code`:
 
 [![Open in marimo](https://marimo.io/molab-shield.svg)](https://molab.marimo.io/github/KindTechUK/uk-open-data/blob/main/examples/sobus_ethnic_minority_referrals.py)

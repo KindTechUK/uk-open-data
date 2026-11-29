@@ -26,7 +26,7 @@ jobs:
           persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: "0.12.6"
 
@@ -39,10 +39,10 @@ jobs:
       - name: ast-grep scan
         run: >-
           uv run --with "ast-grep-cli==0.51.3" ast-grep scan --config .ast-grep/sgconfig.yml
-          src/ packaging/kindtech/src/
+          src/
 
       - name: Type check (ty)
-        run: uv run --group dev ty check src packaging/kindtech/src
+        run: uv run --group dev ty check src
 
       - name: Build docs
         run: uv run --group dev mkdocs build --strict
@@ -57,7 +57,7 @@ jobs:
           persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: "0.12.6"
 
@@ -80,7 +80,7 @@ jobs:
           persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: "0.12.6"
 
@@ -99,7 +99,7 @@ jobs:
           persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: "0.12.6"
 
@@ -111,19 +111,6 @@ jobs:
 
       - name: Smoke-test source distribution
         run: uv run --isolated --no-project --with dist/*.tar.gz tests/smoke_test.py
-
-      - name: Build distributions of the old name
-        run: uv build --no-sources --package kindtech --out-dir dist-old-name
-
-      - name: Smoke-test wheel of the old name
-        run: >-
-          uv run --isolated --no-project --with dist/*.whl
-          --with dist-old-name/*.whl tests/old_name_smoke_test.py
-
-      - name: Smoke-test source distribution of the old name
-        run: >-
-          uv run --isolated --no-project --with dist/*.tar.gz
-          --with dist-old-name/*.tar.gz tests/old_name_smoke_test.py
 
       - name: Smoke-test pandas backend
         run: >-

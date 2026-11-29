@@ -37,7 +37,7 @@ from uk_open_data.connector.privacy import PrivacyError
 
 logger = logging.getLogger(__name__)
 
-SERVER_NAME = "kindtech"
+SERVER_NAME = "uk-open-data"
 SERVER_TITLE = "Kindtech Evidence: open data for charities"
 WEBSITE_URL = "https://github.com/KindTechUK/uk-open-data"
 
