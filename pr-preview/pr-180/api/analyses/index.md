@@ -618,9 +618,10 @@ at least 5% of the people located (`catchment_min_share`). When none does,
 every local authority the need figures cover is compared.
 
 Each need says which nations its figures cover. The built-in needs, and any
-Nomis table you give, cover England and Wales. A need that covers only England
-leaves out the people placed in Wales, names the whole area "England", and
-cannot be set against an area in Wales.
+Nomis table you give, are read for England and Wales. A need that covers only
+England leaves out the people placed in Wales and names the whole area
+"England". Naming `"Wales"` or `"England and Wales"` as the area for it is an
+input problem.
 
 An area worked out this way holds only places you already reach, so it can
 show where your reach is low against need but not where you reach nobody. The
