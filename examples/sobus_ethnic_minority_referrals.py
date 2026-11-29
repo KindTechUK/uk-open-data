@@ -25,26 +25,28 @@ def _():
 @app.cell
 def _(mo):
     mo.md("""
-    # Sobus: BAME Mental-Health Referrals in Hammersmith & Fulham
+    # Sobus: Mental-Health Referrals of Ethnic Minorities in Hammersmith & Fulham
 
-    A reproduction of the [Sobus case
-    study](../docs/case-studies/sobus-bame-analysis.md) using **uk-open-data**.
+    A reproduction of the
+    [Sobus case study](../docs/case-studies/sobus-ethnic-minority-referrals.md)
+    using **uk-open-data**.
 
-    Sobus wanted to map the **BAME mental-health landscape** in Hammersmith &
-    Fulham — were Black, Asian and minority-ethnic residents
-    **over-represented** in mental-health referrals relative to their share of
-    the population, and *where* in the borough was need concentrated?
+    Sobus wanted to map the **mental-health landscape for ethnic minorities** in
+    Hammersmith & Fulham — were ethnic minority residents **over-represented**
+    in mental-health referrals relative to their share of the population, and
+    *where* in the borough was need concentrated?
 
     This notebook combines:
 
     - **Outcode → LSOA** mapping (`uk_open_data.postcodes`, via postcodes.io) — how
       a referral's postcode prefix becomes a geography to aggregate on
     - **Census 2021** ethnic group by LSOA (NOMIS `NM_2041_1`, table TS021) —
-      the population denominator and the BAME share of each small area
+      the population denominator and the ethnic minority share of each small area
     - **LSOA boundaries** for Hammersmith & Fulham from the ONS Geoportal
     - **Synthetic referral records** — real NHS Trust referrals are
-      confidential, so we generate a realistic stand-in whose BAME rate runs
-      higher than the population's, reproducing the study's headline finding
+      confidential, so we generate a realistic stand-in whose ethnic minority
+      rate runs higher than the population's, reproducing the study's headline
+      finding
 
     Everything joins on `geography_code` (2021 LSOA), so there is no crosswalk.
     """)
@@ -130,9 +132,9 @@ def _(mo):
 
     Table TS021 ("Ethnic group") at LSOA, restricted to Hammersmith & Fulham
     (NOMIS area `1778385172`, expanded to its child LSOAs with `TYPE151`). We
-    keep the high-level groups and compute, for each LSOA, the **BAME share** —
-    everyone who is not in the *White* group — and the resident population that
-    serves as the per-capita denominator.
+    keep the high-level groups and compute, for each LSOA, the **ethnic
+    minority share** — everyone who is not in the *White* group — and the
+    resident population that serves as the per-capita denominator.
     """)
     return
 
@@ -164,20 +166,22 @@ def _(load_ons, pd, run):
         aggfunc="sum",
     ).reset_index()
     eth = eth.rename(columns={total_code: "population", white_code: "white"})
-    eth["bame"] = eth["population"] - eth["white"]
-    eth["bame_share"] = eth["bame"] / eth["population"]
-    eth = eth[["geography_code", "geography_name", "population", "bame", "bame_share"]]
+    eth["minority"] = eth["population"] - eth["white"]
+    eth["minority_share"] = eth["minority"] / eth["population"]
+    eth = eth[
+        ["geography_code", "geography_name", "population", "minority", "minority_share"]
+    ]
     return (eth,)
 
 
 @app.cell
 def _(eth, mo):
-    borough_share = eth["bame"].sum() / eth["population"].sum()
+    borough_share = eth["minority"].sum() / eth["population"].sum()
     mo.md(
         f"Loaded **{len(eth)} LSOAs** in Hammersmith & Fulham, total population "
-        f"**{int(eth['population'].sum()):,}**. Borough-wide BAME share: "
-        f"**{borough_share:.0%}**, ranging from **{eth['bame_share'].min():.0%}** "
-        f"to **{eth['bame_share'].max():.0%}** across LSOAs."
+        f"**{int(eth['population'].sum()):,}**. Borough-wide ethnic minority share: "
+        f"**{borough_share:.0%}**, ranging from **{eth['minority_share'].min():.0%}** "
+        f"to **{eth['minority_share'].max():.0%}** across LSOAs."
     )
     return
 
@@ -227,14 +231,15 @@ def _(mo):
     ## Step 4: Synthetic referral records
 
     Real NHS Trust referrals are confidential. We generate a realistic
-    stand-in: referrals are drawn per LSOA at a rate that **rises with the BAME
-    share** of the area, so the referred population skews more BAME than the
-    resident population — deliberately setting up the over-representation the
-    study tested for. `rng(7)` makes it reproducible.
+    stand-in: referrals are drawn per LSOA at a rate that **rises with the ethnic
+    minority share** of the area, so the referred population holds more people
+    from ethnic minorities than the resident population — deliberately setting
+    up the over-representation the study tested for. `rng(7)` makes it
+    reproducible.
 
     `referrals_per_1000` normalises by population — the true measure of service
-    demand. `bame_referral_share` estimates the BAME fraction *of referrals*,
-    which we compare against the population share to get an
+    demand. `minority_referral_share` estimates the ethnic minority fraction
+    *of referrals*, which we compare against the population share to get an
     over-representation ratio.
     """)
     return
@@ -245,33 +250,37 @@ def _(eth, geo, np):
     base = eth.merge(geo, on="geography_code", how="inner")
 
     rng = np.random.default_rng(7)
-    # Referral rate rises with BAME share: a more-BAME LSOA refers more often.
-    rate = 0.010 + 0.030 * base["bame_share"]
+    # Referral rate rises with ethnic minority share: an LSOA with more ethnic
+    # minority residents refers more often.
+    rate = 0.010 + 0.030 * base["minority_share"]
     noise = rng.lognormal(mean=0.0, sigma=0.25, size=len(base))
     expected = base["population"] * rate * noise
     base["referrals"] = rng.poisson(np.maximum(expected, 0)).astype(int)
     base["referrals_per_1000"] = 1000 * base["referrals"] / base["population"]
 
-    # Within an LSOA, a BAME resident is modelled as ~2.5x more likely to be
-    # referred than a White resident — so the BAME share of referrals exceeds
-    # the BAME share of the population.
-    bame_relative_risk = 2.5
-    bame_weight = bame_relative_risk * base["bame_share"]
-    base["bame_referral_share"] = bame_weight / (bame_weight + (1 - base["bame_share"]))
-    base["overrep_ratio"] = base["bame_referral_share"] / base["bame_share"]
+    # Within an LSOA, an ethnic minority resident is modelled as ~2.5x more
+    # likely to be referred than a White resident — so the ethnic minority share
+    # of referrals exceeds their share of the population.
+    minority_relative_risk = 2.5
+    minority_weight = minority_relative_risk * base["minority_share"]
+    base["minority_referral_share"] = minority_weight / (
+        minority_weight + (1 - base["minority_share"])
+    )
+    base["overrep_ratio"] = base["minority_referral_share"] / base["minority_share"]
     return (base,)
 
 
 @app.cell
 def _(base, mo):
-    pop_share = base["bame"].sum() / base["population"].sum()
-    ref_bame = (base["bame_referral_share"] * base["referrals"]).sum()
-    ref_share = ref_bame / base["referrals"].sum()
+    _pop_share = base["minority"].sum() / base["population"].sum()
+    _ref_minority = (base["minority_referral_share"] * base["referrals"]).sum()
+    _ref_share = _ref_minority / base["referrals"].sum()
     mo.md(
         f"Generated **{int(base['referrals'].sum()):,} synthetic referrals** "
-        f"across {len(base)} LSOAs. BAME residents are **{pop_share:.0%}** of "
-        f"the population but an estimated **{ref_share:.0%}** of referrals — an "
-        f"over-representation factor of **{ref_share / pop_share:.1f}×**."
+        f"across {len(base)} LSOAs. Ethnic minority residents are "
+        f"**{_pop_share:.0%}** of the population but an estimated "
+        f"**{_ref_share:.0%}** of referrals — an "
+        f"over-representation factor of **{_ref_share / _pop_share:.1f}×**."
     )
     return
 
@@ -281,7 +290,8 @@ def _(mo):
     mo.md("""
     ## Step 5: Maps — where is the need?
 
-    Left: the BAME share of each LSOA (the community the service must reach).
+    Left: the ethnic minority share of each LSOA (the community the service must
+    reach).
     Right: synthetic referrals per 1,000 residents (observed demand). If
     referrals track ethnic composition, the two maps share their dark areas.
     """)
@@ -322,7 +332,7 @@ def _(alt, base, geojson):
                     f"properties.{value_col}:Q",
                     title=title,
                     scale=alt.Scale(scheme=scheme),
-                    legend=alt.Legend(format=fmt),
+                    legend=alt.Legend(format=fmt, titleLimit=320),
                 ),
                 tooltip=[
                     "properties.geography_code:N",
@@ -333,71 +343,73 @@ def _(alt, base, geojson):
             .properties(width=360, height=360, title=title)
         )
 
-    bame_map = _choropleth("bame_share", "BAME share of population", "purples", ".0%")
+    minority_map = _choropleth(
+        "minority_share", "Ethnic minority share of population", "purples", ".0%"
+    )
     referral_map = _choropleth(
         "referrals_per_1000", "Referrals per 1,000", "reds", ".1f"
     )
-    (bame_map | referral_map).resolve_scale(color="independent")
+    (minority_map | referral_map).resolve_scale(color="independent")
     return
 
 
 @app.cell
 def _(mo):
     mo.md("""
-    ## Step 6: Are BAME residents over-represented?
+    ## Step 6: Are ethnic minority residents over-represented?
 
-    Plot each LSOA's BAME population share against its referral rate. A rising
-    trend means referrals come disproportionately from more-BAME areas — the
-    disparity the study set out to quantify.
+    Plot each LSOA's ethnic minority share against its referral rate. A rising
+    trend means referrals come disproportionately from areas with more ethnic
+    minority residents — the disparity the study set out to quantify.
     """)
     return
 
 
 @app.cell
 def _(alt, base):
-    correlation = base["bame_share"].corr(base["referrals_per_1000"])
+    correlation = base["minority_share"].corr(base["referrals_per_1000"])
     scatter = (
         alt.Chart(base)
         .mark_circle(size=60, opacity=0.6)
         .encode(
             x=alt.X(
-                "bame_share:Q",
-                title="BAME share of population",
+                "minority_share:Q",
+                title="Ethnic minority share of population",
                 axis=alt.Axis(format=".0%"),
             ),
             y=alt.Y("referrals_per_1000:Q", title="Referrals per 1,000 residents"),
             tooltip=[
                 "geography_name:N",
-                alt.Tooltip("bame_share:Q", format=".0%"),
+                alt.Tooltip("minority_share:Q", format=".0%"),
                 alt.Tooltip("referrals_per_1000:Q", format=".1f"),
             ],
         )
         .properties(
             width=520,
             height=360,
-            title=f"BAME share vs referral rate (r = {correlation:.2f})",
+            title=f"Ethnic minority share vs referral rate (r = {correlation:.2f})",
         )
     )
     scatter + scatter.transform_regression(
-        "bame_share", "referrals_per_1000"
+        "minority_share", "referrals_per_1000"
     ).mark_line(color="purple")
     return (correlation,)
 
 
 @app.cell
 def _(base, correlation, mo):
-    pop_share = base["bame"].sum() / base["population"].sum()
-    ref_bame = (base["bame_referral_share"] * base["referrals"]).sum()
-    ref_share = ref_bame / base["referrals"].sum()
+    _pop_share = base["minority"].sum() / base["population"].sum()
+    _ref_minority = (base["minority_referral_share"] * base["referrals"]).sum()
+    _ref_share = _ref_minority / base["referrals"].sum()
     mo.md(f"""
     ## What this shows
 
-    - **Need is geographic**: the BAME-share map and the referral-rate map
+    - **Need is geographic**: the ethnic minority map and the referral-rate map
       share their dark areas — referrals come disproportionately from the
-      most-BAME LSOAs (r = **{correlation:.2f}**).
-    - **Over-representation**: BAME residents are **{pop_share:.0%}** of the
-      borough but an estimated **{ref_share:.0%}** of referrals
-      (**{ref_share / pop_share:.1f}×**) — the direction the original study
+      LSOAs with the most ethnic minority residents (r = **{correlation:.2f}**).
+    - **Over-representation**: Ethnic minority residents are **{_pop_share:.0%}**
+      of the borough but an estimated **{_ref_share:.0%}** of referrals
+      (**{_ref_share / _pop_share:.1f}×**) — the direction the original study
       found, evidence for targeting culturally-appropriate provision at the
       most-affected areas.
 
