@@ -2,7 +2,7 @@
 
 > UK open data in Python for civil society, from charities and community groups to researchers and students. Load public data and join it to your own.
 
-- Install with `uv add uk-open-data` and import `uk_open_data`. `kindtech` is the old name and gets no new releases; don't install it.
+- Install into a uv project with a DataFrame library: `uv init` if there is no project yet, then `uv add uk-open-data pandas` (or polars). Import `uk_open_data`. `kindtech` is the old name and gets no new releases; don't install it.
 - Statistics, postcode lookups, deprivation data and boundary properties (`geodata_to_properties`) share a `geography_code` column: join on it.
 - Loaders return the DataFrame library you have installed (polars if you have both), so install pandas or polars yourself. `load_geodata` returns GeoJSON.
 - The connector for chat assistants needs an extra: `uv add "uk-open-data[connector]"`, then `uk-open-data connector`.
@@ -54,11 +54,17 @@ Run a real notebook in your browser. Each one fetches live ONS data through the 
 
 ## Install
 
-Install [uk-open-data from PyPI](https://pypi.org/project/uk-open-data/):
+Install [uk-open-data from PyPI](https://pypi.org/project/uk-open-data/) with
+a DataFrame library, pandas or polars. `uv add` needs a uv project, so make one
+first if you are not in one:
 
 ```bash
-uv add uk-open-data
+uv init
+uv add uk-open-data pandas
 ```
+
+To try it without a project, `uv run --with uk-open-data --with pandas python`
+opens Python with both installed.
 
 uk-open-data depends on requests, narwhals, and python-calamine. You bring your own
 DataFrame library (pandas or polars). The [package FAQ](faq/README.md) explains
@@ -101,6 +107,10 @@ located.merge(population, on="geography_code")
 # 0  SE13 7HX      E09000023       Lewisham     301037
 # 1   SE6 4RU      E09000023       Lewisham     301037
 ```
+
+`postcodes_to_geography` sends the postcodes to postcodes.io, even when the
+postcode table is installed. To keep postcodes on your machine, run an analysis
+after `uk-open-data postcodes download`.
 
 ## Bring Your Own DataFrame
 
@@ -185,7 +195,7 @@ projects, each chaining several connectors on `geography_code`. See the
 |----------|------------|
 | [![Open in molab](https://marimo.io/molab-shield.svg)](https://molab.marimo.io/github/KindTechUK/uk-open-data/blob/main/examples/smart_works_unemployment.py) | **Smart Works** — women's unemployment vs service reach (Census 2021 + LAD boundaries) |
 | [![Open in molab](https://marimo.io/molab-shield.svg)](https://molab.marimo.io/github/KindTechUK/uk-open-data/blob/main/examples/cal_vulnerable_client.py) | **Citizens Advice Lewisham** — deprivation vs service usage (postcodes + IMD + LSOA boundaries) |
-| [![Open in molab](https://marimo.io/molab-shield.svg)](https://molab.marimo.io/github/KindTechUK/uk-open-data/blob/main/examples/sobus_bame_referrals.py) | **Sobus** — mental-health referrals of ethnic minorities in Hammersmith & Fulham (outcodes + Census ethnicity) |
+| [![Open in molab](https://marimo.io/molab-shield.svg)](https://molab.marimo.io/github/KindTechUK/uk-open-data/blob/main/examples/sobus_ethnic_minority_referrals.py) | **Sobus** — mental-health referrals of ethnic minorities in Hammersmith & Fulham (outcodes + Census ethnicity) |
 | [![Open in molab](https://marimo.io/molab-shield.svg)](https://molab.marimo.io/github/KindTechUK/uk-open-data/blob/main/examples/starlight_play_provision.py) | **Starlight** — hospital play provision vs need across ICBs |
 | [![Open in molab](https://marimo.io/molab-shield.svg)](https://molab.marimo.io/github/KindTechUK/uk-open-data/blob/main/examples/material_focus_recycling.py) | **Material Focus** — travel time to the nearest recycling point (LAD boundaries + population) |
 
@@ -209,7 +219,7 @@ locally with `uv run marimo edit examples/<notebook>.py`.
 |---|---|---|
 | [Smart Works](smart-works-woman-unemployment.md) | Women's unemployment vs service reach (Census 2021 + LAD boundaries) | [![Open in molab](https://marimo.io/molab-shield.svg)](https://molab.marimo.io/github/KindTechUK/uk-open-data/blob/main/examples/smart_works_unemployment.py) |
 | [Citizens Advice Lewisham](cal-vulnerable-client.md) | Deprivation vs service usage (postcodes + IMD + LSOA boundaries) | [![Open in molab](https://marimo.io/molab-shield.svg)](https://molab.marimo.io/github/KindTechUK/uk-open-data/blob/main/examples/cal_vulnerable_client.py) |
-| [Sobus](sobus-bame-analysis.md) | Mental-health referrals of ethnic minorities in Hammersmith & Fulham (outcodes + Census ethnicity) | [![Open in molab](https://marimo.io/molab-shield.svg)](https://molab.marimo.io/github/KindTechUK/uk-open-data/blob/main/examples/sobus_bame_referrals.py) |
+| [Sobus](sobus-ethnic-minority-referrals.md) | Mental-health referrals of ethnic minorities in Hammersmith & Fulham (outcodes + Census ethnicity) | [![Open in molab](https://marimo.io/molab-shield.svg)](https://molab.marimo.io/github/KindTechUK/uk-open-data/blob/main/examples/sobus_ethnic_minority_referrals.py) |
 | [Starlight](starlight-children-mapping.md) | Hospital play provision vs need across ICBs | [![Open in molab](https://marimo.io/molab-shield.svg)](https://molab.marimo.io/github/KindTechUK/uk-open-data/blob/main/examples/starlight_play_provision.py) |
 | [Material Focus](material-focus-recycling.md) | Travel time to the nearest recycling point (LAD boundaries + population) | [![Open in molab](https://marimo.io/molab-shield.svg)](https://molab.marimo.io/github/KindTechUK/uk-open-data/blob/main/examples/material_focus_recycling.py) |
 
@@ -699,13 +709,13 @@ The project successfully obtained data from multiple sources to provide a compre
 ### Reproduction
 
 A runnable, end-to-end reproduction lives in
-[`examples/sobus_bame_referrals.py`](https://github.com/KindTechUK/uk-open-data/blob/main/examples/sobus_bame_referrals.py)
+[`examples/sobus_ethnic_minority_referrals.py`](https://github.com/KindTechUK/uk-open-data/blob/main/examples/sobus_ethnic_minority_referrals.py)
 (a [marimo](https://marimo.io/) notebook). It chains three uk-open-data connectors,
 all joining on the 2021 LSOA `geography_code`:
 
-[![Open in marimo](https://marimo.io/molab-shield.svg)](https://molab.marimo.io/github/KindTechUK/uk-open-data/blob/main/examples/sobus_bame_referrals.py)
+[![Open in marimo](https://marimo.io/molab-shield.svg)](https://molab.marimo.io/github/KindTechUK/uk-open-data/blob/main/examples/sobus_ethnic_minority_referrals.py)
 &nbsp;— run it live in the browser (the molab cloud runtime fetches real ONS
-data), or locally with `uv run marimo edit examples/sobus_bame_referrals.py`.
+data), or locally with `uv run marimo edit examples/sobus_ethnic_minority_referrals.py`.
 
 ```python
 from uk_open_data import outcode_to_geography, load_ons, load_geodata
@@ -1243,6 +1253,21 @@ than it, and the picture is framed on it. Use it when the outlines of the
 areas run out over water and the outline of the place that holds them does
 not.
 
+The outline of a place on a coast can hold a rock or a bank some way off the
+shore. A part of a place with less than a thousandth of the area of its
+largest part does not set the frame or move a name, so the place stays in the
+middle of the picture. Such a part is still drawn when the frame shows it.
+
+The darker line round a place listed under `"shore"` is dark only where
+another place's land is beside it. Along water it is a thin grey line, so a
+tidal river that runs through a place is two thin banks and does not read as
+a border that splits the place. Land is beside the line when the edge of
+another place is within a dot and a half of it, or 25 metres on the ground
+when that is more. Codes listed under `"fine"` are the places whose outlines
+are in fine detail. A place that is not listed is taken to be simplified to
+200 metres, which does not sit on the line, so it counts from 200 metres. A
+place that is not listed under `"shore"` keeps a dark line all round.
+
 ```python
 boundaries = {
     "type": "FeatureCollection",
@@ -1250,6 +1275,7 @@ boundaries = {
     "surroundings": nearby,
     "focus": ["E09000023"],
     "shore": ["E09000023"],
+    "fine": ["E09000023", "E09000011"],
 }
 svg = render_map(result, boundaries=boundaries)
 ```
@@ -1274,7 +1300,8 @@ outlines of neighbourhoods that are open run out to low water and to the
 middle of a river. So on a map of neighbourhoods the local authorities that
 hold them are also listed under `"shore"`, and a river or a bay is left
 clear. When the fine outline of one of them does not come, nothing is listed
-and the neighbourhoods are drawn whole.
+and the neighbourhoods are drawn whole. The places whose fine outlines did
+come are listed under `"fine"`.
 
 A map of more areas is drawn small and takes outlines simplified to 200
 metres. Every map asks for every local authority at 200 metres, nearly three
@@ -1706,7 +1733,7 @@ alone, so the order of the list gives nothing away.
 
 `who-we-miss` answers: who do we reach less than their share of the people who
 live here? It covers England and Wales, and is the method of the
-[Sobus case study](../case-studies/sobus-bame-analysis.md) turned into a
+[Sobus case study](../case-studies/sobus-ethnic-minority-referrals.md) turned into a
 function.
 
 It accepts three shapes of data:
@@ -3885,7 +3912,8 @@ subpackage has its own Python import path, but all share one package version
 and release.
 
 ```bash
-uv add uk-open-data
+uv init                       # if you are not in a uv project yet
+uv add uk-open-data pandas    # or polars
 ```
 
 ```python
@@ -3938,6 +3966,284 @@ checks that the tag matches the version, then publishes `uk-open-data`.
 Recheck the PyPI project and its trusted publisher before a release.
 
 _Created: 2026-09-20 · Updated: 2026-11-29 · Verified: 2026-11-29 (0.2.0a1 published) · Scope/version: 0.2_
+
+
+# Contribute
+
+## Overview
+
+# Contribute
+
+There are four ways to add to Kindtech, and two of them are in this package.
+Each one is a small, whole piece of work with a guide, a template and a
+checklist.
+
+| Way in | Where | Who it suits | What you add |
+| --- | --- | --- | --- |
+| [Add a data source](add-a-data-source.md) | this package | Analysts and data volunteers | One loader that reads a public dataset and says where it came from |
+| [Add an analysis](add-an-analysis.md) | this package | Analysts with a real charity question | One question, the columns it needs, its method, a map and the checks a person must make |
+| [Add a skill](https://github.com/KindTechUK/plugins/blob/main/CONTRIBUTING.md) | [plugins](https://github.com/KindTechUK/plugins) | Charity digital leads and people who write prompts | One skill for an AI assistant, with tests that show it helps |
+| [Add a use case](https://github.com/KindTechUK/awesome-charity-ai-use-cases) | [the use cases list](https://github.com/KindTechUK/awesome-charity-ai-use-cases) | Charity staff, with no code | One worked example of AI used in a charity |
+
+A fix to the docs or to a bug is welcome too. You do not need to ask first.
+
+## Before you start
+
+- **Open an issue first for anything new.** Say what you want to add and why.
+  We will tell you early whether it fits, so you do not build something we
+  cannot merge.
+- **Set up the project** with the steps in
+  [DEVELOPERS.md](https://github.com/KindTechUK/uk-open-data/blob/main/DEVELOPERS.md).
+  You need [uv](https://docs.astral.sh/uv/).
+- **Read the shared rules.** The
+  [contributing guide](https://github.com/KindTechUK/.github/blob/main/CONTRIBUTING.md)
+  covers how to sign off your commits, and the
+  [AI policy](https://github.com/KindTechUK/.github/blob/main/AI_POLICY.md)
+  covers work done with an AI tool. Both apply here.
+
+Small, well described issues carry the
+[`good first issue`](https://github.com/KindTechUK/uk-open-data/labels/good%20first%20issue)
+label.
+
+## Three rules that apply to every change
+
+1. **No data about real people.** Never put a real person's name, address,
+   full postcode or case details in code, tests, docs, issues or pull
+   requests. Use invented people.
+2. **Tests do not use the network.** Save a few rows in the test and stand in
+   for the web request, as the existing tests do.
+3. **Public data keeps its licence.** Say who publishes the data, under which
+   licence, and how to credit it.
+
+## The checks
+
+Run these before you open a pull request. CI runs the same ones.
+
+```bash
+uv run --group dev ruff check .
+uv run --group dev ruff format --check .
+uv run --with "ast-grep-cli==0.51.3" ast-grep scan --config .ast-grep/sgconfig.yml src/
+uv run --group dev ty check src
+uv run --group dev pytest
+uv run --group dev mkdocs build --strict
+```
+
+
+## Add a data source
+
+# Add a data source
+
+A data source teaches the package to read one more public dataset. Once it is
+in, anyone can join that data to their own, and an analysis can build on it.
+It suits analysts and data volunteers, and it is a good first contribution.
+
+## What a data source is
+
+One loader: a function that fetches a published dataset and returns a tidy
+table, with one row for each area or record. These are the loaders in the
+package today. Each is a good model to copy.
+
+| Module | Loader | What it reads |
+| --- | --- | --- |
+| `uk_open_data.geo` | `load_geodata` | Area boundaries from the ONS Open Geography Portal |
+| `uk_open_data.ons` | `load_ons` | Statistics from the Nomis API |
+| `uk_open_data.postcodes` | `postcodes_to_geography` | Postcodes placed in areas |
+| `uk_open_data.imd` | `load_imd` | The deprivation index of each of the four nations |
+
+A good loader:
+
+- **returns the table library the person already uses**, pandas or polars.
+  The helpers in `uk_open_data/_frames.py` do this for you.
+- **has a `geography_code` column** when its rows are areas, so it joins to
+  everything else in the package.
+- **says where its data comes from**: who publishes it, which edition, under
+  which licence, and the link.
+- **gives up in good time.** Every web request passes a `timeout`. A check in
+  CI looks for this.
+
+[Data sources](../api/data-sources.md) explains the services behind the
+loaders that exist, and their quirks.
+
+## Before you start: the template
+
+Open an [issue](https://github.com/KindTechUK/uk-open-data/issues) and paste
+this in, filled in. Wait for a reply before you write code: some datasets
+cannot be reused, and some are already planned.
+
+```markdown
+**Dataset:** the name the publisher gives it
+**Publisher and link:** who publishes it, and the page it is on
+**Licence:** for example, Open Government Licence v3.0
+**What one row is:** for example, one local authority, or one charity
+**Coverage:** which nations, and which years
+**How it is published:** a file to download, or a service you query
+**How often it changes:** for example, once a year
+**Who would use it, and for what:** one or two sentences
+```
+
+## Steps
+
+1. Set up the project with the steps in
+   [DEVELOPERS.md](https://github.com/KindTechUK/uk-open-data/blob/main/DEVELOPERS.md).
+2. Pick the closest loader and copy its shape. For a file to download, start
+   from `imd/api.py`. For a service you query, start from `ons/api.py`.
+3. Put the loader in a module of its own, such as
+   `src/uk_open_data/<name>/api.py`, with an `__init__.py` that exports it.
+   Give it type hints and a docstring that names the source and its licence.
+4. Write tests in `tests/test_<name>_api.py`. Save a few rows of the real
+   format in the test and stand in for the web request, as
+   `tests/test_imd_api.py` does. No test may use the network.
+5. Add a page to `docs/api/` that shows how to load the data, with the
+   publisher, the licence and the words to use when you credit it. List the
+   page under User Guide in `mkdocs.yml`.
+6. Run [the checks](index.md#the-checks), then open a pull request.
+
+## Checklist
+
+Copy this into your pull request and tick each line.
+
+```markdown
+- [ ] A maintainer replied to the issue for this dataset
+- [ ] The licence lets anyone reuse the data, and the docs say how to credit it
+- [ ] The loader returns pandas or polars, whichever the person has
+- [ ] Rows that are areas have a `geography_code` column
+- [ ] Every web request has a timeout
+- [ ] Tests use saved rows and no network
+- [ ] No data about a real person in code, tests or docs
+- [ ] A docs page is listed in `mkdocs.yml`
+- [ ] Lint, format, types, tests and the docs build all pass
+- [ ] Commits are signed off (`git commit -s`)
+- [ ] The pull request says which tools helped, or "None"
+```
+
+## Ideas to start from
+
+These are datasets we want. Each would make a good first pull request.
+
+- Friendly names for the Nomis labour market tables.
+- A loader for the Charity Commission register of charities.
+- A loader for 360Giving grants data.
+- Loaders for the Scottish and Northern Irish charity registers.
+
+Issues for this way in carry the
+[`lane: data source`](https://github.com/KindTechUK/uk-open-data/labels/lane%3A%20data%20source)
+label.
+
+
+## Add an analysis
+
+# Add an analysis
+
+An analysis answers one question a charity asks of its own data. It joins the
+charity's table to UK open data and returns figures with their sources, a map,
+the working and the checks a person must make. It suits analysts with a real
+charity question. It is a bigger piece of work than a data source, so agree
+the question with us before you start.
+
+## What an analysis is
+
+One question, the columns a charity brings, the open data it joins, the
+method, a map, and the checks a person must make before using the figures.
+These five are in the package today. Start from the one closest to yours.
+
+| Analysis | The question | What a charity can bring |
+| --- | --- | --- |
+| `reach-deprivation` | Are we reaching people in the most deprived neighbourhoods? | Postcodes, or counts by neighbourhood |
+| `need-reach` | Where is need high and our presence low? | Postcodes, or counts by local authority |
+| `who-we-miss` | Who do we reach less than their share of the people who live here? | A group for each person, or counts by group |
+| `provision-gap` | Where is provision thin against need across a region? | Sites, or amounts by local authority |
+| `access-distance` | How far are people from our nearest site, and where would a new site help most? | Site postcodes, or site positions |
+
+[Analyses](../api/analyses.md) shows how each one is run and what it returns.
+
+## The rules every analysis keeps
+
+The full list is in
+[Writing an analysis](../api/analyses.md#writing-an-analysis). The ones that
+matter most:
+
+- **Totals, never rows.** A result never describes one person, and never
+  repeats a value from the charity's table, not even in an error message.
+- **Small counts are hidden**, and so is anything that would give them away.
+  A person can raise the smallest count shown, but never set it below 3.
+- **Every figure has a source**: publisher, edition, licence and link.
+- **Every choice is stated**, with the option that changes it.
+- **A person is left the checks** to make before the figures are used.
+- **A map shades areas.** It never draws a dot for each person.
+
+## Before you start: the template
+
+Open an [issue](https://github.com/KindTechUK/uk-open-data/issues) and paste
+this in, filled in. We will agree the question and the method with you there.
+
+```markdown
+**The question:** in the words a charity would use
+**Who asks it:** the kind of charity, and what they would do with the answer
+**What the charity brings:** the columns, such as a home postcode for each
+person, or a total for each area. No column that names a person.
+**The open data it joins:** the dataset, its publisher and its licence
+**The method:** the steps, in plain words
+**The answer:** the sentence it gives, and the figures to show first
+**The map:** which areas, and what colours them
+**Checks:** what a person must confirm before using the figures
+**What the figures cannot say:**
+**Where the idea comes from:** for example, a DataKind UK case study, or a
+funder's question
+```
+
+If the open data is not in the package yet, [add it as a data
+source](add-a-data-source.md) first.
+
+## Steps
+
+1. Agree the question and the method in the issue.
+2. Set up the project with the steps in
+   [DEVELOPERS.md](https://github.com/KindTechUK/uk-open-data/blob/main/DEVELOPERS.md).
+3. Copy the closest analysis in `src/uk_open_data/analyses/` into a new file.
+   An analysis is an `AnalysisInfo` and a function that takes an
+   `AnalysisInput` and returns an `AnalysisResult`. Add yours to the list in
+   `src/uk_open_data/analyses/__init__.py`.
+4. Write tests with small invented tables, as the tests of the other analyses
+   do. Stand in for every web request. Call `check_working` from
+   `tests/working_checks.py` on a result.
+5. Add a section for it to `docs/api/analyses.md`, in the same shape as the
+   five there.
+6. Run [the checks](index.md#the-checks), then open a pull request.
+
+## Checklist
+
+Copy this into your pull request and tick each line.
+
+```markdown
+- [ ] The question and method were agreed in an issue
+- [ ] The result holds totals only, and a test shows no value from the
+      input table comes back in it
+- [ ] Small counts are hidden, and the smallest count shown cannot go below 3
+- [ ] Every figure has a source with its publisher, edition, licence and link
+- [ ] Every choice is stated, with the option that changes it
+- [ ] Checks and caveats are written for the person using the figures
+- [ ] Anything sent off the person's machine is listed in the privacy summary
+- [ ] The map shades areas, never people
+- [ ] Tests use invented data and no network, and `check_working` passes
+- [ ] `docs/api/analyses.md` has a section for it
+- [ ] Lint, format, types, tests and the docs build all pass
+- [ ] Commits are signed off (`git commit -s`)
+- [ ] The pull request says which tools helped, or "None"
+```
+
+## Ideas to start from
+
+These are analyses charities have asked for.
+
+- Demand over time, from attendance records.
+- Change before and after, on outcome measures.
+- A benchmark against national averages.
+- Test data for Wales, Scotland and Northern Ireland for `reach-deprivation`,
+  which covers England today.
+
+Issues for this way in carry the
+[`lane: lens`](https://github.com/KindTechUK/uk-open-data/labels/lane%3A%20lens)
+label. A lens is what we called an analysis at first.
 
 
 # Blog
@@ -4047,7 +4353,8 @@ KindTech is a lightweight Python library for accessing UK public data. It wraps 
 Install [uk-open-data from PyPI](https://pypi.org/project/uk-open-data/):
 
 ```bash
-uv add uk-open-data
+uv init                       # if you are not in a uv project yet
+uv add uk-open-data pandas    # or polars
 ```
 
 ```python

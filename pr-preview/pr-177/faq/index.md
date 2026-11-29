@@ -9,7 +9,8 @@ subpackage has its own Python import path, but all share one package version
 and release.
 
 ```bash
-uv add uk-open-data
+uv init                       # if you are not in a uv project yet
+uv add uk-open-data pandas    # or polars
 ```
 
 ```python
