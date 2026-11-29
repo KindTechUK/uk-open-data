@@ -424,7 +424,8 @@ def test_caveats_say_local_authorities_are_compared_not_health_boards(nomis):
     result = _run(SPREAD)
     assert (
         "This compares local authorities. The Starlight case study it follows "
-        "compared NHS health boards, so its figures will not match these."
+        "compared hospital trusts and health boards, so its figures will not match "
+        "these."
     ) in result.caveats
 
 
