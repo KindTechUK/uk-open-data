@@ -2,7 +2,7 @@
 
 > UK open data in Python for civil society, from charities and community groups to researchers and students. Load public data and join it to your own.
 
-- Install with `uv add uk-open-data` and import `uk_open_data`. `kindtech` is the old name.
+- Install with `uv add uk-open-data` and import `uk_open_data`. `kindtech` is the old name and gets no new releases; don't install it.
 - Statistics, postcode lookups, deprivation data and boundary properties (`geodata_to_properties`) share a `geography_code` column: join on it.
 - Loaders return the DataFrame library you have installed (polars if you have both), so install pandas or polars yourself. `load_geodata` returns GeoJSON.
 - The connector for chat assistants needs an extra: `uv add "uk-open-data[connector]"`, then `uk-open-data connector`.
@@ -3890,11 +3890,9 @@ from uk_open_data.ons import load_ons
 ```
 
 The package was called `kindtech` up to version 0.1. The `kindtech` project on
-PyPI is kept for that name: installing or upgrading it installs the same
-version of `uk-open-data`, and code that imports `kindtech` still works and
-gives a deprecation warning. `kindtech.geo` is the same module as
-`uk_open_data.geo`. Installing `uk-open-data` alone does not add the old import
-name.
+PyPI stays at 0.1.0 and gets no new releases. To move to the new name, run
+`uv remove kindtech`, then `uv add uk-open-data`, and change imports from
+`kindtech` to `uk_open_data`.
 
 New modules can be added under `src/uk_open_data/<name>/` and included in future
 `uk-open-data` releases. Because they remain inside the same distribution, they do
@@ -3910,37 +3908,32 @@ each new module, and include any bundled data in the package configuration.
 Check the package configuration and tagged source tree when the package layout
 changes or a new release adds modules.
 
-_Created: 2026-09-20 · Updated: 2026-09-20 · Verified: 2026-09-20 · Scope/version: 0.1.0_
+_Created: 2026-09-20 · Updated: 2026-11-29 · Verified: 2026-11-29 · Scope/version: 0.2_
 
 ## Which projects on PyPI does a release publish?
 
-**Short answer:** Two, from one tag. `uk-open-data` is the package.
-[`kindtech`](https://pypi.org/project/kindtech/) is its old name: a small
-distribution that depends on the same version of `uk-open-data` and holds the
-`kindtech` import name.
+**Short answer:** One. A version tag publishes
+[`uk-open-data`](https://pypi.org/project/uk-open-data/).
+[`kindtech`](https://pypi.org/project/kindtech/), the old name, stays at 0.1.0
+and gets no new releases.
 
-Both use Trusted Publishing from the release workflow, so each project on PyPI
-needs its own trusted publisher that names this repository, the workflow file
-`release.yml` and the environment `pypi`. For `uk-open-data`, a pending
-publisher creates the project on the first release. `kindtech` was created by
-the 0.1.0 release and needs a publisher that names the repository as it is
-called now.
+The release uses Trusted Publishing: the `uk-open-data` project on PyPI has a
+trusted publisher that names this repository, the workflow file `release.yml`
+and the environment `pypi`.
 
-To release, set the same version in `pyproject.toml` and in
-`packaging/kindtech/pyproject.toml` (twice there: its own version and the
-version of `uk-open-data` it depends on), complete the release checks, and push
-the matching `v*` tag when the release is approved. The workflow checks that
-the tag and both versions match, publishes `uk-open-data`, then `kindtech`.
+To release, set the version in `pyproject.toml`, complete the release checks,
+and push the matching `v*` tag when the release is approved. The workflow
+checks that the tag matches the version, then publishes `uk-open-data`.
 
 ### Sources
 
-- [Release workflow](https://github.com/KindTechUK/uk-open-data/blob/main/.github/workflows/release.yml): the checks and the two publishing jobs.
-- [The old name's package](https://github.com/KindTechUK/uk-open-data/tree/main/packaging/kindtech): what the `kindtech` distribution holds.
+- [Release workflow](https://github.com/KindTechUK/uk-open-data/blob/main/.github/workflows/release.yml): the checks and the publishing job.
+- [uk-open-data on PyPI](https://pypi.org/project/uk-open-data/): released versions.
 - [First release, 0.1.0](https://pypi.org/project/kindtech/0.1.0/): published as `kindtech`.
 
-Recheck the two PyPI projects and their publishers before a release.
+Recheck the PyPI project and its trusted publisher before a release.
 
-_Created: 2026-09-20 · Updated: 2026-11-19 · Verified: 2026-11-19 (builds and installs; no release has run yet) · Scope/version: 0.2_
+_Created: 2026-09-20 · Updated: 2026-11-29 · Verified: 2026-11-29 (0.2.0a1 published) · Scope/version: 0.2_
 
 
 # Blog
