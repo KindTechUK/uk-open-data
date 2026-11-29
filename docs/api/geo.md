@@ -52,9 +52,14 @@ A full-extent layer (`BFE`) runs to the low water mark and to the middle of a ri
 
 #### Returns
 
-`dict` — A GeoJSON FeatureCollection. Returns `{"type": "FeatureCollection", "features": []}` if no matching service is found or the request fails.
+`dict` — A GeoJSON FeatureCollection. Returns `{"type": "FeatureCollection", "features": []}`, and logs a warning, if no matching service is found.
 
-The ONS boundary service gives a few thousand features in one answer. A larger layer, such as every neighbourhood, is fetched page by page, so the collection holds every feature. If any page fails, the collection is empty and an error is logged: you never get a part of a layer as if it were the whole. A large layer with outlines takes many requests; filter by code when you need only some areas.
+The ONS boundary service gives a few thousand features in one answer. A larger layer, such as every neighbourhood, is fetched page by page, so the collection holds every feature. If any page fails, the call raises: you never get a part of a layer as if it were the whole. A large layer with outlines takes many requests; filter by code when you need only some areas.
+
+#### Raises
+
+- `ValueError` — If `simplify_m` is not above zero
+- `requests.RequestException` — If the service cannot be reached or answers with an error. Earlier versions returned an empty collection instead.
 
 ---
 

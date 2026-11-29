@@ -26,6 +26,7 @@ from typing import Any
 
 import requests
 
+from uk_open_data import _http
 from uk_open_data._mapping import extract_code, geo_code_field, geo_name_field
 
 from . import _catalog
@@ -134,11 +135,13 @@ def load_geodata(
     Returns:
         GeoJSON FeatureCollection as a dictionary. A large layer is fetched
         page by page, so every feature is there. The collection is empty,
-        and an error is logged, when no service matches or a request fails:
-        it is never a part of the layer.
+        and a warning is logged, when no service matches: it is never a part
+        of the layer.
 
     Raises:
         ValueError: If ``simplify_m`` is not above zero.
+        requests.RequestException: If the service cannot be reached or
+            answers with an error.
     """
     if simplify_m is not None and simplify_m <= 0:
         raise ValueError("simplify_m must be a number of metres above zero.")
@@ -239,7 +242,12 @@ def get_field_info(
         boundary_type: Boundary type (e.g., "BGC", or BoundaryType.BGC)
 
     Returns:
-        List of field info dicts with name, type, alias, etc.
+        List of field info dicts with name, type, alias, etc. The list is
+        empty when no service matches.
+
+    Raises:
+        requests.RequestException: If the service cannot be reached or
+            answers with an error.
     """
     service = _resolve_service(
         geography_type,
@@ -251,14 +259,7 @@ def get_field_info(
         return []
 
     layer_url = _layer_url(service["url"])
-    try:
-        response = requests.get(layer_url, params={"f": "json"}, timeout=60)
-        response.raise_for_status()
-        data = response.json()
-        return data.get("fields", [])
-    except requests.exceptions.RequestException as e:
-        logger.error("Error querying ArcGIS service metadata: %s", e)
-        return []
+    return _http.get(layer_url, params={"f": "json"}).json().get("fields", [])
 
 
 def get_available_geography_types() -> list[dict[str, str]]:
@@ -292,8 +293,11 @@ def _query_arcgis_service(
     Returns:
         GeoJSON FeatureCollection as a dictionary. A layer larger than the
         service gives in one answer is asked for page by page, so the
-        collection is whole. When any request fails, or the service does not
-        page, the collection is empty: never a part of the layer.
+        collection is whole. When the service does not page, the collection
+        is empty: never a part of the layer.
+
+    Raises:
+        requests.RequestException: If any request fails.
     """
     layer_url = _layer_url(service_url)
 
@@ -322,27 +326,22 @@ def _query_arcgis_service(
         if where_clauses:
             params["where"] = " AND ".join(where_clauses)
 
-    empty: dict[str, Any] = {"type": "FeatureCollection", "features": []}
-    try:
-        logger.info("Querying ArcGIS service: %s", layer_url)
-        first = _query_page(layer_url, params, 0)
-        features = list(first.get("features") or [])
-        if not features or not _cut_short(first):
-            return first
-        for _ in range(MAX_PAGES):
-            page = _query_page(layer_url, params, len(features))
-            got = page.get("features") or []
-            if got and got[0] == features[0]:
-                # The service ignored the offset and gave the first page again.
-                break
-            features.extend(got)
-            if not got or not _cut_short(page):
-                return _whole_collection(first, features)
-    except requests.exceptions.RequestException as e:
-        logger.error("Error querying ArcGIS service: %s", e)
-        return empty
+    logger.info("Querying ArcGIS service: %s", layer_url)
+    first = _query_page(layer_url, params, 0)
+    features = list(first.get("features") or [])
+    if not features or not _cut_short(first):
+        return first
+    for _ in range(MAX_PAGES):
+        page = _query_page(layer_url, params, len(features))
+        got = page.get("features") or []
+        if got and got[0] == features[0]:
+            # The service ignored the offset and gave the first page again.
+            break
+        features.extend(got)
+        if not got or not _cut_short(page):
+            return _whole_collection(first, features)
     logger.error("The ArcGIS service did not stop paging: %s", layer_url)
-    return empty
+    return {"type": "FeatureCollection", "features": []}
 
 
 def _layer_url(service_url: str) -> str:
@@ -365,9 +364,8 @@ def _layer_url(service_url: str) -> str:
 def _first_layer(service_url: str) -> int | None:
     """Ask a service for the number of its first layer, or None if it has none."""
     try:
-        response = requests.get(service_url, params={"f": "json"}, timeout=60)
-        response.raise_for_status()
-        layers = response.json().get("layers") or []
+        answer = _http.get(service_url, params={"f": "json"}).json()
+        layers = answer.get("layers") or []
     except (requests.exceptions.RequestException, ValueError) as error:
         logger.warning("Could not list the layers of %s: %s", service_url, error)
         return None
@@ -378,9 +376,7 @@ def _first_layer(service_url: str) -> int | None:
 def _query_page(layer_url: str, params: dict[str, Any], offset: int) -> dict[str, Any]:
     """Ask for one page of a layer, starting after ``offset`` features."""
     asked = {**params, "resultOffset": offset} if offset else params
-    response = requests.get(layer_url + "/query", params=asked, timeout=60)
-    response.raise_for_status()
-    return response.json()
+    return _http.get(layer_url + "/query", params=asked).json()
 
 
 def _cut_short(page: dict[str, Any]) -> bool:

@@ -18,6 +18,7 @@ from typing import Any
 
 import requests
 
+from uk_open_data import _http
 from uk_open_data._kept import kept_file, read_kept, write_kept
 from uk_open_data._mapping import geo_code_field
 from uk_open_data.analyses._model import AnalysisInputError, Choice, Source, Step
@@ -372,9 +373,7 @@ def _attributes_page(url: str, field: str, offset: int) -> list[dict[str, Any]]:
         "resultRecordCount": PAGE_SIZE,
     }
     try:
-        response = requests.get(url, params=params, timeout=60)
-        response.raise_for_status()
-        payload = response.json()
+        payload = _http.get(url, params=params).json()
     except (requests.RequestException, ValueError) as error:
         msg = "The boundary service could not be reached."
         raise ValueError(msg) from error

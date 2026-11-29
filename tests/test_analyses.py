@@ -843,7 +843,7 @@ def test_analysis_runs_on_an_index_kept_on_this_machine():
         {"lsoa_code": _area_code(0, 1), "count": 30},
         {"lsoa_code": _area_code(0, 4), "count": 14},
     ]
-    with mock.patch("uk_open_data.imd.api.requests.get") as get:
+    with mock.patch("uk_open_data._http.requests.get") as get:
         result = run_analysis(ANALYSIS_ID, rows)
     get.assert_not_called()
     assert result.figure("people_located").value == 44

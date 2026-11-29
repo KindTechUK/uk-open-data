@@ -103,7 +103,7 @@ def test_fetch_all_raises_on_bad_structure(monkeypatch) -> None:
             return {"unexpected": "shape"}
 
     monkeypatch.setattr(
-        "uk_open_data.ons._ingestion.requests.get",
+        "uk_open_data._http.requests.get",
         lambda *a, **kw: FakeResponse(),
     )
     with pytest.raises(RuntimeError, match="Unexpected NOMIS API response"):

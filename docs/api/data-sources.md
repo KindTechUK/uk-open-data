@@ -520,6 +520,23 @@ geo_name_field("LAD", 2024)  # "LAD24NM"
 
 ---
 
+## How requests are made
+
+Every loader fetches the same way:
+
+- Each request names the package in its `User-Agent` header, as
+  `uk-open-data/<version> (+https://github.com/KindTechUK/uk-open-data)`, so a
+  publisher can tell who is asking.
+- A request that cannot connect, times out, or gets 429, 500, 502, 503 or 504
+  is tried again, up to three times in all, after waiting one second and then
+  two.
+- A source that still fails, or answers with another error, raises a
+  `requests.RequestException`. No loader returns an empty table or collection
+  because a request failed. An empty result means the source has nothing that
+  matches.
+
+---
+
 ## Architecture
 
 KindTech ingests from two completely separate APIs into two independent CSV
