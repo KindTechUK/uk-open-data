@@ -20,7 +20,8 @@ KindTech is a lightweight Python library for accessing UK public data. It wraps 
 Install [uk-open-data from PyPI](https://pypi.org/project/uk-open-data/):
 
 ```bash
-uv add uk-open-data
+uv init                       # if you are not in a uv project yet
+uv add uk-open-data pandas    # or polars
 ```
 
 ```python
