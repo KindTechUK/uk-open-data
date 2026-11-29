@@ -65,7 +65,7 @@ RUNS = [
 
 
 @pytest.fixture
-def kept_figures(postcode_table) -> None:
+def kept_figures(postcode_table: None) -> None:
     """Keep invented public figures, so no analysis fetches anything."""
     for need in MEASURES:
         keep_need_figures(need, fakes.NEED, NOTE)
@@ -76,8 +76,10 @@ def kept_figures(postcode_table) -> None:
 
 @pytest.mark.usefixtures("england", "kept_figures")
 @pytest.mark.parametrize(("analysis_id", "rows", "options"), RUNS)
-def test_every_source_a_result_cites_is_listed(analysis_id, rows, options):
-    def online(postcodes, *args, **kwargs):
+def test_every_source_a_result_cites_is_listed(
+    analysis_id: str, rows: list[dict], options: dict
+) -> None:
+    def online(postcodes: list[str], *args: object, **kwargs: object) -> pd.DataFrame:
         """postcodes.io, placing every postcode in one Lewisham neighbourhood."""
         return pd.DataFrame({"geography_code": ["E01000001"] * len(postcodes)})
 
@@ -92,7 +94,7 @@ def test_every_source_a_result_cites_is_listed(analysis_id, rows, options):
         assert analysis_id in listed[source.id].used_by, source.id
 
 
-def test_each_dataset_has_a_known_topic_nation_and_analysis():
+def test_each_dataset_names_known_topics_nations_and_analyses() -> None:
     analysis_ids = {info.id for info in list_analyses()}
     for dataset in list_datasets():
         assert dataset.topic in TOPICS, dataset.source.id
@@ -102,6 +104,13 @@ def test_each_dataset_has_a_known_topic_nation_and_analysis():
         assert dataset.area, dataset.source.id
 
 
-def test_dataset_ids_are_unique():
+def test_dataset_ids_are_unique() -> None:
     ids = [dataset.source.id for dataset in list_datasets()]
     assert len(ids) == len(set(ids))
+
+
+def test_every_credit_line_is_filled_in() -> None:
+    """A licence's credit lines are shown as they are, so none holds a blank."""
+    for dataset in list_datasets():
+        for line in dataset.source.attribution:
+            assert "{" not in line, dataset.source.id

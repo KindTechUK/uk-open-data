@@ -45,6 +45,7 @@ from uk_open_data._frames import (
     read_spreadsheet_rows,
 )
 from uk_open_data._kept import kept_file, read_kept, write_kept
+from uk_open_data._nations import NATIONS
 
 # England-anchored composite (all four nations on one UK scale), 2017-2020.
 COMPOSITE_IMD_URL = (
@@ -232,7 +233,6 @@ _NATION_CODES = {
     "NI": "N",
     "NORTHERN IRELAND": "N",
 }
-_NATION_NAMES = {"E": "England", "W": "Wales", "S": "Scotland", "N": "Northern Ireland"}
 
 # A copy of the English index kept on this machine (see keep_imd).
 IMD_FOLDER = "imd"
@@ -321,7 +321,7 @@ def _national_source_rows(nation_code: str) -> list[dict[str, Any]]:
                 response.content, cfg["sheet"], cfg["header_row"]
             )
         if not rows or any(cfg[column] not in rows[0] for column in ("code", "rank")):
-            name = _NATION_NAMES[nation_code]
+            name = NATIONS[nation_code]
             msg = (
                 f"The file published for {name}'s index has no rows of the "
                 "index. It may have moved or changed."
@@ -372,7 +372,7 @@ def _raise_no_2025(nation_code: str) -> None:
             "Use year=2019 for Wales for now."
         )
         raise ValueError(msg)
-    name = _NATION_NAMES[nation_code]
+    name = NATIONS[nation_code]
     latest = "SIMD 2020" if nation_code == "S" else "NIMDM 2017"
     msg = (
         f"No 2025 deprivation index exists for {name}; the latest is {latest}. "
@@ -465,7 +465,7 @@ def load_imd(
     if year == 2025:
         _raise_no_2025(nation_code)
     if year != 2019:
-        name = _NATION_NAMES[nation_code]
+        name = NATIONS[nation_code]
         msg = f"{name}'s official index is only available for year=2019."
         raise ValueError(msg)
     return _load_national(nation_code)

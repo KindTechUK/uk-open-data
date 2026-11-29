@@ -537,10 +537,10 @@ for dataset in list_datasets():
 
 | Field | What it holds |
 |---|---|
-| `source` | How a result cites it: the same `Source` (id, name, publisher, address, licence, edition) that appears in `result.sources` |
+| `source` | The published source: id, name, publisher, address, licence, edition and credit lines. A result cites it by the same `source.id`, with its own words for what it was used for and the edition of any copy kept on the machine |
 | `topic` | The [data.gov.uk](https://www.data.gov.uk/) collection it belongs under: `people`, `business-and-economy`, `environment`, `government-and-parliament`, `land-and-property` or `transport` |
 | `area` | The kind of area its figures are for, with its edition, such as "Lower layer Super Output Areas (2021)" |
-| `nations` | The nations it covers: `E`, `W`, `S` and `N` |
+| `nations` | The nations the package reads it for: `E`, `W`, `S` and `N` |
 | `used_by` | The analyses that can cite it. It is empty for an index that only `load_imd` offers |
 
 Every source an analysis result cites is in the list, and a test checks

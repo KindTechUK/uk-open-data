@@ -9,9 +9,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
+from uk_open_data._nations import NATIONS
 from uk_open_data.analyses._model import Source
 from uk_open_data.imd.api import (
     COMPOSITE_IMD_URL,
+    ENGLAND_IMD_2019_URL,
     ENGLAND_IMD_2025_URL,
     NI_NIMDM_2017_URL,
     SCOTLAND_SIMD_2020_URL,
@@ -66,6 +68,16 @@ IOD_2025 = Source(
     url=ENGLAND_IMD_2025_URL,
     licence=OGL,
     edition="2025, on 2021 neighbourhoods, with mid-2022 population",
+    used_for="Deprivation decile, local authority and residents of each area.",
+)
+
+IOD_2019 = Source(
+    id="iod-2019",
+    name="English Indices of Deprivation 2019 (File 7)",
+    publisher="Ministry of Housing, Communities and Local Government",
+    url=ENGLAND_IMD_2019_URL,
+    licence=OGL,
+    edition="2019, on 2011 neighbourhoods, with mid-2015 population",
     used_for="Deprivation decile, local authority and residents of each area.",
 )
 
@@ -181,29 +193,24 @@ NIMDM_2017 = Source(
 
 # --- the list of datasets ---------------------------------------------------
 
-# The six collections data.gov.uk groups its data under, by the key in their
-# address, such as https://www.data.gov.uk/collections/people.
-TOPICS = (
-    "people",
-    "business-and-economy",
-    "environment",
-    "government-and-parliament",
-    "land-and-property",
-    "transport",
-)
-NATIONS = {"E": "England", "W": "Wales", "S": "Scotland", "N": "Northern Ireland"}
-
 
 @dataclass(frozen=True)
 class Dataset:
     """A published dataset the package loads.
 
     Attributes:
-        source: How a result cites it.
-        topic: The data.gov.uk collection it belongs under, one of
-            :data:`TOPICS`.
+        source: The published source. A result cites it by the same
+            ``source.id``, with words of its own for what it was used for, and
+            with the edition of any copy kept on the machine.
+        topic: The data.gov.uk collection it belongs under, by the key in its
+            address, such as ``people`` for
+            https://www.data.gov.uk/collections/people: one of ``people``,
+            ``business-and-economy``, ``environment``,
+            ``government-and-parliament``, ``land-and-property`` or
+            ``transport``.
         area: The kind of area its figures are given for, with its edition.
-        nations: The nations it covers, as ``E``, ``W``, ``S`` and ``N``.
+        nations: The nations the package reads it for, as ``E``, ``W``, ``S``
+            and ``N``.
         used_by: The ids of the analyses that can cite it. Empty for a
             dataset that only a loader offers.
     """
@@ -220,6 +227,12 @@ _EVERY_ANALYSIS = ("reach-deprivation", "who-we-miss", *_NEED)
 _LOCAL_AUTHORITIES = "Local authority districts (2023)"
 _NEIGHBOURHOODS = "Lower layer Super Output Areas (2021)"
 _ENGLAND_AND_WALES = ("E", "W")
+_EVERY_NATION = tuple(NATIONS)
+# The year in the credit lines of the postcode table this version publishes.
+_TABLE_EDITION = (PUBLISHED_TABLE or {}).get("edition", "")
+_TABLE_CREDIT = tuple(
+    line.format(year=_TABLE_EDITION.rsplit(" ", 1)[-1]) for line in ATTRIBUTION
+)
 
 DATASETS = (
     Dataset(IOD_2025, "people", _NEIGHBOURHOODS, ("E",), ("reach-deprivation",)),
@@ -250,11 +263,11 @@ DATASETS = (
         POSTCODES_IO,
         "land-and-property",
         "Postcodes",
-        ("E", "W", "S", "N"),
+        _EVERY_NATION,
         _EVERY_ANALYSIS,
     ),
     Dataset(
-        ons_postcode_lookup((PUBLISHED_TABLE or {}).get("edition", ""), ATTRIBUTION),
+        ons_postcode_lookup(_TABLE_EDITION, _TABLE_CREDIT),
         "land-and-property",
         "Postcodes",
         _ENGLAND_AND_WALES,
@@ -278,8 +291,9 @@ DATASETS = (
         UK_COMPOSITE_IMD,
         "people",
         "Neighbourhoods, data zones and super output areas",
-        ("E", "W", "S", "N"),
+        _EVERY_NATION,
     ),
+    Dataset(IOD_2019, "people", "Lower layer Super Output Areas (2011)", ("E",)),
     Dataset(WIMD_2019, "people", "Lower layer Super Output Areas (2011)", ("W",)),
     Dataset(SIMD_2020, "people", "Data zones (2011)", ("S",)),
     Dataset(NIMDM_2017, "people", "Super output areas (2001)", ("N",)),
