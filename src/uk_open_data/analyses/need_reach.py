@@ -195,8 +195,8 @@ INFO = AnalysisInfo(
             description=(
                 "The need to compare your reach with: one of "
                 "the measures listed, or a table Nomis publishes by local "
-                "authority, as {'dataset': a Nomis dataset id, 'label': what "
-                "it counts, 'filters': the categories to add up}."
+                "authority. A table is given by its Nomis id, what it counts "
+                "and the categories to add up."
             ),
             default="unemployed",
             # The built-in needs. A table of your own is given as a mapping.
