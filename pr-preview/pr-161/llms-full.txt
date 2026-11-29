@@ -1,12 +1,24 @@
-# KindTech
+# uk-open-data
+
+> UK open data in Python for civil society, from charities and community groups to researchers and students. Load public data and join it to your own.
+
+- Install with `uv add uk-open-data` and import `uk_open_data`. `kindtech` is the old name and gets no new releases; don't install it.
+- Statistics, postcode lookups, deprivation data and boundary properties (`geodata_to_properties`) share a `geography_code` column: join on it.
+- Loaders return the DataFrame library you have installed (polars if you have both), so install pandas or polars yourself. `load_geodata` returns GeoJSON.
+- The connector for chat assistants needs an extra: `uv add "uk-open-data[connector]"`, then `uk-open-data connector`.
+
 
 # Home
 
 ## Home
 
-# KindTech
+# uk-open-data
 
-Ergonomic Python access to UK public data. Geographic boundaries from the ONS ArcGIS Geoportal, statistics from the NOMIS API — with universal DataFrame support.
+UK open data in Python for civil society, from charities and community groups
+to researchers and students. Load public data from official sources, join it
+to your own, and get figures you can check. The first datasets are geographic
+boundaries, official statistics, postcodes and deprivation indices, with more
+on the way.
 
 ## Try it now — no install
 
@@ -48,30 +60,51 @@ Install [uk-open-data from PyPI](https://pypi.org/project/uk-open-data/):
 uv add uk-open-data
 ```
 
-KindTech depends on requests, narwhals, and python-calamine. You bring your own
+uk-open-data depends on requests, narwhals, and python-calamine. You bring your own
 DataFrame library (pandas or polars). The [package FAQ](faq/README.md) explains
 which subpackages are included and how they are released.
 
 ## Quick start
 
 ```python
-from uk_open_data import load_geodata, load_ons, geodata_to_properties
 import pandas as pd  # or polars
 
-# Load LAD boundaries (GeoJSON) and extract properties
-geojson = load_geodata(geography_type="LAD", year="2024")
-geo_df = pd.DataFrame(geodata_to_properties(geojson, "LAD", 2024))
+from uk_open_data import (
+    geodata_to_properties,
+    load_geodata,
+    load_ons,
+    postcodes_to_geography,
+)
 
-# Load ONS statistics — columns are normalised automatically
-ons_df = load_ons("population", geography_type="LAD", time="latest")
+# Local authority boundaries from the ONS Geoportal
+geojson = load_geodata(geography_type="LAD", year="2025", boundary_type="BUC")
+areas = pd.DataFrame(geodata_to_properties(geojson, "LAD", 2025))
 
-# Join on the shared geography_code column
-merged = geo_df.merge(ons_df, on="geography_code")
+# Population of each local authority from Nomis: all persons, all ages
+population = load_ons(
+    "population",
+    geography_type="LAD",
+    time="latest",
+    measures=20100,
+    gender=0,
+    c_age=200,
+    select=["geography_code", "obs_value"],
+)
+
+# Every dataset has a geography_code column, so they join directly
+areas = areas.merge(population, on="geography_code")
+
+# Your own postcodes, placed in the same local authorities
+located = postcodes_to_geography(["SE13 7HX", "SE6 4RU"], geography_type="LAD")
+located.merge(population, on="geography_code")
+#    postcode geography_code geography_name  obs_value
+# 0  SE13 7HX      E09000023       Lewisham     301037
+# 1   SE6 4RU      E09000023       Lewisham     301037
 ```
 
 ## Bring Your Own DataFrame
 
-KindTech uses [narwhals](https://narwhals-dev.github.io/narwhals/) for universal DataFrame support. The library itself has **no pandas or polars dependency** — it returns whatever backend you have installed.
+uk-open-data uses [narwhals](https://narwhals-dev.github.io/narwhals/) for universal DataFrame support. The library itself has **no pandas or polars dependency** — it returns whatever backend you have installed.
 
 ```python
 # With pandas installed → returns pd.DataFrame
@@ -93,7 +126,7 @@ If both are installed, polars is preferred (it's faster and more memory-efficien
 
 UK public data is powerful but painful to access programmatically. The ONS ArcGIS Geoportal has no developer documentation — just a point-and-click GUI. The REST API endpoint was discovered buried in the source code of an obscure UK government R package. NOMIS is slightly better documented but requires deep knowledge of SDMX query syntax and dataset codes that aren't surfaced anywhere obvious.
 
-Every charity, social enterprise, and researcher working with UK geographic or statistical data ends up reverse-engineering the same APIs independently. KindTech wraps them so you don't have to — two function calls instead of hours of documentation archaeology.
+Every charity, social enterprise, and researcher working with UK geographic or statistical data ends up reverse-engineering the same APIs independently. uk-open-data wraps them so you don't have to — two function calls instead of hours of documentation archaeology.
 
 ## Modules
 
@@ -164,7 +197,7 @@ projects, each chaining several connectors on `geography_code`. See the
 # Case Studies
 
 End-to-end reproductions of real [DataKind UK](https://www.datakind.org.uk/)
-charity projects, rebuilt with KindTech. Each one chains several connectors on a
+charity projects, rebuilt with uk-open-data. Each one chains several connectors on a
 shared `geography_code`, and — because real client data is private — pairs the
 public data with a transparent synthetic stand-in so the full analysis runs.
 
@@ -185,12 +218,12 @@ locally with `uv run marimo edit examples/<notebook>.py`.
 - **Problem statement** — the question the charity set out to answer.
 - **Dataset involved** — the open (and, where relevant, synthetic) data used.
 - **Desired output** — what the original analysis produced.
-- **Reproduction with KindTech** — the connector pipeline, with figures.
+- **Reproduction with uk-open-data** — the connector pipeline, with figures.
 - **Lessons learned** — takeaways and where the approach generalises.
 
 ## Have a case study to share?
 
-Using KindTech in your own work? We'd love to feature it — open an issue or PR
+Using uk-open-data in your own work? We'd love to feature it — open an issue or PR
 on the [GitHub repository](https://github.com/KindTechUK/uk-open-data).
 
 
@@ -229,7 +262,7 @@ Citizens Advice Lewisham (CAL) needed to identify 'vulnerability hotspots' - are
 ![CAL map data dashboard](../images/case-studies/deprivation-vs-client-per-capita.jpg)
 *Figure 1: Geographic distribution of CAL clients per capita across Lewisham LSOAs and IMD scores*
 
-## Replicating the Output with KindTech
+## Replicating the Output with uk-open-data
 
 ### Data Requirements
 
@@ -257,7 +290,7 @@ Citizens Advice Lewisham (CAL) needed to identify 'vulnerability hotspots' - are
 
 A runnable, end-to-end reproduction lives in
 [`examples/cal_vulnerable_client.py`](https://github.com/KindTechUK/uk-open-data/blob/main/examples/cal_vulnerable_client.py)
-(a [marimo](https://marimo.io/) notebook). It chains three KindTech connectors,
+(a [marimo](https://marimo.io/) notebook). It chains three uk-open-data connectors,
 all joining on the 2021 LSOA `geography_code`:
 
 [![Open in marimo](https://marimo.io/molab-shield.svg)](https://molab.marimo.io/github/KindTechUK/uk-open-data/blob/main/examples/cal_vulnerable_client.py)
@@ -364,7 +397,7 @@ Material Focus needed to gather evidence to demonstrate to stakeholders what int
 ![Recycling map](../images/case-studies/recycling-map.jpg)
 *Figure 1: Average travel time in minutes to any recycling location for people living in the area, moving from a maximum of 20 minutes to under six minutes.*
 
-## Replicating the Output with KindTech
+## Replicating the Output with uk-open-data
 
 ### Analysis Workflow
 
@@ -381,7 +414,7 @@ Or
 A runnable, end-to-end reproduction lives in
 [`examples/material_focus_recycling.py`](https://github.com/KindTechUK/uk-open-data/blob/main/examples/material_focus_recycling.py)
 (a [marimo](https://marimo.io/) notebook). It builds the headline travel-time
-map from two KindTech connectors, joining on `geography_code`:
+map from two uk-open-data connectors, joining on `geography_code`:
 
 [![Open in marimo](https://marimo.io/molab-shield.svg)](https://molab.marimo.io/github/KindTechUK/uk-open-data/blob/main/examples/material_focus_recycling.py)
 &nbsp;— run it live in the browser (the molab cloud runtime fetches real ONS
@@ -411,7 +444,7 @@ one.
     capped at 20 minutes. That reproduces the *pattern* and the headline
     statistic well, but it is not a true drive-time. A faithful road travel-time
     map needs a **routing engine** (e.g. [OSRM](https://project-osrm.org/) or
-    [OpenRouteService](https://openrouteservice.org/)); KindTech does not wrap
+    [OpenRouteService](https://openrouteservice.org/)); uk-open-data does not wrap
     one yet. If more case studies need real travel time, a small `uk_open_data`
     routing connector would be worth adding.
 
@@ -507,7 +540,7 @@ Smart Works needed to identify gaps in their service provision and optimize thei
 - **Strategic Opportunities**: Clear geographic areas where Smart Works could expand their reach
 - **Outreach Optimization**: Evidence-based guidance for future center locations and targeted outreach
 
-## Replicating the Output with KindTech
+## Replicating the Output with uk-open-data
 
 ### Data Requirements
 
@@ -535,7 +568,7 @@ Smart Works needed to identify gaps in their service provision and optimize thei
 
 A runnable, end-to-end reproduction lives in
 [`examples/smart_works_unemployment.py`](https://github.com/KindTechUK/uk-open-data/blob/main/examples/smart_works_unemployment.py)
-(a [marimo](https://marimo.io/) notebook). It uses only the public KindTech
+(a [marimo](https://marimo.io/) notebook). It uses only the public uk-open-data
 API plus a deterministic synthetic client list (the real client records are
 private):
 
@@ -651,7 +684,7 @@ The project successfully obtained data from multiple sources to provide a compre
 - **Service Quality Gap**: The quality of health service support in the region was below the London average
 - **Critical Self-Harm Rates**: Hammersmith & Fulham recorded the highest rate of BAME self-harm incidents in London
 
-## Replicating the Output with KindTech
+## Replicating the Output with uk-open-data
 
 ### Data Requirements
 
@@ -667,7 +700,7 @@ The project successfully obtained data from multiple sources to provide a compre
 
 A runnable, end-to-end reproduction lives in
 [`examples/sobus_bame_referrals.py`](https://github.com/KindTechUK/uk-open-data/blob/main/examples/sobus_bame_referrals.py)
-(a [marimo](https://marimo.io/) notebook). It chains three KindTech connectors,
+(a [marimo](https://marimo.io/) notebook). It chains three uk-open-data connectors,
 all joining on the 2021 LSOA `geography_code`:
 
 [![Open in marimo](https://marimo.io/molab-shield.svg)](https://molab.marimo.io/github/KindTechUK/uk-open-data/blob/main/examples/sobus_bame_referrals.py)
@@ -799,7 +832,7 @@ Starlight Children's Foundation needed to understand where there is overlap betw
 - **Admission vs. Service Mismatch**: Other regions had significantly more hospital admissions than boxes distributed
 - **Strategic Opportunity**: Clear evidence that Starlight could be more strategic about directing help to places with the greatest need
 
-## Replicating the Output with KindTech
+## Replicating the Output with uk-open-data
 
 ### Data Requirements
 
@@ -841,7 +874,7 @@ icbs = pd.DataFrame(geodata_to_properties(geojson, "ICB", 2023))
 
 !!! note "ICBs, not CCGs"
     Clinical Commissioning Groups were abolished in July 2022 and replaced by
-    **Integrated Care Boards**. KindTech serves the current ICB boundaries, so
+    **Integrated Care Boards**. uk-open-data serves the current ICB boundaries, so
     the reproduction uses the 42 ICBs as the commissioning unit; the workflow is
     identical to the original CCG analysis.
 
@@ -1037,7 +1070,8 @@ To run an analysis on a file without writing Python, use the
 
 Returns an `AnalysisInfo` for every analysis: its `id`, `title`, the `question` it
 answers, a `summary`, its `roles` (the columns it can use), its `input_modes`
-(the shapes of data it accepts), its `options` and its `coverage`.
+(the shapes of data it accepts), its `options`, its `coverage`, and `has_map`,
+which is `False` for an analysis that has no map yet.
 
 Every option has two names. `name` is its code name, the one a call is
 written with, such as `catchment`. `label` is its short plain name, such as
@@ -1397,6 +1431,15 @@ hidden with it. So a hidden count is not always small: do not report a hidden
 cell as "fewer than 5". Every result says this in its privacy notes. Change
 the threshold with the `suppress_below` option; it cannot go below 3.
 
+The people a result leaves out are counted like any group: those who live
+outside the area you serve, those who could not be placed, and, when the
+groups are people's own labels, those matched to no group. When fewer than 5
+are in one of them, the warnings and the working say "fewer than 5", never
+the number. A total that would give the number away when taken from another,
+such as `people_located` or `people_supplied`, is `None`, with `suppressed`
+set to `True` and a note that says why. The total the figures are about is
+always shown.
+
 A result says which threshold was used in `privacy.suppress_below`. The analyses
 about sites, provision gap and access and distance, hide nothing, and for them
 it is `None`.
@@ -1433,6 +1476,15 @@ hold at least 5% of the people it could place. The decile figures and the map
 are about the people who live there, so they can be set against everyone who
 lives there. People outside the area you serve are counted in the local authority
 table, and a warning says how many there are.
+
+The people left out are counted like any group. When fewer than 5 live
+outside the area you serve, or fewer than 5 could not be placed, the warnings
+and the working say "fewer than 5". `people_located` and `people_supplied`
+are then hidden when taking one total from another would give that number
+away. When `people_located` is hidden, so are the unnamed row of the local
+authority table and the shares in that table, because they would give it
+away too. `people_in_catchment` is always shown, because the decile figures
+are about those people.
 
 | Figure | Meaning |
 | --- | --- |
@@ -1589,6 +1641,13 @@ by saying how many are not counted. When some of them could not be placed in
 any local authority, which is a name or a postcode to put right, and others
 live outside the area, which is not a mistake, it says how many of each.
 
+The people left out are counted like any group. When fewer than 5 live
+outside the area you serve, or fewer than 5 could not be placed, the warnings
+and the working say "fewer than 5". `people_located` and `people_supplied`
+are then hidden when taking one total from another would give that number
+away. `people_in_catchment` is always shown, because every figure is about
+those people. The answer goes by the totals that are shown.
+
 When only one local authority is compared every share is 100%, so
 `key_figures` names the rate and the two counts behind it instead:
 `reach_per_100_in_need`, `people_in_catchment` and `people_in_need`.
@@ -1676,7 +1735,7 @@ Choose what the column holds with the `characteristic` option:
 Labels are matched by their wording. "Black Caribbean" is Black, "White and
 Black Caribbean" is Mixed, "Any other ethnic group" is Other, and "Not stated"
 matches nothing. People whose label matches nothing are counted, left out of
-the shares, and a warning says how many there are. Codes and short forms
+the shares, and a warning says how many there are, or "fewer than 5". Codes and short forms
 cannot be matched by wording, so say where they belong with the `groups`
 option:
 
@@ -1729,6 +1788,15 @@ keep_residents(
 | `groups_under_represented` | Groups you reach less than their share of residents |
 | `share_of_people_first_group` | Share of your people in the first of those groups |
 | `share_of_residents_first_group` | Share of residents in that group |
+
+The people left out are counted like any group: those matched to no group,
+those who live outside the area you serve, and those who could not be placed.
+When fewer than 5 are in one of them, the warnings and the working say "fewer
+than 5" and `people_not_matched` is hidden. `people_in_catchment` and
+`people_supplied` are then hidden when taking one total from another would
+give that number away. `people_matched` is always shown, because the shares
+are of those people. When `people_not_matched` is hidden, `residents` takes
+its place in `key_figures`.
 
 The last two are the two shares the answer quotes, each with its value before
 rounding. They are there when the answer quotes them: when a group is reached
@@ -2038,8 +2106,8 @@ analysis keeps:
 
 # Command line
 
-The package installs one command under two names, `uk-open-data` and
-`kindtech`. It runs [analyses](analyses.md) on a file without writing any Python.
+The package installs the `uk-open-data` command. It runs
+[analyses](analyses.md) on a file without writing any Python.
 
 ```bash
 uv add uk-open-data pandas        # the command needs pandas or polars installed
@@ -2117,7 +2185,9 @@ to answer, so the command first writes "Fetching the outlines for the map
 cannot be fetched, the report is still printed or written, no map file is made,
 and the command says so in one sentence and exits with status 3. Status 3 means
 the report is whole and only the map is missing, so a script can keep the
-report. Status 2 means nothing was made.
+report. Status 2 means nothing was made. An analysis with no map yet, such as
+who-we-miss, refuses `--map` with status 2 before it reads the file or fetches
+anything.
 
 A run that prints its answer writes one line to the `uk_open_data.runs` logger,
 with the analysis, the input mode and the word `cli`. Nothing collects it on
@@ -2215,7 +2285,7 @@ configuration, with the path to your checkout:
 ```json
 {
   "mcpServers": {
-    "kindtech": {
+    "uk-open-data": {
       "command": "uv",
       "args": [
         "run", "--directory", "/path/to/uk-open-data", "--extra", "connector",
@@ -2398,9 +2468,9 @@ only, and that it runs on the Kindtech Evidence page or with the command line to
 An analysis result describes a map, and the table that feeds it is one of the
 tables left out of an answer. So the server draws the map itself, one picture
 for each thing the map can be coloured by, and sends the pictures beside the
-answer: in the tool result's `_meta`, under `kindtech/map`, which is for the
+answer: in the tool result's `_meta`, under `uk-open-data/map`, which is for the
 app the person is using and is not part of what a model is given. The tool
-points to a small page, `ui://kindtech/analysis-map.html`, that shows them. An
+points to a small page, `ui://uk-open-data/analysis-map.html`, that shows them. An
 assistant app that supports [MCP Apps](https://github.com/modelcontextprotocol/ext-apps)
 shows that page with the answer, so the person sees the map in the chat. An
 app that does not shows the answer alone, as before.
@@ -3740,17 +3810,12 @@ The postcode table lets you look them up locally instead.
 
 The table is one file of a few megabytes that maps every postcode in
 England and Wales to its 2021 LSOA and local authority. It is built from the
-ONS best-fit postcode lookup. Fetch it once:
+ONS best-fit postcode lookup. This version of the package fetches the May 2026
+edition, 2,409,013 postcodes in about 6 MB. Fetch it once:
 
 ```bash
 uk-open-data postcodes download
 ```
-
-!!! note "Before the first table is published"
-    The first table is published with version 0.2. Until then
-    `postcodes download` has nothing to fetch on its own: build a table from
-    the ONS lookup with `uk-open-data postcodes build`, host it, and pass
-    `--url` and `--sha256`.
 
 or from Python with `download_postcode_table()`. The file is public and the
 same for everyone, so fetching it says nothing about your data, and it is
@@ -3830,11 +3895,9 @@ from uk_open_data.ons import load_ons
 ```
 
 The package was called `kindtech` up to version 0.1. The `kindtech` project on
-PyPI is kept for that name: installing or upgrading it installs the same
-version of `uk-open-data`, and code that imports `kindtech` still works and
-gives a deprecation warning. `kindtech.geo` is the same module as
-`uk_open_data.geo`. Installing `uk-open-data` alone does not add the old import
-name.
+PyPI stays at 0.1.0 and gets no new releases. To move to the new name, run
+`uv remove kindtech`, then `uv add uk-open-data`, and change imports from
+`kindtech` to `uk_open_data`.
 
 New modules can be added under `src/uk_open_data/<name>/` and included in future
 `uk-open-data` releases. Because they remain inside the same distribution, they do
@@ -3850,37 +3913,32 @@ each new module, and include any bundled data in the package configuration.
 Check the package configuration and tagged source tree when the package layout
 changes or a new release adds modules.
 
-_Created: 2026-09-20 · Updated: 2026-09-20 · Verified: 2026-09-20 · Scope/version: 0.1.0_
+_Created: 2026-09-20 · Updated: 2026-11-29 · Verified: 2026-11-29 · Scope/version: 0.2_
 
 ## Which projects on PyPI does a release publish?
 
-**Short answer:** Two, from one tag. `uk-open-data` is the package.
-[`kindtech`](https://pypi.org/project/kindtech/) is its old name: a small
-distribution that depends on the same version of `uk-open-data` and holds the
-`kindtech` import name.
+**Short answer:** One. A version tag publishes
+[`uk-open-data`](https://pypi.org/project/uk-open-data/).
+[`kindtech`](https://pypi.org/project/kindtech/), the old name, stays at 0.1.0
+and gets no new releases.
 
-Both use Trusted Publishing from the release workflow, so each project on PyPI
-needs its own trusted publisher that names this repository, the workflow file
-`release.yml` and the environment `pypi`. For `uk-open-data`, a pending
-publisher creates the project on the first release. `kindtech` was created by
-the 0.1.0 release and needs a publisher that names the repository as it is
-called now.
+The release uses Trusted Publishing: the `uk-open-data` project on PyPI has a
+trusted publisher that names this repository, the workflow file `release.yml`
+and the environment `pypi`.
 
-To release, set the same version in `pyproject.toml` and in
-`packaging/kindtech/pyproject.toml` (twice there: its own version and the
-version of `uk-open-data` it depends on), complete the release checks, and push
-the matching `v*` tag when the release is approved. The workflow checks that
-the tag and both versions match, publishes `uk-open-data`, then `kindtech`.
+To release, set the version in `pyproject.toml`, complete the release checks,
+and push the matching `v*` tag when the release is approved. The workflow
+checks that the tag matches the version, then publishes `uk-open-data`.
 
 ### Sources
 
-- [Release workflow](https://github.com/KindTechUK/uk-open-data/blob/main/.github/workflows/release.yml): the checks and the two publishing jobs.
-- [The old name's package](https://github.com/KindTechUK/uk-open-data/tree/main/packaging/kindtech): what the `kindtech` distribution holds.
+- [Release workflow](https://github.com/KindTechUK/uk-open-data/blob/main/.github/workflows/release.yml): the checks and the publishing job.
+- [uk-open-data on PyPI](https://pypi.org/project/uk-open-data/): released versions.
 - [First release, 0.1.0](https://pypi.org/project/kindtech/0.1.0/): published as `kindtech`.
 
-Recheck the two PyPI projects and their publishers before a release.
+Recheck the PyPI project and its trusted publisher before a release.
 
-_Created: 2026-09-20 · Updated: 2026-11-19 · Verified: 2026-11-19 (builds and installs; no release has run yet) · Scope/version: 0.2_
+_Created: 2026-09-20 · Updated: 2026-11-29 · Verified: 2026-11-29 (0.2.0a1 published) · Scope/version: 0.2_
 
 
 # Blog

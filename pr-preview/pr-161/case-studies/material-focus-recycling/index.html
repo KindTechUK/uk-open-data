@@ -6,6 +6,8 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
+        <meta name="description" content="UK open data in Python for civil society, from charities and community groups to researchers and students. Load public data and join it to your own.">
+      
       
       
         <link rel="canonical" href="https://kindtechuk.github.io/uk-open-data/case-studies/material-focus-recycling/">
@@ -22,7 +24,7 @@
     
     
       
-        <title>Material Focus Recycling - KindTech</title>
+        <title>Material Focus Recycling - uk-open-data</title>
       
     
     
@@ -92,7 +94,7 @@
 
 <header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../.." title="KindTech" class="md-header__button md-logo" aria-label="KindTech" data-md-component="logo">
+    <a href="../.." title="uk-open-data" class="md-header__button md-logo" aria-label="uk-open-data" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
@@ -106,7 +108,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            KindTech
+            uk-open-data
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -341,13 +343,13 @@
 
 <nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../.." title="KindTech" class="md-nav__button md-logo" aria-label="KindTech" data-md-component="logo">
+    <a href="../.." title="uk-open-data" class="md-nav__button md-logo" aria-label="uk-open-data" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
 
     </a>
-    KindTech
+    uk-open-data
   </label>
   
     <div class="md-nav__source">
@@ -609,13 +611,13 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#replicating-the-output-with-kindtech" class="md-nav__link">
+  <a href="#replicating-the-output-with-uk-open-data" class="md-nav__link">
     <span class="md-ellipsis">
-      Replicating the Output with KindTech
+      Replicating the Output with uk-open-data
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Replicating the Output with KindTech">
+    <nav class="md-nav" aria-label="Replicating the Output with uk-open-data">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -1165,13 +1167,13 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#replicating-the-output-with-kindtech" class="md-nav__link">
+  <a href="#replicating-the-output-with-uk-open-data" class="md-nav__link">
     <span class="md-ellipsis">
-      Replicating the Output with KindTech
+      Replicating the Output with uk-open-data
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Replicating the Output with KindTech">
+    <nav class="md-nav" aria-label="Replicating the Output with uk-open-data">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -1262,7 +1264,7 @@
 </ul>
 <p><img alt="Recycling map" src="../../images/case-studies/recycling-map.jpg" />
 <em>Figure 1: Average travel time in minutes to any recycling location for people living in the area, moving from a maximum of 20 minutes to under six minutes.</em></p>
-<h2 id="replicating-the-output-with-kindtech">Replicating the Output with KindTech</h2>
+<h2 id="replicating-the-output-with-uk-open-data">Replicating the Output with uk-open-data</h2>
 <h3 id="analysis-workflow">Analysis Workflow</h3>
 <ol>
 <li>Generate the recycling rate data at local authority level</li>
@@ -1277,7 +1279,7 @@
 <p>A runnable, end-to-end reproduction lives in
 <a href="https://github.com/KindTechUK/uk-open-data/blob/main/examples/material_focus_recycling.py"><code>examples/material_focus_recycling.py</code></a>
 (a <a href="https://marimo.io/">marimo</a> notebook). It builds the headline travel-time
-map from two KindTech connectors, joining on <code>geography_code</code>:</p>
+map from two uk-open-data connectors, joining on <code>geography_code</code>:</p>
 <p><a href="https://molab.marimo.io/github/KindTechUK/uk-open-data/blob/main/examples/material_focus_recycling.py"><img alt="Open in marimo" src="https://marimo.io/molab-shield.svg" /></a>
 &nbsp;— run it live in the browser (the molab cloud runtime fetches real ONS
 data), or locally with <code>uv run marimo edit examples/material_focus_recycling.py</code>.</p>
@@ -1303,7 +1305,7 @@ with <strong>haversine</strong> distance converted to minutes at an effective 40
 capped at 20 minutes. That reproduces the <em>pattern</em> and the headline
 statistic well, but it is not a true drive-time. A faithful road travel-time
 map needs a <strong>routing engine</strong> (e.g. <a href="https://project-osrm.org/">OSRM</a> or
-<a href="https://openrouteservice.org/">OpenRouteService</a>); KindTech does not wrap
+<a href="https://openrouteservice.org/">OpenRouteService</a>); uk-open-data does not wrap
 one yet. If more case studies need real travel time, a small <code>uk_open_data</code>
 routing connector would be worth adding.</p>
 </div>

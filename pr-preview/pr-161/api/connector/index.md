@@ -30,7 +30,7 @@ configuration, with the path to your checkout:
 ```json
 {
   "mcpServers": {
-    "kindtech": {
+    "uk-open-data": {
       "command": "uv",
       "args": [
         "run", "--directory", "/path/to/uk-open-data", "--extra", "connector",
@@ -213,9 +213,9 @@ only, and that it runs on the Kindtech Evidence page or with the command line to
 An analysis result describes a map, and the table that feeds it is one of the
 tables left out of an answer. So the server draws the map itself, one picture
 for each thing the map can be coloured by, and sends the pictures beside the
-answer: in the tool result's `_meta`, under `kindtech/map`, which is for the
+answer: in the tool result's `_meta`, under `uk-open-data/map`, which is for the
 app the person is using and is not part of what a model is given. The tool
-points to a small page, `ui://kindtech/analysis-map.html`, that shows them. An
+points to a small page, `ui://uk-open-data/analysis-map.html`, that shows them. An
 assistant app that supports [MCP Apps](https://github.com/modelcontextprotocol/ext-apps)
 shows that page with the answer, so the person sees the map in the chat. An
 app that does not shows the answer alone, as before.
