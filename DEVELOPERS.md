@@ -54,6 +54,24 @@ uv run --group dev prek install
 uv run --group dev prek run --all-files
 ```
 
+## Checking the public sources
+
+The tests never reach the network: every public source is faked. A separate
+set of checks, marked `live`, asks each real source the package loads whether
+it still answers as the package expects. A normal `pytest` run leaves them
+out. Run them with:
+
+```bash
+uv run --group dev pytest -m live
+```
+
+Each check fetches through the package's own download or load call, into a
+temporary data folder. `.github/workflows/sources.yml` runs them every Monday
+and opens an issue, or adds to the open one, when a source fails.
+
+Every dataset in `list_datasets()` needs a check in `PROBES` in
+`tests/test_live_sources.py`. A test in the normal run fails until it has one.
+
 ## Documentation
 
 Documentation is built using MkDocs:
