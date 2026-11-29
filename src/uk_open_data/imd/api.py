@@ -249,12 +249,10 @@ KEPT_IMD_REQUIRED = (
 logger = logging.getLogger(__name__)
 
 # In-process caches keyed by URL — these are static releases, so one fetch per
-# source per session is enough. ``_CACHE`` holds parsed CSV frames; ``_BYTES``
-# holds raw spreadsheet (XLSX/ODS) bytes; ``_TEXT`` holds CSV text read row by
-# row.
+# source per session is enough. ``_CACHE`` holds parsed CSV frames; ``_ROWS``
+# holds each nation's rows once they are known to be its index.
 _CACHE: dict[str, nw.DataFrame] = {}
-_BYTES: dict[str, bytes] = {}
-_TEXT: dict[str, str] = {}
+_ROWS: dict[str, list[dict[str, Any]]] = {}
 # The note of each kept copy that has been read, under the same key as its
 # frame in ``_CACHE``, so the note does not cost a second read of the file.
 _NOTES: dict[str, str] = {}
@@ -272,34 +270,20 @@ def _resolve_nation(nation: str | None) -> str | None:
     return _NATION_CODES[key]
 
 
+def _fetch(url: str) -> requests.Response:
+    """Fetch a published file, raising when the source answers with an error."""
+    logger.info("Fetching IMD data: %s", url)
+    response = requests.get(url, timeout=60)
+    response.raise_for_status()
+    return response
+
+
 def _fetch_raw(url: str) -> nw.DataFrame:
     """Fetch and parse a CSV into a narwhals DataFrame (cached by URL)."""
     if url not in _CACHE:
-        logger.info("Fetching IMD data: %s", url)
-        response = requests.get(url, timeout=60)
-        response.raise_for_status()
-        _CACHE[url] = nw.from_native(csv_to_frame(response.text), eager_only=True)
+        frame = csv_to_frame(_fetch(url).text)
+        _CACHE[url] = nw.from_native(frame, eager_only=True)
     return _CACHE[url]
-
-
-def _fetch_bytes(url: str) -> bytes:
-    """Fetch raw bytes (for XLSX/ODS sources), cached by URL."""
-    if url not in _BYTES:
-        logger.info("Fetching IMD data: %s", url)
-        response = requests.get(url, timeout=60)
-        response.raise_for_status()
-        _BYTES[url] = response.content
-    return _BYTES[url]
-
-
-def _fetch_text(url: str) -> str:
-    """Fetch text (for CSV sources read row by row), cached by URL."""
-    if url not in _TEXT:
-        logger.info("Fetching IMD data: %s", url)
-        response = requests.get(url, timeout=60)
-        response.raise_for_status()
-        _TEXT[url] = response.text
-    return _TEXT[url]
 
 
 def _renamed(url: str, columns: dict[str, str]) -> nw.DataFrame:
@@ -320,13 +304,32 @@ def _load_england(default_url: str, columns: dict[str, str], url: str | None) ->
 
 
 def _national_source_rows(nation_code: str) -> list[dict[str, Any]]:
-    """Fetch and parse the raw rows of a nation's official index."""
-    cfg = _NATIONAL_SOURCES[nation_code]
-    if cfg["format"] == "csv":
-        return list(csv.DictReader(StringIO(_fetch_text(cfg["url"]))))
-    return read_spreadsheet_rows(
-        _fetch_bytes(cfg["url"]), cfg["sheet"], cfg["header_row"]
-    )
+    """Fetch and parse the raw rows of a nation's official index (cached).
+
+    The rows are kept only once they are known to be the index, so a page
+    served in its place is not kept for the rest of the session.
+
+    Raises:
+        ValueError: If the file has no rows, or no code or rank column.
+    """
+    if nation_code not in _ROWS:
+        cfg = _NATIONAL_SOURCES[nation_code]
+        response = _fetch(cfg["url"])
+        if cfg["format"] == "csv":
+            rows = list(csv.DictReader(StringIO(response.text)))
+        else:
+            rows = read_spreadsheet_rows(
+                response.content, cfg["sheet"], cfg["header_row"]
+            )
+        if not rows or any(cfg[column] not in rows[0] for column in ("code", "rank")):
+            name = _NATION_NAMES[nation_code]
+            msg = (
+                f"The file published for {name}'s index has no rows of the "
+                "index. It may have moved or changed."
+            )
+            raise ValueError(msg)
+        _ROWS[nation_code] = rows
+    return _ROWS[nation_code]
 
 
 def _decile_from_rank(rank: int, n_areas: int) -> int:
@@ -426,8 +429,10 @@ def load_imd(
           nation). Scotland also returns ``population``.
 
     Raises:
-        ValueError: If ``nation`` is unrecognised, or ``year``/``nation`` name a
-            combination with no published index.
+        ValueError: If ``nation`` is unrecognised, ``year``/``nation`` name a
+            combination with no published index, or a published file is not
+            the index.
+        requests.RequestException: If a published file cannot be fetched.
         ImportError: If neither pandas nor polars is installed.
     """
     nation_code = _resolve_nation(nation)

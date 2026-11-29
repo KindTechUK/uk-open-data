@@ -29,12 +29,10 @@ _CSV = (
 def _clear_cache():
     """The connector caches fetched data per URL — reset between tests."""
     imd_api._CACHE.clear()
-    imd_api._BYTES.clear()
-    imd_api._TEXT.clear()
+    imd_api._ROWS.clear()
     yield
     imd_api._CACHE.clear()
-    imd_api._BYTES.clear()
-    imd_api._TEXT.clear()
+    imd_api._ROWS.clear()
 
 
 def _mock_get():
@@ -219,6 +217,30 @@ def test_northern_ireland_download_error_is_raised(mock_get):
 
     with pytest.raises(requests.HTTPError):
         load_imd(nation="Northern Ireland")
+
+
+# The NIMDM 2017 file in miniature: the columns the loader reads.
+_NI_CSV = (
+    "SOA2001,SOA2001name,MDM_rank,D1_Income_rank,D2_Empl_rank,D3_Health_rank,"
+    "P4_Education_rank,P5_Access_rank,D6_LivEnv_rank,D7_CD_rank\n"
+    "95AA01S1,Aldergrove_1,1,2,3,4,5,6,7,8\n"
+    "95AA01S2,Aldergrove_2,890,880,870,860,850,840,830,820\n"
+)
+
+
+def test_a_northern_ireland_page_that_is_not_the_index_is_not_kept() -> None:
+    page = mock.MagicMock(status_code=200, text="<html><body>Moved</body></html>")
+    index = mock.MagicMock(status_code=200, text=_NI_CSV)
+
+    with (
+        mock.patch("uk_open_data.imd.api.requests.get", return_value=page),
+        pytest.raises(ValueError, match="no rows of the index"),
+    ):
+        load_imd(nation="Northern Ireland")
+    with mock.patch("uk_open_data.imd.api.requests.get", return_value=index):
+        ni = load_imd(nation="Northern Ireland")
+
+    assert list(ni["geography_code"]) == ["95AA01S1", "95AA01S2"]
 
 
 def test_unknown_nation_raises():
