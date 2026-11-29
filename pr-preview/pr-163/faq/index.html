@@ -6,6 +6,8 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
+        <meta name="description" content="UK open data in Python for civil society, from charities and community groups to researchers and students. Load public data and join it to your own.">
+      
       
       
         <link rel="canonical" href="https://kindtechuk.github.io/uk-open-data/faq/">
@@ -22,7 +24,7 @@
     
     
       
-        <title>Package FAQ - KindTech</title>
+        <title>Package FAQ - uk-open-data</title>
       
     
     
@@ -92,7 +94,7 @@
 
 <header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href=".." title="KindTech" class="md-header__button md-logo" aria-label="KindTech" data-md-component="logo">
+    <a href=".." title="uk-open-data" class="md-header__button md-logo" aria-label="uk-open-data" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
@@ -106,7 +108,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            KindTech
+            uk-open-data
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -341,13 +343,13 @@
 
 <nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href=".." title="KindTech" class="md-nav__button md-logo" aria-label="KindTech" data-md-component="logo">
+    <a href=".." title="uk-open-data" class="md-nav__button md-logo" aria-label="uk-open-data" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
 
     </a>
-    KindTech
+    uk-open-data
   </label>
   
     <div class="md-nav__source">
@@ -1196,11 +1198,9 @@ and release.</p>
 <span class="kn">from</span><span class="w"> </span><span class="nn">uk_open_data.ons</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_ons</span>
 </code></pre></div>
 <p>The package was called <code>kindtech</code> up to version 0.1. The <code>kindtech</code> project on
-PyPI is kept for that name: installing or upgrading it installs the same
-version of <code>uk-open-data</code>, and code that imports <code>kindtech</code> still works and
-gives a deprecation warning. <code>kindtech.geo</code> is the same module as
-<code>uk_open_data.geo</code>. Installing <code>uk-open-data</code> alone does not add the old import
-name.</p>
+PyPI stays at 0.1.0 and gets no new releases. To move to the new name, run
+<code>uv remove kindtech</code>, then <code>uv add uk-open-data</code>, and change imports from
+<code>kindtech</code> to <code>uk_open_data</code>.</p>
 <p>New modules can be added under <code>src/uk_open_data/&lt;name&gt;/</code> and included in future
 <code>uk-open-data</code> releases. Because they remain inside the same distribution, they do
 not need separate PyPI registrations. Add tests and API documentation alongside
@@ -1213,31 +1213,26 @@ each new module, and include any bundled data in the package configuration.</p>
 </ul>
 <p>Check the package configuration and tagged source tree when the package layout
 changes or a new release adds modules.</p>
-<p><em>Created: 2026-09-20 · Updated: 2026-09-20 · Verified: 2026-09-20 · Scope/version: 0.1.0</em></p>
+<p><em>Created: 2026-09-20 · Updated: 2026-11-29 · Verified: 2026-11-29 · Scope/version: 0.2</em></p>
 <h2 id="which-projects-on-pypi-does-a-release-publish">Which projects on PyPI does a release publish?</h2>
-<p><strong>Short answer:</strong> Two, from one tag. <code>uk-open-data</code> is the package.
-<a href="https://pypi.org/project/kindtech/"><code>kindtech</code></a> is its old name: a small
-distribution that depends on the same version of <code>uk-open-data</code> and holds the
-<code>kindtech</code> import name.</p>
-<p>Both use Trusted Publishing from the release workflow, so each project on PyPI
-needs its own trusted publisher that names this repository, the workflow file
-<code>release.yml</code> and the environment <code>pypi</code>. For <code>uk-open-data</code>, a pending
-publisher creates the project on the first release. <code>kindtech</code> was created by
-the 0.1.0 release and needs a publisher that names the repository as it is
-called now.</p>
-<p>To release, set the same version in <code>pyproject.toml</code> and in
-<code>packaging/kindtech/pyproject.toml</code> (twice there: its own version and the
-version of <code>uk-open-data</code> it depends on), complete the release checks, and push
-the matching <code>v*</code> tag when the release is approved. The workflow checks that
-the tag and both versions match, publishes <code>uk-open-data</code>, then <code>kindtech</code>.</p>
+<p><strong>Short answer:</strong> One. A version tag publishes
+<a href="https://pypi.org/project/uk-open-data/"><code>uk-open-data</code></a>.
+<a href="https://pypi.org/project/kindtech/"><code>kindtech</code></a>, the old name, stays at 0.1.0
+and gets no new releases.</p>
+<p>The release uses Trusted Publishing: the <code>uk-open-data</code> project on PyPI has a
+trusted publisher that names this repository, the workflow file <code>release.yml</code>
+and the environment <code>pypi</code>.</p>
+<p>To release, set the version in <code>pyproject.toml</code>, complete the release checks,
+and push the matching <code>v*</code> tag when the release is approved. The workflow
+checks that the tag matches the version, then publishes <code>uk-open-data</code>.</p>
 <h3 id="sources_1">Sources</h3>
 <ul>
-<li><a href="https://github.com/KindTechUK/uk-open-data/blob/main/.github/workflows/release.yml">Release workflow</a>: the checks and the two publishing jobs.</li>
-<li><a href="https://github.com/KindTechUK/uk-open-data/tree/main/packaging/kindtech">The old name's package</a>: what the <code>kindtech</code> distribution holds.</li>
+<li><a href="https://github.com/KindTechUK/uk-open-data/blob/main/.github/workflows/release.yml">Release workflow</a>: the checks and the publishing job.</li>
+<li><a href="https://pypi.org/project/uk-open-data/">uk-open-data on PyPI</a>: released versions.</li>
 <li><a href="https://pypi.org/project/kindtech/0.1.0/">First release, 0.1.0</a>: published as <code>kindtech</code>.</li>
 </ul>
-<p>Recheck the two PyPI projects and their publishers before a release.</p>
-<p><em>Created: 2026-09-20 · Updated: 2026-11-19 · Verified: 2026-11-19 (builds and installs; no release has run yet) · Scope/version: 0.2</em></p>
+<p>Recheck the PyPI project and its trusted publisher before a release.</p>
+<p><em>Created: 2026-09-20 · Updated: 2026-11-29 · Verified: 2026-11-29 (0.2.0a1 published) · Scope/version: 0.2</em></p>
         <div id="llms-copy-button" style="position: fixed; z-index: 1100; top: 80px; right: 20px;">
             <button onclick="copyMarkdownToClipboard()" style="cursor: pointer; background: #007acc; color: white; border: none; padding: 8px 16px; border-radius: 4px; font-size: 14px; box-shadow: 0 2px 4px rgba(0,0,0,0.2);">Copy Markdown</button>
         </div>
