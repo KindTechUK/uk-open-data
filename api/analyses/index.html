@@ -1667,12 +1667,26 @@ whose outline is where the land ends. The shaded areas are drawn no further
 than it, and the picture is framed on it. Use it when the outlines of the
 areas run out over water and the outline of the place that holds them does
 not.</p>
+<p>The outline of a place on a coast can hold a rock or a bank some way off the
+shore. A part of a place with less than a thousandth of the area of its
+largest part does not set the frame or move a name, so the place stays in the
+middle of the picture. Such a part is still drawn when the frame shows it.</p>
+<p>The darker line round a place listed under <code>"shore"</code> is dark only where
+another place's land is beside it. Along water it is a thin grey line, so a
+tidal river that runs through a place is two thin banks and does not read as
+a border that splits the place. Land is beside the line when the edge of
+another place is within a dot and a half of it, or 25 metres on the ground
+when that is more. Codes listed under <code>"fine"</code> are the places whose outlines
+are in fine detail. A place that is not listed is taken to be simplified to
+200 metres, which does not sit on the line, so it counts from 200 metres. A
+place that is not listed under <code>"shore"</code> keeps a dark line all round.</p>
 <div class="highlight"><pre><span></span><code><span class="n">boundaries</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;FeatureCollection&quot;</span><span class="p">,</span>
     <span class="s2">&quot;features&quot;</span><span class="p">:</span> <span class="n">areas</span><span class="p">,</span>           <span class="c1"># outlines you already have</span>
     <span class="s2">&quot;surroundings&quot;</span><span class="p">:</span> <span class="n">nearby</span><span class="p">,</span>
     <span class="s2">&quot;focus&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;E09000023&quot;</span><span class="p">],</span>
     <span class="s2">&quot;shore&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;E09000023&quot;</span><span class="p">],</span>
+    <span class="s2">&quot;fine&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;E09000023&quot;</span><span class="p">,</span> <span class="s2">&quot;E09000011&quot;</span><span class="p">],</span>
 <span class="p">}</span>
 <span class="n">svg</span> <span class="o">=</span> <span class="n">render_map</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">boundaries</span><span class="o">=</span><span class="n">boundaries</span><span class="p">)</span>
 </code></pre></div>
@@ -1694,7 +1708,8 @@ outlines of neighbourhoods that are open run out to low water and to the
 middle of a river. So on a map of neighbourhoods the local authorities that
 hold them are also listed under <code>"shore"</code>, and a river or a bay is left
 clear. When the fine outline of one of them does not come, nothing is listed
-and the neighbourhoods are drawn whole.</p>
+and the neighbourhoods are drawn whole. The places whose fine outlines did
+come are listed under <code>"fine"</code>.</p>
 <p>A map of more areas is drawn small and takes outlines simplified to 200
 metres. Every map asks for every local authority at 200 metres, nearly three
 megabytes, to find the ones near it. That answer is kept in memory for the
