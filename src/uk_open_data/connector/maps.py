@@ -14,8 +14,6 @@ import threading
 from collections.abc import Callable, Iterable
 from typing import Any
 
-import requests
-
 from uk_open_data.analyses import AnalysisResult, load_map_boundaries, render_map
 from uk_open_data.connector.privacy import find_row_values
 
@@ -24,8 +22,8 @@ logger = logging.getLogger(__name__)
 Boundaries = Callable[[AnalysisResult], dict[str, Any]]
 """Gives the outlines of every area on a result's map, as GeoJSON."""
 
-MAP_VIEW_URI = "ui://kindtech/analysis-map.html"
-MAP_META_KEY = "kindtech/map"
+MAP_VIEW_URI = "ui://uk-open-data/analysis-map.html"
+MAP_META_KEY = "uk-open-data/map"
 # Above this the pictures are not sent: an answer should not carry megabytes.
 MAX_PICTURE_BYTES = 1_500_000
 # How long an answer waits for the outlines of its map. They usually come in a
@@ -102,8 +100,10 @@ def picture_for(
     except TimeoutError:
         logger.warning("A map was not drawn: its outlines took too long.")
         return None, TOO_SLOW
-    except (requests.RequestException, ValueError) as error:
-        # The error text can hold a web address, so only its kind is logged.
+    except (OSError, ValueError) as error:
+        # OSError covers a request that failed (requests' errors are OSErrors)
+        # and outlines a host reads from its own files. The error text can
+        # hold a web address or a path, so only its kind is logged.
         logger.warning("A map could not be drawn: %s", type(error).__name__)
         return None, NO_OUTLINES
     layers = _that_fit(layers)
@@ -229,7 +229,7 @@ MAP_VIEW = """\
 <p id="note">Waiting for the result.</p>
 <script>
 (() => {
-  const KEY = "kindtech/map";
+  const KEY = "uk-open-data/map";
   const layers = document.getElementById("layers");
   const map = document.getElementById("map");
   const note = document.getElementById("note");
@@ -319,7 +319,7 @@ MAP_VIEW = """\
     }).observe(document.documentElement);
 
   request("ui/initialize", {
-    appInfo: { name: "kindtech-analysis-map", version: "1" },
+    appInfo: { name: "uk-open-data-analysis-map", version: "1" },
     appCapabilities: { availableDisplayModes: ["inline"] },
     protocolVersion: "2026-01-26",
   }).then(
