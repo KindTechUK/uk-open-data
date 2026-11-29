@@ -57,17 +57,23 @@ uv run --group dev prek run --all-files
 ## Checking the public sources
 
 The tests never reach the network: every public source is faked. A separate
-set of checks, marked `live`, asks each real source the package loads whether
-it still answers as the package expects. A normal `pytest` run leaves them
-out. Run them with:
+set of checks, marked `live`, asks the real source of each dataset in
+`list_datasets()` whether it still answers as the package expects. A normal
+`pytest` run leaves them out. Run them with:
 
 ```bash
 uv run --group dev pytest -m live
 ```
 
 Each check fetches through the package's own download or load call, into a
-temporary data folder. `.github/workflows/sources.yml` runs them every Monday
+temporary data folder, and reads back what it kept, so a source that answers
+with nothing fails too. `.github/workflows/sources.yml` runs them every Monday
 and opens an issue, or adds to the open one, when a source fails.
+
+The checks cover the datasets in the list only. The boundary outlines the maps
+draw are not in the list, so they are not checked. The ONS postcode lookup is
+checked through the table this package publishes from it, not the ONS file
+itself.
 
 Every dataset in `list_datasets()` needs a check in `PROBES` in
 `tests/test_live_sources.py`. A test in the normal run fails until it has one.

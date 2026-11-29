@@ -37,10 +37,13 @@ jobs:
           version: "0.12.6"
 
       - name: Ask every public source
+        id: ask
         run: uv run --group dev pytest -m live -v
 
+      # Only a source that failed on the weekly run opens an issue: not a step
+      # before the checks, and not a run started by hand to try a change.
       - name: Open an issue, or add to the open one
-        if: failure()
+        if: failure() && steps.ask.outcome == 'failure' && github.event_name == 'schedule'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
