@@ -40,11 +40,17 @@ Run a real notebook in your browser. Each one fetches live ONS data through the 
 
 ## Install
 
-Install [uk-open-data from PyPI](https://pypi.org/project/uk-open-data/):
+Install [uk-open-data from PyPI](https://pypi.org/project/uk-open-data/) with
+a DataFrame library, pandas or polars. `uv add` needs a uv project, so make one
+first if you are not in one:
 
 ```bash
-uv add uk-open-data
+uv init
+uv add uk-open-data pandas
 ```
+
+To try it without a project, `uv run --with uk-open-data --with pandas python`
+opens Python with both installed.
 
 uk-open-data depends on requests, narwhals, and python-calamine. You bring your own
 DataFrame library (pandas or polars). The [package FAQ](faq/README.md) explains

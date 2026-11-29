@@ -67,11 +67,17 @@ These analyses follow work first done by
 
 ## Installation
 
-Install [uk-open-data from PyPI](https://pypi.org/project/uk-open-data/):
+Install [uk-open-data from PyPI](https://pypi.org/project/uk-open-data/) with
+a DataFrame library, pandas or polars. `uv add` needs a uv project, so make one
+first if you are not in one:
 
 ```bash
-uv add uk-open-data
+uv init
+uv add uk-open-data pandas
 ```
+
+To try it without a project, `uv run --with uk-open-data --with pandas python`
+opens Python with both installed.
 
 The `uk-open-data` package includes `uk_open_data.geo`, `uk_open_data.ons`,
 `uk_open_data.postcodes`, and `uk_open_data.imd`. See the
