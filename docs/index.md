@@ -94,6 +94,10 @@ located.merge(population, on="geography_code")
 # 1   SE6 4RU      E09000023       Lewisham     301037
 ```
 
+`postcodes_to_geography` sends the postcodes to postcodes.io, even when the
+postcode table is installed. To keep postcodes on your machine, run an analysis
+after `uk-open-data postcodes download`.
+
 ## Bring Your Own DataFrame
 
 uk-open-data uses [narwhals](https://narwhals-dev.github.io/narwhals/) for universal DataFrame support. The library itself has **no pandas or polars dependency** — it returns whatever backend you have installed.

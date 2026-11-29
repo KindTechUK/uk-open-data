@@ -119,6 +119,10 @@ located.merge(population, on="geography_code")
 # 1   SE6 4RU      E09000023       Lewisham     301037
 ```
 
+`postcodes_to_geography` sends the postcodes to postcodes.io, even when the
+postcode table is installed. To keep postcodes on your machine, run an analysis
+after `uk-open-data postcodes download`.
+
 The [user guide](https://kindtechuk.github.io/uk-open-data/api/) covers each
 module.
 
