@@ -1361,6 +1361,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#datasets-the-package-uses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Datasets the package uses
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#how-requests-are-made" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2129,6 +2140,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#datasets-the-package-uses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Datasets the package uses
+      
+    </span>
+  </a>
   
 </li>
       
@@ -3105,6 +3127,52 @@ ArcGIS field names:</p>
 <span class="n">geo_code_field</span><span class="p">(</span><span class="s2">&quot;LAD&quot;</span><span class="p">,</span> <span class="mi">2024</span><span class="p">)</span>  <span class="c1"># &quot;LAD24CD&quot;</span>
 <span class="n">geo_name_field</span><span class="p">(</span><span class="s2">&quot;LAD&quot;</span><span class="p">,</span> <span class="mi">2024</span><span class="p">)</span>  <span class="c1"># &quot;LAD24NM&quot;</span>
 </code></pre></div>
+<hr />
+<h2 id="datasets-the-package-uses">Datasets the package uses</h2>
+<p><code>list_datasets()</code> lists every published dataset the package loads, each
+described once:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">uk_open_data.analyses</span><span class="w"> </span><span class="kn">import</span> <span class="n">list_datasets</span>
+
+<span class="k">for</span> <span class="n">dataset</span> <span class="ow">in</span> <span class="n">list_datasets</span><span class="p">():</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">dataset</span><span class="o">.</span><span class="n">source</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">dataset</span><span class="o">.</span><span class="n">topic</span><span class="p">,</span> <span class="n">dataset</span><span class="o">.</span><span class="n">nations</span><span class="p">,</span> <span class="n">dataset</span><span class="o">.</span><span class="n">used_by</span><span class="p">)</span>
+<span class="c1"># iod-2025 people (&#39;E&#39;,) (&#39;reach-deprivation&#39;,)</span>
+<span class="c1"># nomis-nm_2124_1 business-and-economy (&#39;E&#39;, &#39;W&#39;) (&#39;need-reach&#39;, ...)</span>
+<span class="c1"># ...</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>source</code></td>
+<td>The published source: id, name, publisher, address, licence, edition and credit lines. A result cites it by the same <code>source.id</code>, with its own words for what it was used for and the edition of any copy kept on the machine</td>
+</tr>
+<tr>
+<td><code>topic</code></td>
+<td>The <a href="https://www.data.gov.uk/">data.gov.uk</a> collection it belongs under: <code>people</code>, <code>business-and-economy</code>, <code>environment</code>, <code>government-and-parliament</code>, <code>land-and-property</code> or <code>transport</code></td>
+</tr>
+<tr>
+<td><code>area</code></td>
+<td>The kind of area its figures are for, with its edition, such as "Lower layer Super Output Areas (2021)"</td>
+</tr>
+<tr>
+<td><code>nations</code></td>
+<td>The nations the package reads it for: <code>E</code>, <code>W</code>, <code>S</code> and <code>N</code></td>
+</tr>
+<tr>
+<td><code>used_by</code></td>
+<td>The analyses that can cite it. It is empty for an index that only <code>load_imd</code> offers</td>
+</tr>
+</tbody>
+</table>
+<p>Every source an analysis result cites is in the list, and a test checks
+this. The list leaves out a Nomis table that you choose yourself as the need,
+and the boundary outlines a map draws. Maps credit the outlines in their
+footnote rather than citing them as a source.</p>
 <hr />
 <h2 id="how-requests-are-made">How requests are made</h2>
 <p>Every loader fetches the same way:</p>
