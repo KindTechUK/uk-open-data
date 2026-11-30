@@ -12,6 +12,7 @@ from dataclasses import dataclass, replace
 from uk_open_data._nations import NATIONS
 from uk_open_data.analyses._model import Source
 from uk_open_data.connectivity.api import CONNECTIVITY_PAGE
+from uk_open_data.homelessness.api import LIVE_TABLES_PAGE
 from uk_open_data.imd.api import (
     COMPOSITE_IMD_URL,
     ENGLAND_IMD_2019_URL,
@@ -226,6 +227,19 @@ DFT_CONNECTIVITY_2025 = Source(
     ),
 )
 
+MHCLG_HOMELESSNESS = Source(
+    id="mhclg-homelessness",
+    name="Statutory homelessness: detailed local authority-level tables",
+    publisher="Ministry of Housing, Communities and Local Government",
+    url=LIVE_TABLES_PAGE,
+    licence=OGL,
+    edition="Quarterly. A result names the quarter it used",
+    used_for=(
+        "Households owed a homelessness duty, and households in temporary "
+        "accommodation, in each council."
+    ),
+)
+
 
 # --- the list of datasets ---------------------------------------------------
 
@@ -342,6 +356,7 @@ DATASETS = (
     Dataset(SIMD_2020, "people", "Data zones (2011)", ("S",)),
     Dataset(NIMDM_2017, "people", "Super output areas (2001)", ("N",)),
     Dataset(DFT_CONNECTIVITY_2025, "transport", _NEIGHBOURHOODS, _ENGLAND_AND_WALES),
+    Dataset(MHCLG_HOMELESSNESS, "people", _LOCAL_AUTHORITIES, ("E",)),
 )
 
 

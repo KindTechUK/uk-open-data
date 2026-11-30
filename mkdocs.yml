@@ -100,6 +100,7 @@ nav:
     - Postcodes: api/postcodes.md
     - Deprivation (IMD): api/imd.md
     - Transport connectivity: api/connectivity.md
+    - Homelessness: api/homelessness.md
     - Analyses: api/analyses.md
     - Command Line: api/cli.md
     - Connector for chat assistants: api/connector.md

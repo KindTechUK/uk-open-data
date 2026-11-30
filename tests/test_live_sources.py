@@ -22,6 +22,7 @@ from uk_open_data.analyses.need_reach import download_need_figures
 from uk_open_data.analyses.who_we_miss import download_residents
 from uk_open_data.connectivity import api as connectivity_api
 from uk_open_data.connectivity import download_connectivity, load_connectivity
+from uk_open_data.homelessness import api as homelessness_api
 from uk_open_data.imd import api as imd_api
 from uk_open_data.imd import download_imd, load_imd
 from uk_open_data.ons import load_ons
@@ -76,6 +77,12 @@ def _connectivity() -> Any:
     return load_connectivity()
 
 
+def _homelessness() -> list[int | None]:
+    """How many councils have each count, with None for a count none of them has."""
+    councils = nw.from_native(homelessness_api.load_homelessness(), eager_only=True)
+    return [councils[column].count() or None for column in homelessness_api.COUNTS]
+
+
 def _postcode_table() -> list[str | None]:
     """Download the postcode table and place a public postcode with it."""
     download_postcode_table()
@@ -105,6 +112,7 @@ PROBES: dict[str, Callable[[], Any]] = {
     "simd-2020": lambda: load_imd(nation="Scotland"),
     "nimdm-2017": lambda: load_imd(nation="Northern Ireland"),
     "dft-connectivity-2025": _connectivity,
+    "mhclg-homelessness": _homelessness,
 }
 
 
@@ -114,10 +122,12 @@ def nothing_held_from_another_check() -> Iterator[None]:
     imd_api._CACHE.clear()
     imd_api._ROWS.clear()
     connectivity_api._CACHE.clear()
+    homelessness_api.clear_cache()
     yield
     imd_api._CACHE.clear()
     imd_api._ROWS.clear()
     connectivity_api._CACHE.clear()
+    homelessness_api.clear_cache()
 
 
 def test_every_listed_dataset_has_a_live_check() -> None:

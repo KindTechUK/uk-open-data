@@ -421,6 +421,30 @@ file's metadata says `license: TBA`.
 
 ---
 
+## MHCLG statutory homelessness tables
+
+MHCLG publishes the
+[live tables on homelessness](https://www.gov.uk/government/statistical-data-sets/live-tables-on-homelessness)
+as files on one gov.uk page, with no API of its own. The page's files are
+listed by the gov.uk content API, which needs no key:
+`https://www.gov.uk/api/content/government/statistical-data-sets/live-tables-on-homelessness`
+returns JSON whose `details.attachments` hold each file's `title` and `url`.
+
+| Item | Value |
+|---|---|
+| File read | The latest "Detailed local authority level tables: <Month> to <Month> <Year>", one per quarter, mostly ODS and some XLSX |
+| Files left out | Financial years, "Accessible" copies, and older tables by region |
+| Tables read | `A1` (assessments) and `TA1` (temporary accommodation), one sheet each |
+| Header | The row whose first cell is "Organisation Identification Code", below a title of a few lines. Headings hold line breaks and `[note n]` marks |
+| Rows | England (`E92`), regions (`E12`), "Rest of England" (`[z]`), then each council (`E06`, `E07`, `E08`, `E09`) |
+| Markers | `[x]` no figures sent, `[c]` held back to protect households, `[z]` not applicable |
+
+The attachments are not in date order, and a quarter gets a revised file later,
+so the loader picks the latest quarter by the months in each title, prefers a
+revised file for it, and reads only `.ods` and `.xlsx` files.
+
+---
+
 ## Dataset Aliases
 
 Instead of remembering NOMIS dataset IDs like `NM_2002_1`, you can use
