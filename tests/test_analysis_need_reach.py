@@ -1049,7 +1049,7 @@ def test_postcodes_are_placed_in_local_authorities_online(nomis):
 
 
 # Census figures give Sheffield and Barnsley the codes they had in 2023. Postcode
-# lookups, and some charities' records, give the codes they took in April 2024.
+# lookups, and some charities' records, give the codes they took in April 2025.
 CENSUS_2023_CODES = pd.DataFrame(
     {
         "geography_code": ["E08000019", "E08000016", "E08000035"],
@@ -1057,7 +1057,7 @@ CENSUS_2023_CODES = pd.DataFrame(
         "obs_value": [9000.0, 4000.0, 12000.0],
     }
 )
-PLACED_BY_2024_CODES = {
+PLACED_BY_2025_CODES = {
     "S1 1VC": "E08000039",
     "S70 1VC": "E08000038",
     "LS1 1VC": "E08000035",
@@ -1080,11 +1080,11 @@ def _install_table(tmp_path, places: dict[str, str]) -> None:
 
 
 @pytest.mark.parametrize("on_this_machine", [False, True])
-def test_postcodes_in_councils_whose_code_changed_in_2024_are_counted(
+def test_postcodes_in_councils_whose_code_changed_in_2025_are_counted(
     on_this_machine, tmp_path
 ):
     if on_this_machine:
-        _install_table(tmp_path, PLACED_BY_2024_CODES)
+        _install_table(tmp_path, PLACED_BY_2025_CODES)
     people = ["S1 1VC"] * 20 + ["S70 1VC"] * 10 + ["LS1 1VC"] * 10
 
     with (
@@ -1093,7 +1093,7 @@ def test_postcodes_in_councils_whose_code_changed_in_2024_are_counted(
         ),
         mock.patch(
             "uk_open_data.analyses._steps.postcodes_to_geography",
-            side_effect=_fake_lookup([], PLACED_BY_2024_CODES),
+            side_effect=_fake_lookup([], PLACED_BY_2025_CODES),
         ),
     ):
         result = _run(
@@ -1107,7 +1107,7 @@ def test_postcodes_in_councils_whose_code_changed_in_2024_are_counted(
     )
 
 
-def test_councils_given_by_their_2024_codes_are_counted():
+def test_councils_given_by_their_2025_codes_are_counted():
     rows = [
         {"Area": "E08000039", "Clients": 20},
         {"Area": "e08000038", "Clients": 10},

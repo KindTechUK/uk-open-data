@@ -568,7 +568,7 @@ def _named_catchment(wanted: Any, areas: dict[str, Area], index: Index) -> _Catc
     lad_names = _authority_names(areas)
     # Names are matched on the words that tell councils apart, so "Cardiff
     # Council" finds Cardiff. The index lists Barnsley and Sheffield by their
-    # 2024 codes, and the key takes either year's code to the same one.
+    # 2025 codes, and the key takes either year's code to the same one.
     by_key = {
         _catchment_key(key): code
         for code, name in lad_names.items()

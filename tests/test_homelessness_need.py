@@ -164,13 +164,13 @@ def test_a_council_with_no_figures_is_not_taken_for_a_misspelt_name() -> None:
     assert "Office for National Statistics" not in str(caught.value)
 
 
-def test_a_council_whose_code_changed_in_2024_joins_the_census() -> None:
+def test_a_council_whose_code_changed_in_2025_joins_the_census() -> None:
     result = run_analysis(
         "need-reach",
         [{"local_authority": "Sheffield", "count": 60}, *COUNCIL_COUNTS],
         options={
             "need": "owed_a_homelessness_duty",
-            # MHCLG's own code for Sheffield, which it took in 2024.
+            # MHCLG's own code for Sheffield, which it took in 2025.
             "catchment": ["E08000039", "Lewisham", "Greenwich"],
         },
     )

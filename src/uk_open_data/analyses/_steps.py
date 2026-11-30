@@ -110,7 +110,7 @@ class Level:
 
 NEIGHBOURHOOD = Level("LSOA", "neighbourhood", "neighbourhoods")
 LOCAL_AUTHORITY = Level("LAD", "local authority", "local authorities")
-# Councils whose code changed with their boundary in April 2024, with the code
+# Councils whose code changed with their boundary in April 2025, with the code
 # they had in 2023. The census, the centres and the map outlines the analyses
 # use are for the local authorities of 2023.
 CODES_IN_2023 = {"E08000038": "E08000016", "E08000039": "E08000019"}
