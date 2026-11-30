@@ -18,6 +18,7 @@ postcodes.io when not; the answer says which.
 import logging
 import re
 from dataclasses import asdict, dataclass
+from datetime import date, timedelta
 from functools import lru_cache
 from typing import Any
 
@@ -34,8 +35,10 @@ from uk_open_data.analyses._deprivation import (
     load_index,
     name_key,
     names_welsh_authority,
+    todays_council,
 )
 from uk_open_data.analyses.sources import POSTCODES_IO, ons_postcode_lookup
+from uk_open_data.areas import current_code, retired
 from uk_open_data.connector.privacy import ensure_totals_only, looks_like_postcode
 from uk_open_data.postcodes import (
     PostcodeTableError,
@@ -178,7 +181,7 @@ def _describe(text: str) -> dict[str, Any]:
     if _LSOA_CODE.match(text):
         return _describe_neighbourhood(text, matched_from="neighbourhood_code")
     if _AUTHORITY_CODE.match(text):
-        return _describe_authorities(_by_authority_code(text), "local_authority_code")
+        return _describe_council_code(text)
     if _OUTCODE.match(text):
         return _describe_outcode(text)
     codes = _by_authority_name(text, "E")
@@ -193,9 +196,10 @@ def _describe_outcode(outcode: str) -> dict[str, Any]:
     if not found:
         return _status("not_found", "That postcode district was not found.")
     codes = [
-        code
+        today
         for code in found
-        if _AUTHORITY_CODE.match(code) and code in _authority_names(code[:1])
+        if _AUTHORITY_CODE.match(code)
+        and (today := current_code(code)) in _authority_names(code[:1])
     ]
     if not codes:
         return _not_covered()
@@ -475,6 +479,25 @@ def _neighbourhood_domain_table(row: dict[str, Any], index: Index) -> dict[str, 
     }
 
 
+def _describe_council_code(code: str) -> dict[str, Any]:
+    """Describe the council a code names, from any year, by today's code.
+
+    An older code is answered under today's, with a warning that says when it
+    stopped being used.
+    """
+    today = current_code(code)
+    answer = _describe_authorities(_by_authority_code(today), "local_authority_code")
+    change = retired(code)
+    if change is not None and "place" in answer:
+        last_day = date.fromisoformat(change.date) - timedelta(days=1)
+        answer.setdefault("warnings", []).append(
+            f"{code} was {change.old_name}'s code until "
+            f"{last_day.day} {last_day:%B %Y}. The council for it today is "
+            f"{answer['place']['name']} ({today})."
+        )
+    return answer
+
+
 def _by_authority_code(code: str) -> list[str]:
     """The code itself, when it is a local authority in its nation's index."""
     return [code] if code in _authority_names(code[:1]) else []
@@ -537,6 +560,10 @@ def _nation(nation: str) -> _Nation:
     ]
     by_authority: dict[str, list[dict[str, Any]]] = {}
     for row in rows:
+        # The council as it is today, whichever year's codes the index uses.
+        row["lad_code"], row["lad_name"] = todays_council(
+            row["lad_code"], row["lad_name"]
+        )
         by_authority.setdefault(row["lad_code"], []).append(row)
     names = {code: places[0]["lad_name"] for code, places in by_authority.items()}
     names = dict(sorted(names.items(), key=lambda item: item[1]))

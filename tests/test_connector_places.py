@@ -43,6 +43,31 @@ def test_local_authority_by_name() -> None:
     assert _figure(answer, "england_share_residents_most_deprived_20") == 19.4
 
 
+def test_a_council_is_found_by_an_older_code(monkeypatch: pytest.MonkeyPatch) -> None:
+    # An index that lists Sheffield by today's code. E08000019 was its code
+    # until 31 March 2025.
+    index = fakes.england_frame()
+    newcastle = index["lad_code"] == "E08000021"
+    index.loc[newcastle, ["lad_code", "lad_name"]] = ["E08000039", "Sheffield"]
+    monkeypatch.setattr(
+        _deprivation,
+        "load_imd",
+        lambda nation="UK", year=None: (
+            fakes.wales_frame() if nation == "Wales" else index
+        ),
+    )
+    places.clear_cache()
+
+    answer = describe_place("E08000019")
+
+    assert answer["place"]["code"] == "E08000039"
+    assert answer["place"]["name"] == "Sheffield"
+    assert (
+        "E08000019 was Sheffield's code until 31 March 2025. The council for it "
+        "today is Sheffield (E08000039)."
+    ) in answer["warnings"]
+
+
 def test_local_authority_tables() -> None:
     answer = describe_place("E09000023")
     by_decile, by_domain = answer["tables"]
