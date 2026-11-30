@@ -27,6 +27,8 @@ bring_forward({"E07000026": 10, "E07000028": 20, "E07000029": 5})
 |---|---|
 | `current_code(code)` | Today's code for a council code from any year. Spaces around the code and its case do not count. Any other area code, such as a county's, comes back tidied, and anything else, such as a name, as given |
 | `bring_forward(counts)` | Moves counts by council to today's codes, adding up councils that merged. For counts such as people or households, never for rates. A missing count raises an error, so a merged council is never part-counted |
+| `todays_codes(codes)` | Today's code for each code given. An older code is left out when the council it became is also given by today's code, so figures listed under both are not counted twice |
+| `retired(code)` | The change that retired a council code: its old name, the code that took its place and the day. None for a code in use today |
 | `local_authorities()` | Today's councils across the UK: each code and its name |
 | `code_changes()` | Every retired council code, with its name, the code that took its place and the day it did |
 | `CODES_YEAR` | The year of ONS's council codes that today's codes are: 2025. The codes have not changed since |
@@ -47,18 +49,9 @@ It holds the 361 councils of the UK and 100 changes to their codes since 2009.
 Every retired code leads to one of today's councils.
 
 When ONS publishes new council codes, as it will when Surrey's councils are
-reorganised in April 2027, the weekly check of the public sources fails. A
-maintainer then runs:
-
-```bash
-uv run python -m uk_open_data.areas._ingestion
-```
-
-and commits the new table. The script reads ONS's newest list of council
-codes by itself, but the changes come from one edition of the Code History
-Database: when ONS publishes a newer one, change `CHD_ITEM` and `CHD_EDITION`
-at the top of `areas/_ingestion.py` first. The weekly check also fails when
-the edition the table names is no longer published.
+reorganised in April 2027, the weekly check of the public sources fails and
+says what to do. The steps are at the top of `areas/_ingestion.py`, the script
+that rebuilds the table.
 
 **Licensing:** Office for National Statistics, Open Government Licence v3.0.
 `list_datasets()` lists it as `ons-code-history`.
