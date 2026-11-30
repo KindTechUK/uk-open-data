@@ -66,6 +66,18 @@ from uk_open_data.connectivity import load_connectivity
 scores = load_connectivity()  # join on `geography_code`
 ```
 
+### [Homelessness](homelessness.md) — `uk_open_data.homelessness`
+
+Load the latest quarter of MHCLG's statutory homelessness figures for every
+council in England: households owed a prevention or relief duty, and households
+in temporary accommodation.
+
+```python
+from uk_open_data.homelessness import load_homelessness
+
+councils = load_homelessness()  # join on `geography_code`
+```
+
 ### [Analyses](analyses.md) — `uk_open_data.analyses`
 
 Ask a question of your own data. An analysis joins your table to open data and
