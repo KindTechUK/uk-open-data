@@ -957,6 +957,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../fuel-poverty/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fuel poverty
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../areas/" class="md-nav__link">
         
   
@@ -1410,6 +1438,17 @@
     <span class="md-ellipsis">
       
         MHCLG statutory homelessness tables
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#desnz-sub-regional-fuel-poverty-statistics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DESNZ sub-regional fuel poverty statistics
       
     </span>
   </a>
@@ -2215,6 +2254,17 @@
     <span class="md-ellipsis">
       
         MHCLG statutory homelessness tables
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#desnz-sub-regional-fuel-poverty-statistics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DESNZ sub-regional fuel poverty statistics
       
     </span>
   </a>
@@ -3127,6 +3177,66 @@ returns JSON whose <code>details.attachments</code> hold each file's <code>title
 <p>The attachments are not in date order, and a quarter gets a revised file later,
 so the loader picks the latest quarter by the months in each title, prefers a
 revised file for it, and reads only <code>.ods</code> and <code>.xlsx</code> files.</p>
+<hr />
+<h2 id="desnz-sub-regional-fuel-poverty-statistics">DESNZ sub-regional fuel poverty statistics</h2>
+<p>DESNZ publishes each year's
+<a href="https://www.gov.uk/government/statistics/sub-regional-fuel-poverty-data-2026-2024-data">sub-regional fuel poverty statistics</a>
+on a release page of their own, as XLSX and ODS files, with no API. The page's
+files are listed by the gov.uk content API:
+<code>https://www.gov.uk/api/content/government/statistics/sub-regional-fuel-poverty-data-2026-2024-data</code>
+returns JSON whose <code>title</code> names the year of data, such as "(2024 data)", and
+whose <code>details.attachments</code> hold each file's <code>title</code> and <code>url</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>File read</td>
+<td>The release's <code>.xlsx</code> file. The <code>.ods</code> file holds the same tables</td>
+</tr>
+<tr>
+<td>Table read</td>
+<td><code>Table 2</code>, fuel poverty by local authority</td>
+</tr>
+<tr>
+<td>Header</td>
+<td>The row whose first cell is "Local Authority code [Note 4]", below a title and a blank line</td>
+</tr>
+<tr>
+<td>Rows</td>
+<td>England (<code>E92</code>), regions (<code>E12</code>), counties and similar (<code>E10</code>, <code>E11</code>, <code>E13</code>), then each council (<code>E06</code>, <code>E07</code>, <code>E08</code>, <code>E09</code>), followed by blank lines and "Back to contents"</td>
+</tr>
+<tr>
+<td>Names</td>
+<td>A district's name is in "Local Authority District". A unitary authority's is in "County or Unitary Authority", with the district left blank. Some names end in a space</td>
+</tr>
+<tr>
+<td>Figures</td>
+<td>Households, households in fuel poverty, and the share in fuel poverty as a percentage from 0 to 100</td>
+</tr>
+<tr>
+<td>Codes</td>
+<td>Today's council codes, the same the analyses compare in</td>
+</tr>
+<tr>
+<td>Tables left out</td>
+<td><code>Table 4</code>, by LSOA: DESNZ says to treat those estimates with caution, as they rest on very small samples</td>
+</tr>
+</tbody>
+</table>
+<p>DESNZ's
+<a href="https://www.gov.uk/government/collections/fuel-poverty-statistics">collection of fuel poverty statistics</a>
+does not list the 2026 release, and gov.uk search does not find it reliably, so
+the loader cannot follow a "latest" link. It reads the one release page in
+<code>RELEASE_PAGE</code>, in <code>fuel_poverty/api.py</code>, and a new edition, each May, means
+changing that address.</p>
+<p><strong>Licensing:</strong> Open Government Licence v3.0, as for all gov.uk content. The
+figures are modelled estimates, published as Official Statistics in
+Development.</p>
 <hr />
 <h2 id="dataset-aliases">Dataset Aliases</h2>
 <p>Instead of remembering NOMIS dataset IDs like <code>NM_2002_1</code>, you can use
