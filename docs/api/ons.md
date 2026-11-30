@@ -62,8 +62,8 @@ DataFrame (pandas or polars, depending on what's installed). If both are availab
 - `requests.RequestException` — If Nomis cannot be reached or answers with an error
 - `ImportError` — If neither pandas nor polars is installed
 
-!!! warning "Row limit"
-    NOMIS returns a maximum of 25,000 rows per request. If your result has exactly 25,000 rows, it's likely truncated. Provide a NOMIS UID (`uid='0x...'`) to retrieve the full table.
+!!! note "Large tables"
+    Nomis sends at most 25,000 rows per request, so `load_ons` asks again for the rest and returns the whole table. A table of every 2021 neighbourhood, about 35,700 rows, takes two requests. With a Nomis UID (`uid='0x...'`), Nomis sends it in one. To get fewer rows, pass `recordlimit` (and `recordoffset` to start further on); `load_ons` then sends the query once, as it is.
 
 ---
 

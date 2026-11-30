@@ -30,6 +30,8 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
+import narwhals.stable.v2 as nw
+
 from uk_open_data import _http
 from uk_open_data._mapping import (
     geo_code_field,
@@ -46,7 +48,7 @@ from uk_open_data.areas.api import (
 from uk_open_data.geo._enums import Month
 from uk_open_data.geo._ingestion import ARCGIS_BASE_URL, _fetch_services, _parse_service
 from uk_open_data.geo.api import _ask
-from uk_open_data.ons.api import NOMIS_BASE_URL
+from uk_open_data.ons import load_ons
 
 logger = logging.getLogger(__name__)
 
@@ -76,11 +78,9 @@ LOOKUPS = {
 # of the partnerships, place the neighbourhoods of a council split between them.
 NEIGHBOURHOODS = "LSOA21_WD{yy}_LAD{yy}_EW_LU"
 NEIGHBOURHOOD_YEAR = 2021
-# Usual residents at the 2021 Census (table TS001), from Nomis, which gives at
-# most this many rows at a time.
-CENSUS_RESIDENTS = f"{NOMIS_BASE_URL}/dataset/NM_2021_1.data.csv"
-ALL_RESIDENTS = {"measures": 20100, "c2021_restype_3": 0}
-NOMIS_PAGE = 25000
+# Usual residents at the 2021 Census (table TS001), from Nomis. Its measure
+# 20100 is the count, and type of residence 0 is all usual residents.
+CENSUS_RESIDENTS = "NM_2021_1"
 PAGE = 2000
 # More pages than any list of councils needs: a service that keeps answering
 # is stopped here rather than read for ever.
@@ -462,28 +462,23 @@ def _census_residents(geography: str) -> dict[str, int]:
     """Usual residents at the 2021 Census of each area of a Nomis geography type.
 
     Raises:
-        ValueError: If Nomis sends no rows, or never stops.
+        ValueError: If Nomis sends no rows.
     """
-    residents: dict[str, int] = {}
-    offset = 0
-    for _ in range(MAX_PAGES):
-        params = {
-            "geography": geography,
-            **ALL_RESIDENTS,
-            "select": "geography_code,obs_value",
-            "recordoffset": offset,
-        }
-        text = _http.get(CENSUS_RESIDENTS, params=params).text
-        page = list(csv.DictReader(io.StringIO(text)))
-        residents.update({row["GEOGRAPHY_CODE"]: int(row["OBS_VALUE"]) for row in page})
-        offset += len(page)
-        if len(page) < NOMIS_PAGE:
-            if not residents:
-                msg = f"Nomis sent no residents for {geography}."
-                raise ValueError(msg)
-            return residents
-    msg = f"Nomis sent more than {MAX_PAGES} pages of residents."
-    raise ValueError(msg)
+    frame = nw.from_native(
+        load_ons(
+            CENSUS_RESIDENTS,
+            geography=geography,
+            measures=20100,
+            c2021_restype_3=0,
+            select=["geography_code", "obs_value"],
+        ),
+        eager_only=True,
+    )
+    codes, counts = frame["geography_code"].to_list(), frame["obs_value"].to_list()
+    if not codes:
+        msg = f"Nomis sent no residents for {geography}."
+        raise ValueError(msg)
+    return {str(code): int(count) for code, count in zip(codes, counts, strict=True)}
 
 
 def _split_councils(rows: list[tuple[str, str, str]]) -> dict[str, set[str]]:
