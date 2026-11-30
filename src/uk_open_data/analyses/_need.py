@@ -20,6 +20,7 @@ from typing import Any
 
 import narwhals as nw
 
+from uk_open_data import _caches
 from uk_open_data._kept import kept_file, read_kept, write_kept
 from uk_open_data._nations import nations_label
 from uk_open_data.analyses._answers import (
@@ -810,6 +811,7 @@ def download_need_figures(need: str = "unemployed") -> Path:
     )
 
 
+@_caches.register
 def clear_need_cache() -> None:
     """Forget the need figures fetched earlier in this process.
 

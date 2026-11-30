@@ -20,6 +20,7 @@ from typing import Any
 import narwhals as nw
 
 import uk_open_data
+from uk_open_data import _caches
 from uk_open_data._kept import kept_file, read_kept, write_kept
 from uk_open_data.analyses._answers import (
     AREA,
@@ -726,6 +727,7 @@ def download_residents(characteristic: str = ETHNIC_GROUP.id) -> Path:
     return keep_residents(chosen.id, residents, note)
 
 
+@_caches.register
 def clear_residents_cache() -> None:
     """Forget the census figures fetched earlier in this process."""
     _fetch_residents.cache_clear()

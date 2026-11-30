@@ -10,6 +10,7 @@ import json
 import logging
 import unittest.mock as mock
 
+import connector_fakes as fakes
 import pandas as pd
 import pytest
 import requests
@@ -527,3 +528,18 @@ def test_help_lists_the_connector_command(capsys):
     with pytest.raises(SystemExit):
         main(["--help"])
     assert "connector" in capsys.readouterr().out
+
+
+def test_the_command_line_keeps_a_dataset(empty_data_dir, capsys):
+    with mock.patch(
+        "uk_open_data.analyses._need.load_ons", side_effect=fakes.need_frame
+    ):
+        assert main(["datasets", "download", "nomis-nm_2124_1"]) == EXIT_OK
+    shown = capsys.readouterr()
+    kept = shown.out.splitlines()
+    assert len(kept) == 3
+    assert all(line.startswith("Kept nomis-nm_2124_1 in ") for line in kept)
+    assert "Fetching nomis-nm_2124_1." in shown.err
+
+    assert main(["datasets", "download", "no-such-dataset"]) == EXIT_INPUT_ERROR
+    assert "no-such-dataset" in capsys.readouterr().err

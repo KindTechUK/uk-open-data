@@ -8,11 +8,7 @@ import pytest
 import requests
 
 from uk_open_data import _http
-from uk_open_data.analyses import _deprivation
-from uk_open_data.analyses.access_distance import clear_centres_cache
-from uk_open_data.analyses.maps import clear_outline_cache
-from uk_open_data.analyses.need_reach import clear_need_cache
-from uk_open_data.analyses.who_we_miss import clear_residents_cache
+from uk_open_data.analyses import _deprivation, clear_caches
 from uk_open_data.connector import analyses, maps, places
 from uk_open_data.postcodes import build_postcode_table, install_postcode_table, offline
 
@@ -94,12 +90,6 @@ def postcode_table(tmp_path, empty_data_dir) -> None:
 @pytest.fixture(autouse=True)
 def fresh_public_figures():
     """Start and end every test with no public figures kept from another test."""
-    clear_need_cache()
-    clear_residents_cache()
-    clear_centres_cache()
-    clear_outline_cache()
+    clear_caches()
     yield
-    clear_need_cache()
-    clear_residents_cache()
-    clear_centres_cache()
-    clear_outline_cache()
+    clear_caches()

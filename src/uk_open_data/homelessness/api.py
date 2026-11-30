@@ -28,7 +28,7 @@ from typing import Any
 
 import narwhals.stable.v2 as nw
 
-from uk_open_data import _http
+from uk_open_data import _caches, _http
 from uk_open_data._frames import dicts_to_frame, read_spreadsheet_rows
 
 LIVE_TABLES_PAGE = (
@@ -103,6 +103,7 @@ def load_homelessness() -> Any:
     return _latest().clone().to_native()
 
 
+@_caches.register
 def clear_cache() -> None:
     """Forget the figures fetched earlier in this session, to fetch them again."""
     _latest.cache_clear()

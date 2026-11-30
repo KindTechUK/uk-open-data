@@ -110,9 +110,9 @@ Ireland gives `not_covered`.
 
 The deprivation index is read from a copy kept on this machine when there is
 one, and the source in the answer then says so. When you host the connector,
-keep both nations' indices when the image is built
-(`uk_open_data.imd.download_imd()` and `download_imd(2025, "Wales")`), so the
-first call does not wait on a download. A copy kept with `uk_open_data.imd.keep_imd`
+keep both nations' indices when the image is built, so the first call does not
+wait on a download. [`download_datasets()`](datasets.md#keeping-the-datasets-on-this-machine)
+keeps them, with everything the analyses use. A copy kept with `uk_open_data.imd.keep_imd`
 that leaves out the types of deprivation gives the same answer without that
 table, and says so in `warnings`. A copy that cannot be read gives the status
 `unavailable`.
@@ -294,13 +294,12 @@ answer["status"]       # "ok"
 
 An analysis that hides nothing, such as the provision gap analysis, never asks.
 
-When you host the connector, keep the public figures three of the analyses
-compare with on the server when the image is built, so a run does not wait on
-Nomis: `uk_open_data.analyses.need_reach.download_need_figures` for the need against
-reach analysis, the same function called with each built-in need for the provision
-gap analysis, which asks the person which need to use, and
-`uk_open_data.analyses.who_we_miss.download_residents` for the who we are missing
-analysis.
+When you host the connector, keep the public figures the analyses compare with
+on the server when the image is built, so a run does not wait on Nomis or MHCLG.
+`uk-open-data datasets download`, or
+[`download_datasets()`](datasets.md#keeping-the-datasets-on-this-machine) in
+Python, keeps every dataset an analysis uses: each built-in need, the residents
+by group, the centres, both nations' deprivation indices and the postcode table.
 
 The `"residents"` figures serve two analyses. Need against reach uses them too,
 to shade its map by people in need for each 1,000 residents. When the need

@@ -34,7 +34,7 @@ from typing import Any
 
 import requests
 
-from uk_open_data import _http
+from uk_open_data import _caches, _http
 
 logger = logging.getLogger(__name__)
 
@@ -289,6 +289,12 @@ def how_to_get_a_table() -> str:
 def missing_table_message() -> str:
     """Say that no table is installed, and how to get one for this version."""
     return f"{NO_TABLE} {how_to_get_a_table()}"
+
+
+@_caches.register
+def _forget_tables() -> None:
+    """Forget the tables read in this process."""
+    _cached_table.cache_clear()
 
 
 @lru_cache(maxsize=2)

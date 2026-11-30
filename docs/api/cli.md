@@ -88,6 +88,19 @@ with the analysis, the input mode and the word `cli`. Nothing collects it on
 your machine and nothing is sent anywhere. See
 [`record_run`](analyses.md#record_runanalysis_id-input_mode-door).
 
+### `datasets download [ID ...]`
+
+Fetches public datasets and keeps them on your machine, so analyses run without
+the network. With no ids it keeps every dataset an analysis uses; the ids are
+those on the [Datasets](datasets.md) page. It says which dataset it is fetching
+as it goes, and prints each file it kept. Run it once, and again when new
+figures are published. A server runs it when its image is built.
+
+```bash
+uk-open-data datasets download
+uk-open-data datasets download dft-connectivity-2025
+```
+
 ### `postcodes download`
 
 Fetches the postcode table, a few megabytes, so that analyses look postcodes up on

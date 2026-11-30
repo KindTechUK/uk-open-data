@@ -17,6 +17,7 @@ the checks a person should do. Results hold totals only, never rows.
     41.3
 """
 
+from uk_open_data._caches import clear_caches
 from uk_open_data.analyses import access_distance as _access_distance
 from uk_open_data.analyses import need_reach as _need_reach
 from uk_open_data.analyses import provision_gap as _provision_gap
@@ -53,8 +54,8 @@ from uk_open_data.analyses._registry import (
     register_analysis,
     run_analysis,
 )
+from uk_open_data.analyses.datasets import Dataset, download_datasets, list_datasets
 from uk_open_data.analyses.maps import load_map_boundaries, render_map
-from uk_open_data.analyses.sources import Dataset, list_datasets
 
 # Analyses are listed in this order.
 for _analysis in (
@@ -90,7 +91,9 @@ __all__ = [
     "Source",
     "Step",
     "Table",
+    "clear_caches",
     "describe_analysis",
+    "download_datasets",
     "list_analyses",
     "list_datasets",
     "load_map_boundaries",

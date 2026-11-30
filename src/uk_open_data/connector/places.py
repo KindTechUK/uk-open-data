@@ -25,6 +25,7 @@ from typing import Any
 import narwhals.stable.v2 as nw
 import requests
 
+from uk_open_data import _caches
 from uk_open_data._nations import nations_label
 from uk_open_data.analyses._deprivation import (
     COVERAGE,
@@ -157,6 +158,7 @@ def describe_place(place: str) -> dict[str, Any]:
         )
 
 
+@_caches.register
 def clear_cache() -> None:
     """Forget the deprivation data held in memory, so the next call loads it."""
     _nation.cache_clear()

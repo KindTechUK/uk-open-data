@@ -123,6 +123,16 @@ RESIDENTS = (
 )
 
 
+def need_frame(*args: object, **kwargs: object) -> pd.DataFrame:
+    """Nomis's answer for a need: the invented count of each local authority."""
+    return pd.DataFrame(
+        [
+            {"geography_code": code, "geography_name": name, "obs_value": need}
+            for code, name, need in NEED
+        ]
+    )
+
+
 def england_frame() -> pd.DataFrame:
     """A ten-neighbourhood England in the shape ``load_imd`` returns."""
     rows = []
