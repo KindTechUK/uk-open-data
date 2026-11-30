@@ -455,8 +455,23 @@ it is `None`.
 ## Reach against deprivation
 
 `reach-deprivation` answers: are we reaching people in the most deprived
-neighbourhoods? It covers England, using the English Indices of Deprivation
-2025 on 2021 neighbourhoods (LSOAs).
+neighbourhoods? It covers England and Wales, on 2021 neighbourhoods (LSOAs),
+using each nation's own index: the English Indices of Deprivation 2025, or the
+Welsh Index of Multiple Deprivation 2025.
+
+Each nation ranks only its own neighbourhoods, so an English decile and a
+Welsh decile are not the same measure. A result therefore covers one nation:
+
+- the nation of the area you serve, when `catchment` names it (`"England"` or
+  `"Wales"`) or names local authorities in it;
+- otherwise the nation where most of your people were placed.
+
+People placed in the other nation are left out, and a warning says how to run
+the analysis again for them. Naming local authorities in both nations is an
+input problem. Scotland and Northern Ireland are not covered.
+
+In Wales, the residents of each neighbourhood are the mid-2022 small-area
+estimates from Nomis, the year England's index uses.
 
 It accepts two shapes of data:
 
@@ -497,10 +512,10 @@ are about those people.
 | Figure | Meaning |
 | --- | --- |
 | `people_supplied` | People in the data you gave |
-| `people_located` | People placed in an English neighbourhood |
+| `people_located` | People placed in an English (or Welsh) neighbourhood |
 | `people_in_catchment` | People who live in the area you serve |
-| `share_most_deprived_10` | Share of them in the 10% most deprived neighbourhoods in England |
-| `share_most_deprived_20` | Share of them in the 20% most deprived neighbourhoods in England |
+| `share_most_deprived_10` | Share of them in the 10% most deprived neighbourhoods in England (or Wales) |
+| `share_most_deprived_20` | Share of them in the 20% most deprived neighbourhoods in England (or Wales) |
 | `catchment_share_most_deprived_20` | Share of residents of the area you serve who live in those neighbourhoods, for comparison |
 | `reach_per_1000_most_deprived_20` | People reached per 1,000 residents of those neighbourhoods |
 | `reach_per_1000_elsewhere` | People reached per 1,000 residents in the rest of the area you serve |
@@ -518,7 +533,7 @@ against the share of residents of the area you serve.
 | --- | --- | --- |
 | `suppress_below` | `5` | Counts above zero and below this are hidden |
 | `postcode_lookup` | `"auto"` | `"offline"` uses the table on your machine and fails without one, `"online"` uses postcodes.io, `"auto"` uses the table when it is installed |
-| `catchment` | worked out | A local authority name or code, a list of them, or `"England"` |
+| `catchment` | worked out | A local authority name or code, a list of them in one nation, or `"England"` or `"Wales"` |
 | `catchment_min_share` | `0.05` | The share a local authority needs to join a worked-out area |
 
 ```python

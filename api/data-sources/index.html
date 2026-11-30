@@ -2739,7 +2739,14 @@ government source (not the composite):</p>
 <td>CSV</td>
 </tr>
 <tr>
-<td><code>"Wales"</code></td>
+<td><code>"Wales"</code> (default <code>year=2025</code>)</td>
+<td>WIMD 2025 (27 Nov 2025, revised 6 Feb 2026)</td>
+<td>LSOA 2021</td>
+<td>StatsWales API, with residents from Nomis</td>
+<td>CSV</td>
+</tr>
+<tr>
+<td><code>"Wales", year=2019</code></td>
 <td>WIMD 2019</td>
 <td>LSOA 2011</td>
 <td>gov.wales</td>
@@ -2770,9 +2777,27 @@ crime + a population denominator, NI adds living environment + crime &amp;
 disorder). All sources are fetched live and cached for the session; the
 spreadsheet sources (Wales ODS, Scotland XLSX) are read with
 <a href="https://pypi.org/project/python-calamine/"><code>python-calamine</code></a>.</p>
-<p><strong>Pending:</strong> <code>load_imd(nation="Wales", year=2025)</code> (WIMD 2025, 27 Nov 2025) is
-not wired up — StatsWales has no stable machine-readable download endpoint yet.
-Scotland and NI have no 2025 release.</p>
+<p><strong>WIMD 2025</strong> comes from the StatsWales API, which needs no key. The dataset
+"index and domain ranks and groups, for Lower layer Super Output Areas" has
+the id <code>9706edd9-73ad-4902-bb12-7ccd7038626e</code>:</p>
+<ul>
+<li><code>GET https://api.stats.gov.wales/v2/&lt;id&gt;/data?lang=en-gb&amp;format=csv</code> gives
+  one long table, a row for each area, measure and domain, with the columns
+  <code>Data values</code>, <code>Data description</code>, <code>Area code</code>, <code>Area name</code>, <code>Domain</code> and
+  <code>Notes</code>. KindTech keeps the <code>Rank</code> and <code>Decile</code> rows of the 1,917
+  neighbourhoods (<code>W01…</code>) and drops the rows for local authorities.</li>
+<li><code>GET https://api.stats.gov.wales/v2/&lt;id&gt;/filters</code> lists each local
+  authority (<code>W06…</code>) with its neighbourhoods, which gives <code>lad_code</code> and
+  <code>lad_name</code>.</li>
+<li>The residents are the 2021-based small-area estimates on Nomis
+  (<code>NM_2014_1</code>) for mid-2022, all ages, asked for Wales's neighbourhoods only
+  (<code>geography=2092957700TYPE151</code>). That is the same year England's 2025
+  index uses for its population.</li>
+</ul>
+<p>The result has the columns England's index has for an analysis
+(<code>geography_code</code>, <code>geography_name</code>, <code>lad_code</code>, <code>lad_name</code>, <code>imd_rank</code>,
+<code>imd_decile</code>, <code>population</code>), plus a rank and decile for each of WIMD's eight
+domains. WIMD publishes no scores. Scotland and NI have no 2025 release.</p>
 <p><strong>Licensing:</strong> Open Government Licence v3.0 — England IoD (MHCLG), WIMD (Welsh
 Government), SIMD (Scottish Government), NIMDM (NISRA / Open Data NI).</p>
 <h3 id="composite-uk-imd">Composite UK IMD</h3>

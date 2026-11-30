@@ -2220,8 +2220,21 @@ about sites, provision gap and access and distance, hide nothing, and for them
 it is <code>None</code>.</p>
 <h2 id="reach-against-deprivation">Reach against deprivation</h2>
 <p><code>reach-deprivation</code> answers: are we reaching people in the most deprived
-neighbourhoods? It covers England, using the English Indices of Deprivation
-2025 on 2021 neighbourhoods (LSOAs).</p>
+neighbourhoods? It covers England and Wales, on 2021 neighbourhoods (LSOAs),
+using each nation's own index: the English Indices of Deprivation 2025, or the
+Welsh Index of Multiple Deprivation 2025.</p>
+<p>Each nation ranks only its own neighbourhoods, so an English decile and a
+Welsh decile are not the same measure. A result therefore covers one nation:</p>
+<ul>
+<li>the nation of the area you serve, when <code>catchment</code> names it (<code>"England"</code> or
+  <code>"Wales"</code>) or names local authorities in it;</li>
+<li>otherwise the nation where most of your people were placed.</li>
+</ul>
+<p>People placed in the other nation are left out, and a warning says how to run
+the analysis again for them. Naming local authorities in both nations is an
+input problem. Scotland and Northern Ireland are not covered.</p>
+<p>In Wales, the residents of each neighbourhood are the mid-2022 small-area
+estimates from Nomis, the year England's index uses.</p>
 <p>It accepts two shapes of data:</p>
 <table>
 <thead>
@@ -2283,7 +2296,7 @@ are about those people.</p>
 </tr>
 <tr>
 <td><code>people_located</code></td>
-<td>People placed in an English neighbourhood</td>
+<td>People placed in an English (or Welsh) neighbourhood</td>
 </tr>
 <tr>
 <td><code>people_in_catchment</code></td>
@@ -2291,11 +2304,11 @@ are about those people.</p>
 </tr>
 <tr>
 <td><code>share_most_deprived_10</code></td>
-<td>Share of them in the 10% most deprived neighbourhoods in England</td>
+<td>Share of them in the 10% most deprived neighbourhoods in England (or Wales)</td>
 </tr>
 <tr>
 <td><code>share_most_deprived_20</code></td>
-<td>Share of them in the 20% most deprived neighbourhoods in England</td>
+<td>Share of them in the 20% most deprived neighbourhoods in England (or Wales)</td>
 </tr>
 <tr>
 <td><code>catchment_share_most_deprived_20</code></td>
@@ -2357,7 +2370,7 @@ against the share of residents of the area you serve.</p>
 <tr>
 <td><code>catchment</code></td>
 <td>worked out</td>
-<td>A local authority name or code, a list of them, or <code>"England"</code></td>
+<td>A local authority name or code, a list of them in one nation, or <code>"England"</code> or <code>"Wales"</code></td>
 </tr>
 <tr>
 <td><code>catchment_min_share</code></td>
