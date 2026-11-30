@@ -9,7 +9,12 @@ from __future__ import annotations
 from dataclasses import replace
 
 from uk_open_data.analyses._model import Source
-from uk_open_data.areas.api import CODES_YEAR, SOURCE_EDITION, SOURCE_PAGE
+from uk_open_data.areas.api import (
+    CODES_YEAR,
+    LOOKUPS_EDITION,
+    SOURCE_EDITION,
+    SOURCE_PAGE,
+)
 from uk_open_data.connectivity.api import CONNECTIVITY_PAGE
 from uk_open_data.homelessness.api import LIVE_TABLES_PAGE
 from uk_open_data.imd.api import (
@@ -251,5 +256,22 @@ ONS_CODE_HISTORY = Source(
     used_for=(
         f"The codes councils had before, to bring figures to the {CODES_YEAR} "
         "codes, which are today's."
+    ),
+)
+
+ONS_LOCAL_AUTHORITY_LOOKUPS = Source(
+    id="ons-local-authority-lookups",
+    name=(
+        "Local authority to county, community safety partnership and police "
+        "force area lookups, with 2021 Census residents"
+    ),
+    publisher="Office for National Statistics, Open Geography Portal and Nomis",
+    url=GEOPORTAL,
+    licence=OGL,
+    edition=LOOKUPS_EDITION,
+    used_for=(
+        "The county, community safety partnership and police force area each "
+        "council is in, and how many of its residents live in each, to share "
+        "figures published for those areas among councils."
     ),
 )

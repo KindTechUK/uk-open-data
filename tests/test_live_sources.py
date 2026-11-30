@@ -20,8 +20,12 @@ from uk_open_data.analyses import clear_caches, list_datasets
 from uk_open_data.analyses.access_distance import download_centres
 from uk_open_data.analyses.need_reach import download_need_figures
 from uk_open_data.analyses.who_we_miss import download_residents
-from uk_open_data.areas import local_authorities
-from uk_open_data.areas._ingestion import code_history_answers, newest_council_codes
+from uk_open_data.areas import AREA_KINDS, local_authorities, local_authority_lookup
+from uk_open_data.areas._ingestion import (
+    code_history_answers,
+    newest_council_codes,
+    newest_lookups,
+)
 from uk_open_data.connectivity import download_connectivity, load_connectivity
 from uk_open_data.homelessness import api as homelessness_api
 from uk_open_data.imd import api as imd_api
@@ -103,6 +107,24 @@ def _council_codes() -> list[str]:
     return sorted(codes)
 
 
+def _area_lookups() -> list[int]:
+    """ONS's newest lookups, which the shipped table must match."""
+    newest = newest_lookups()
+    for kind in AREA_KINDS:
+        shipped = {
+            (part.lad_code, part.area_code, part.area_name)
+            for part in local_authority_lookup(kind)
+        }
+        if newest[kind] != shipped:
+            msg = (
+                f"ONS's newest {kind} lookup differs from the package's. Run "
+                "`uv run python -m uk_open_data.areas._ingestion` and commit the "
+                "tables."
+            )
+            raise AssertionError(msg)
+    return [len(newest[kind]) for kind in AREA_KINDS]
+
+
 def _postcode_table() -> list[str | None]:
     """Download the postcode table and place a public postcode with it."""
     download_postcode_table()
@@ -134,6 +156,7 @@ PROBES: dict[str, Callable[[], Any]] = {
     "dft-connectivity-2025": _connectivity,
     "mhclg-homelessness": _homelessness,
     "ons-code-history": _council_codes,
+    "ons-local-authority-lookups": _area_lookups,
 }
 
 

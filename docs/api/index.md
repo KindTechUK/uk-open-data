@@ -78,10 +78,12 @@ from uk_open_data.homelessness import load_homelessness
 councils = load_homelessness()  # join on `geography_code`
 ```
 
-### [Council codes](areas.md) — `uk_open_data.areas`
+### [Council codes and areas](areas.md) — `uk_open_data.areas`
 
 Bring a council code from any year to today's, so figures from sources made in
-different years line up. Councils that merged add up.
+different years line up. Councils that merged add up. Find each council's
+county, community safety partnership and police force area, with the share of
+residents in each.
 
 ```python
 from uk_open_data.areas import current_code
