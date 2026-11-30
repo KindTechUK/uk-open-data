@@ -28,8 +28,8 @@ from typing import Any
 
 import narwhals.stable.v2 as nw
 
-from uk_open_data import _caches, _http
-from uk_open_data._frames import dicts_to_frame, read_spreadsheet_rows
+from uk_open_data import _caches, _govuk, _http
+from uk_open_data._frames import dicts_to_frame, number_or_none, read_spreadsheet_rows
 
 # The edition read: the 2026 release, of figures for 2024.
 RELEASE_PAGE = (
@@ -37,7 +37,7 @@ RELEASE_PAGE = (
     "sub-regional-fuel-poverty-data-2026-2024-data"
 )
 # The same page, as the gov.uk content API describes it, with its files.
-CONTENT_API_URL = RELEASE_PAGE.replace("gov.uk/", "gov.uk/api/content/", 1)
+CONTENT_API_URL = _govuk.content_url(RELEASE_PAGE)
 # The page's title names the year the figures are for: "(2024 data)".
 _YEAR = re.compile(r"\((?P<year>\d{4}) data\)")
 # The file read. The page lists the same tables as ODS too.
@@ -99,20 +99,14 @@ def _tables() -> nw.DataFrame:
 
 def _release() -> tuple[int, str]:
     """Find the year the edition is for, and its spreadsheet's address."""
-    page = _http.get(CONTENT_API_URL).json()
-    try:
-        title = str(page["title"])
-        attachments = list(page["details"]["attachments"])
-    except (KeyError, TypeError):
-        title, attachments = "", []
-    year = _YEAR.search(title)
+    page = _govuk.page(RELEASE_PAGE)
+    year = _YEAR.search(str(page.get("title", "")))
     if year is None:
         raise ValueError(_changed(f"{RELEASE_PAGE} names no year of data"))
     urls = [
         url
-        for attachment in attachments
-        if isinstance(attachment, dict)
-        and (url := str(attachment.get("url") or "")).lower().endswith(SPREADSHEET)
+        for attachment in _govuk.attachments(page)
+        if (url := str(attachment.get("url") or "")).lower().endswith(SPREADSHEET)
     ]
     if not urls:
         raise ValueError(_changed(f"{RELEASE_PAGE} lists no {SPREADSHEET} file"))
@@ -146,19 +140,12 @@ def _council(row: dict[str, Any], year: int) -> dict[str, Any]:
         "geography_code": _text(row[HEADER]),
         "geography_name": _text(row[NAMES[0]]) or _text(row[NAMES[1]]),
         "year": year,
-    } | {column: _number(row[heading]) for column, heading in FIGURES.items()}
+    } | {column: number_or_none(row[heading]) for column, heading in FIGURES.items()}
 
 
 def _text(value: Any) -> str:
     """A cell as text, with an empty cell blank."""
     return "" if value is None else str(value).strip()
-
-
-def _number(value: Any) -> float | None:
-    """A figure as a number, or None where the table gives none."""
-    if isinstance(value, int | float) and not isinstance(value, bool):
-        return float(value)
-    return None
 
 
 def _changed(what: str) -> str:

@@ -28,17 +28,14 @@ from typing import Any
 
 import narwhals.stable.v2 as nw
 
-from uk_open_data import _caches, _http
-from uk_open_data._frames import dicts_to_frame, read_spreadsheet_rows
+from uk_open_data import _caches, _govuk, _http
+from uk_open_data._frames import dicts_to_frame, number_or_none, read_spreadsheet_rows
 
 LIVE_TABLES_PAGE = (
     "https://www.gov.uk/government/statistical-data-sets/live-tables-on-homelessness"
 )
 # The same page, as the gov.uk content API describes it, with its files.
-CONTENT_API_URL = (
-    "https://www.gov.uk/api/content/government/statistical-data-sets/"
-    "live-tables-on-homelessness"
-)
+CONTENT_API_URL = _govuk.content_url(LIVE_TABLES_PAGE)
 MONTHS = (
     "January",
     "February",
@@ -123,14 +120,9 @@ def _latest_quarter() -> tuple[str, str]:
     Returns:
         The quarter, such as "April to June 2026", and the file's address.
     """
-    page = _http.get(CONTENT_API_URL).json()
-    try:
-        attachments = list(page["details"]["attachments"])
-    except (KeyError, TypeError):
-        attachments = []
     found = [
         listed
-        for attachment in attachments
+        for attachment in _govuk.attachments(_govuk.page(LIVE_TABLES_PAGE))
         if (listed := _quarter_file(attachment)) is not None
     ]
     if not found:
@@ -139,7 +131,9 @@ def _latest_quarter() -> tuple[str, str]:
     return quarter, url
 
 
-def _quarter_file(attachment: Any) -> tuple[tuple[int, int], bool, str, str] | None:
+def _quarter_file(
+    attachment: dict[str, Any],
+) -> tuple[tuple[int, int], bool, str, str] | None:
     """Read one file the page lists, when it is a quarter's tables.
 
     Returns:
@@ -147,8 +141,6 @@ def _quarter_file(attachment: Any) -> tuple[tuple[int, int], bool, str, str] | N
         revision, which replaces the first file for the same quarter; the
         quarter; and the file's address. None for any other file.
     """
-    if not isinstance(attachment, dict):
-        return None
     title = str(attachment.get("title", ""))
     url = str(attachment.get("url") or "")
     match = _QUARTER.match(title)
@@ -189,7 +181,11 @@ def _table_column(
     if NAME not in headings or heading not in headings:
         raise ValueError(_changed(f"table {sheet} has no column '{heading}'"))
     councils = [
-        (str(row[HEADER]), str(row[headings[NAME]]), _count(row[headings[heading]]))
+        (
+            str(row[HEADER]),
+            str(row[headings[NAME]]),
+            number_or_none(row[headings[heading]]),
+        )
         for row in rows
         if str(row[HEADER]).startswith(COUNCILS)
     ]
@@ -201,13 +197,6 @@ def _table_column(
 def _plain(heading: str) -> str:
     """A heading without its line breaks and note marks."""
     return " ".join(_NOTE.sub("", heading).split())
-
-
-def _count(value: Any) -> float | None:
-    """A count as a number, or None where MHCLG marks it missing or held back."""
-    if isinstance(value, int | float) and not isinstance(value, bool):
-        return float(value)
-    return None
 
 
 def _changed(what: str) -> str:

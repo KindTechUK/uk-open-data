@@ -5,6 +5,7 @@ from unittest import mock
 
 import narwhals as nw
 import pytest
+from need_fakes import serve_gov_uk
 from spreadsheets import ods
 
 from uk_open_data.fuel_poverty import api, load_fuel_poverty
@@ -105,19 +106,9 @@ def _serve(
     title: str = TITLE,
     attachments: list[dict[str, str]] = ATTACHMENTS,
 ) -> mock.MagicMock:
-    """Answer for the page through the content API, and for its files."""
-
-    def get(url: str, **kwargs: Any) -> mock.MagicMock:
-        if url == api.CONTENT_API_URL:
-            page = {"title": title, "details": {"attachments": attachments}}
-            return mock.MagicMock(
-                status_code=200, json=mock.MagicMock(return_value=page)
-            )
-        return mock.MagicMock(status_code=200, content=workbook)
-
-    answer = mock.MagicMock(side_effect=get)
-    monkeypatch.setattr("uk_open_data._http.requests.get", answer)
-    return answer
+    """Answer for the page through the content API, and for its spreadsheet."""
+    page = {"title": title, "details": {"attachments": attachments}}
+    return serve_gov_uk(monkeypatch, {api.CONTENT_API_URL: page}, {XLSX: workbook})
 
 
 def test_each_council_has_its_households_in_fuel_poverty(
