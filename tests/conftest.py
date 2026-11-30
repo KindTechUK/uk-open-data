@@ -18,8 +18,16 @@ from uk_open_data.postcodes import build_postcode_table, install_postcode_table,
 
 
 @pytest.fixture(autouse=True)
-def ask_each_source_once(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Make every request once, without waiting, so a fake answer is not retried."""
+def ask_each_source_once(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Make every request once, without waiting, so a fake answer is not retried.
+
+    A live check asks the real sources as the package does, so it keeps the
+    package's own retries.
+    """
+    if request.node.get_closest_marker("live"):
+        return
     monkeypatch.setattr(_http, "ATTEMPTS", 1)
     monkeypatch.setattr(_http, "WAIT_SECONDS", 0)
 
