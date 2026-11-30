@@ -74,7 +74,11 @@ source](add-a-data-source.md) first.
    `tests/working_checks.py` on a result.
 5. Add a section for it to `docs/api/analyses.md`, in the same shape as the
    five there.
-6. Run [the checks](index.md#the-checks), then open a pull request.
+6. Add its id to `used_by` of each dataset it cites, in `DATASETS` in
+   `src/uk_open_data/analyses/sources.py`, and update the table on the
+   [Datasets](../api/datasets.md) page. A test fails until each is done, and
+   prints what to change.
+7. Run [the checks](index.md#the-checks), then open a pull request.
 
 ## Checklist
 
@@ -92,6 +96,7 @@ Copy this into your pull request and tick each line.
 - [ ] The map shades areas, never people
 - [ ] Tests use invented data and no network, and `check_working` passes
 - [ ] `docs/api/analyses.md` has a section for it
+- [ ] Each dataset it cites names it in `used_by`, and the Datasets page matches
 - [ ] Lint, format, types, tests and the docs build all pass
 - [ ] Commits are signed off (`git commit -s`)
 - [ ] The pull request says which tools helped, or "None"

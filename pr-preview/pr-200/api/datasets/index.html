@@ -770,24 +770,6 @@
         
       
       
-        <label class="md-nav__link md-nav__link--active" for="__toc">
-          
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Datasets
-  
-
-    
-  </span>
-  
-  
-
-          <span class="md-nav__icon md-icon"></span>
-        </label>
-      
       <a href="./" class="md-nav__link md-nav__link--active">
         
   
@@ -804,47 +786,6 @@
   
 
       </a>
-      
-        
-
-<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
-  
-  
-  
-    
-  
-  
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
-      Table of contents
-    </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#the-same-list-in-code" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        The same list in code
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#adding-a-dataset" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Adding a dataset
-      
-    </span>
-  </a>
-  
-</li>
-      
-    </ul>
-  
-</nav>
       
     </li>
   
@@ -1416,36 +1357,6 @@
     
   
   
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
-      Table of contents
-    </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#the-same-list-in-code" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        The same list in code
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#adding-a-dataset" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Adding a dataset
-      
-    </span>
-  </a>
-  
-</li>
-      
-    </ul>
-  
 </nav>
                   </div>
                 </div>
@@ -1465,10 +1376,10 @@
 
 
 <h1 id="datasets">Datasets</h1>
-<p>Every published dataset the package loads, in one list. Each row says who
-publishes it, which <a href="https://www.data.gov.uk/">data.gov.uk</a> topic it belongs
-under, the areas its figures are for, the nations it covers, its licence, and
-the analyses that use it. An analysis result cites a dataset by its id.</p>
+<p>Every published dataset the analyses and the fixed loaders rest on. A result
+cites a dataset by its id. Beyond these, <a href="../ons/"><code>load_ons</code></a> can fetch any
+table Nomis publishes, and <a href="../geo/"><code>load_geodata</code></a> any boundary set on the ONS
+Open Geography Portal.</p>
 <!-- datasets:start -->
 <table>
 <thead>
@@ -1510,7 +1421,7 @@ the analyses that use it. An analysis result cites a dataset by its id.</p>
 <td>Office for National Statistics, through Nomis</td>
 <td><a href="https://www.data.gov.uk/collections/people">people</a></td>
 <td>Lower layer Super Output Areas (2021)</td>
-<td>England and Wales</td>
+<td>Wales</td>
 <td>Open Government Licence v3.0</td>
 <td><code>reach-deprivation</code></td>
 </tr>
@@ -1638,22 +1549,11 @@ the analyses that use it. An analysis result cites a dataset by its id.</p>
 </table>
 <!-- datasets:end -->
 
-<p>"Loader only" means a loader offers the dataset, but no analysis uses it yet.
-The list leaves out a Nomis table you choose yourself as a need, and the
-boundary outlines a map draws: maps credit those in their footnote.</p>
-<h2 id="the-same-list-in-code">The same list in code</h2>
-<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">uk_open_data.analyses</span><span class="w"> </span><span class="kn">import</span> <span class="n">list_datasets</span>
-
-<span class="k">for</span> <span class="n">dataset</span> <span class="ow">in</span> <span class="n">list_datasets</span><span class="p">():</span>
-    <span class="nb">print</span><span class="p">(</span><span class="n">dataset</span><span class="o">.</span><span class="n">source</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">dataset</span><span class="o">.</span><span class="n">source</span><span class="o">.</span><span class="n">publisher</span><span class="p">,</span> <span class="n">dataset</span><span class="o">.</span><span class="n">used_by</span><span class="p">)</span>
-</code></pre></div>
-<p><a href="../data-sources/#datasets-the-package-uses">Data sources</a> explains each field.
-To load the data itself, see <a href="../imd/">Deprivation</a>, <a href="../ons/">ONS statistics</a>,
-<a href="../postcodes/">Postcodes</a> and <a href="../geo/">Geographic data</a>. To use it with your own
-data, see <a href="../analyses/">Analyses</a>.</p>
-<h2 id="adding-a-dataset">Adding a dataset</h2>
-<p>A dataset joins this list when it is added to <code>list_datasets()</code>. A test fails
-until its row is on this page too, and prints the row to add. See
+<p>"Nations" are the nations the package reads a dataset for. "Loader only" means a
+loader offers it, but no analysis uses it yet.</p>
+<p>In code, <code>list_datasets()</code> returns this list:
+<a href="../data-sources/#datasets-the-package-uses">Data sources</a> explains each field
+and what the list leaves out. To add a dataset, see
 <a href="../../contribute/add-a-data-source/">Add a data source</a>.</p>
         <div id="llms-copy-button" style="position: fixed; z-index: 1100; top: 80px; right: 20px;">
             <button onclick="copyMarkdownToClipboard()" style="cursor: pointer; background: #007acc; color: white; border: none; padding: 8px 16px; border-radius: 4px; font-size: 14px; box-shadow: 0 2px 4px rgba(0,0,0,0.2);">Copy Markdown</button>
