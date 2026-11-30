@@ -2370,7 +2370,7 @@ against the share of residents of the area you serve.</p>
 <tr>
 <td><code>catchment</code></td>
 <td>worked out</td>
-<td>A local authority name or code, a list of them in one nation, or <code>"England"</code> or <code>"Wales"</code></td>
+<td>A local authority name or code, a list of them in one nation, or <code>"England"</code> or <code>"Wales"</code>. The 2025 index lists Barnsley and Sheffield by the codes they took in 2024, and their 2023 codes, which the other analyses show, find them too</td>
 </tr>
 <tr>
 <td><code>catchment_min_share</code></td>
@@ -2420,14 +2420,15 @@ turned into a function.</p>
 </tbody>
 </table>
 <p>Postcodes are placed as in the first analysis: on your machine when the postcode
-table is installed, and with postcodes.io otherwise. Both give each postcode's
-local authority by today's code, but the census figures are for the local
-authorities of 2023. Barnsley and Sheffield took new codes when their boundary
-changed in April 2024, so a postcode in either is counted under its 2023 code
-(<code>E08000016</code> and <code>E08000019</code>). Their 2024 codes (<code>E08000038</code> and <code>E08000039</code>)
-are taken as the 2023 ones too, where you give a local authority by code or
-name the area you serve. The same goes for provision gap and for who we are
-missing.</p>
+table is installed, and with postcodes.io otherwise.</p>
+<p><strong>Councils whose code changed.</strong> postcodes.io gives each postcode's local
+authority by today's code, and an installed table by the codes of its edition,
+but the figures these analyses compare are for the local authorities of 2023.
+Barnsley and Sheffield took new codes when their boundary changed in April 2024
+(<code>E08000038</code> and <code>E08000039</code>). So a postcode in either is counted under its 2023
+code (<code>E08000016</code> and <code>E08000019</code>), and a 2024 code you give for a local
+authority, or in the area you serve, is taken as the 2023 one. Results show the
+2023 codes.</p>
 <p>The analysis loads a count of <strong>people in need</strong> in every local authority from
 <a href="../ons/">Nomis</a>, divides the people you helped in each one by it, and lists
 the high-need local authorities where you reach the fewest people per 100 in
@@ -2875,7 +2876,7 @@ group against the share of residents.</p>
 <tr>
 <td><code>catchment</code></td>
 <td>worked out from postcodes</td>
-<td>A local authority name or code, a list of them, or <code>"England"</code>, <code>"Wales"</code> or <code>"England and Wales"</code>. Needed when there are no postcodes</td>
+<td>A local authority name or code, a list of them, or <code>"England"</code>, <code>"Wales"</code> or <code>"England and Wales"</code>. Needed when there are no postcodes. Barnsley's and Sheffield's 2024 codes are taken as their 2023 ones, as in <a href="#need-against-reach">need against reach</a></td>
 </tr>
 <tr>
 <td><code>catchment_min_share</code></td>
@@ -2938,7 +2939,9 @@ three shapes of data:</p>
 <p>The volume is a number of zero or more: sessions, places, boxes, hours. A row
 whose volume is not a number stops the run, and the message says how many rows
 to correct. Postcodes are placed as in the first analysis: on your machine when
-the postcode table is installed, and with postcodes.io otherwise.</p>
+the postcode table is installed, and with postcodes.io otherwise. Barnsley
+and Sheffield are counted under their 2023 codes, as in
+<a href="#need-against-reach">need against reach</a>.</p>
 <p>The analysis loads a count of people in every local authority from
 <a href="../ons/">Nomis</a>, divides the provision in each one by it, and lists
 the high-need local authorities with the least provision per 1,000
@@ -3289,7 +3292,7 @@ two layers, <code>distance</code> and <code>need</code>.</p>
 <tr>
 <td><code>catchment</code></td>
 <td>England and Wales</td>
-<td>A local authority name or code, a list of them, or <code>"England"</code>, <code>"Wales"</code> or <code>"England and Wales"</code></td>
+<td>A local authority name or code, a list of them, or <code>"England"</code>, <code>"Wales"</code> or <code>"England and Wales"</code>. Barnsley's and Sheffield's 2024 codes are taken as their 2023 ones, as in <a href="#need-against-reach">need against reach</a></td>
 </tr>
 <tr>
 <td><code>within_km</code></td>
