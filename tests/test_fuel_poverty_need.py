@@ -7,7 +7,7 @@ import pytest
 import requests
 from spreadsheets import ods
 
-from uk_open_data.analyses import AnalysisResult, run_analysis
+from uk_open_data.analyses import run_analysis
 from uk_open_data.analyses.access_distance import keep_centres
 from uk_open_data.analyses.need_reach import keep_need_figures
 from uk_open_data.fuel_poverty import api
@@ -131,20 +131,14 @@ def gov_uk(monkeypatch: pytest.MonkeyPatch) -> mock.MagicMock:
     return answer
 
 
-def _fuel_poverty(result: AnalysisResult) -> Any:
-    """The source the result cites for the fuel poverty figures."""
-    return next(s for s in result.sources if s.id == "desnz-fuel-poverty")
-
-
 @pytest.mark.parametrize(("analysis_id", "rows", "options"), RUNS)
 def test_each_need_analysis_takes_fuel_poverty(
     analysis_id: str, rows: list[dict], options: dict
 ) -> None:
     result = run_analysis(analysis_id, rows, options={"need": NEED, **options})
 
-    assert _fuel_poverty(result).edition == (
-        "2024 data. Official Statistics in Development"
-    )
+    cited = next(s for s in result.sources if s.id == "desnz-fuel-poverty")
+    assert cited.edition == "2024 data. Official Statistics in Development"
     area = next(c.value for c in result.choices if c.id == "catchment")
     assert area == "England"
     counted = next(f for f in result.figures if f.id == "people_in_need")

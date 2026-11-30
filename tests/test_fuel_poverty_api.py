@@ -1,6 +1,5 @@
 """Tests for the DESNZ sub-regional fuel poverty loader."""
 
-from collections.abc import Iterator
 from typing import Any
 from unittest import mock
 
@@ -8,7 +7,7 @@ import narwhals as nw
 import pytest
 from spreadsheets import ods
 
-from uk_open_data.fuel_poverty import api, clear_cache, load_fuel_poverty
+from uk_open_data.fuel_poverty import api, load_fuel_poverty
 
 ASSETS = "https://assets.publishing.service.gov.uk/media"
 XLSX = f"{ASSETS}/b/fuel-poverty-sub-regional-2026-2024-data-tables.xlsx"
@@ -119,14 +118,6 @@ def _serve(
     answer = mock.MagicMock(side_effect=get)
     monkeypatch.setattr("uk_open_data._http.requests.get", answer)
     return answer
-
-
-@pytest.fixture(autouse=True)
-def fetched_afresh() -> Iterator[None]:
-    """Forget the figures read by another test."""
-    clear_cache()
-    yield
-    clear_cache()
 
 
 def test_each_council_has_its_households_in_fuel_poverty(

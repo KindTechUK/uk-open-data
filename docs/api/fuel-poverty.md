@@ -57,9 +57,8 @@ DESNZ publishes a new edition each May, on a page of its own, and its
 collection of fuel poverty statistics does not always list the latest. So the
 loader reads one release page, `RELEASE_PAGE` in `fuel_poverty/api.py`. It asks
 the [gov.uk content API](https://content-api.publishing.service.gov.uk/) for
-that page's files, reads the first spreadsheet that holds `Table 2`, and reads
-the year from the page's title. Moving to a new edition means changing
-`RELEASE_PAGE`.
+that page's files, takes the spreadsheet, and reads the year from the page's
+title. Moving to a new edition means changing `RELEASE_PAGE`.
 
 If the page names no year or lists no spreadsheet, or the table or a column it
 reads has changed, or the table gives no figures, the loader fails with a

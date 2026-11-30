@@ -40,8 +40,7 @@ RELEASE_PAGE = (
 CONTENT_API_URL = RELEASE_PAGE.replace("gov.uk/", "gov.uk/api/content/", 1)
 # The page's title names the year the figures are for: "(2024 data)".
 _YEAR = re.compile(r"\((?P<year>\d{4}) data\)")
-# The files read: the first that holds the table. The page lists the same
-# tables as ODS too.
+# The file read. The page lists the same tables as ODS too.
 SPREADSHEET = ".xlsx"
 # The table by local authority. Its header row starts with this, below a
 # title and a blank line.
@@ -60,8 +59,6 @@ FIGURES = {
 # London boroughs. Rows for England, its regions and counties are left out, so
 # no household is counted twice.
 COUNCILS = ("E06", "E07", "E08", "E09")
-# A figure given as text, such as "12,345" once its commas are taken out.
-_NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
 
 
 def load_fuel_poverty() -> Any:
@@ -95,12 +92,13 @@ def clear_cache() -> None:
 @lru_cache(maxsize=1)
 def _tables() -> nw.DataFrame:
     """Fetch the edition's figures, once until the cache is cleared."""
-    year, urls = _release()
-    return nw.from_native(_read_first(urls, year), eager_only=True)
+    year, url = _release()
+    councils = _read_councils(_http.get(url).content, year)
+    return nw.from_native(councils, eager_only=True)
 
 
-def _release() -> tuple[int, list[str]]:
-    """Find the year the edition is for, and its spreadsheets' addresses."""
+def _release() -> tuple[int, str]:
+    """Find the year the edition is for, and its spreadsheet's address."""
     page = _http.get(CONTENT_API_URL).json()
     try:
         title = str(page["title"])
@@ -118,22 +116,7 @@ def _release() -> tuple[int, list[str]]:
     ]
     if not urls:
         raise ValueError(_changed(f"{RELEASE_PAGE} lists no {SPREADSHEET} file"))
-    return int(year["year"]), urls
-
-
-def _read_first(urls: list[str], year: int) -> Any:
-    """Read the first spreadsheet, in the page's order, that holds the table.
-
-    Raises:
-        ValueError: The first spreadsheet's error, when none holds the table.
-    """
-    errors: list[ValueError] = []
-    for url in urls:
-        try:
-            return _read_councils(_http.get(url).content, year)
-        except ValueError as error:
-            errors.append(error)
-    raise errors[0]
+    return int(year["year"]), urls[0]
 
 
 def _read_councils(content: bytes, year: int) -> Any:
@@ -143,8 +126,9 @@ def _read_councils(content: bytes, year: int) -> Any:
     except ValueError as error:
         msg = _changed(f"'{SHEET}' or its header row could not be found")
         raise ValueError(msg) from error
+    headings = rows[0] if rows else {}
     for heading in (*NAMES, *FIGURES.values()):
-        if not rows or heading not in rows[0]:
+        if heading not in headings:
             raise ValueError(_changed(f"'{SHEET}' has no column '{heading}'"))
     councils = [
         _council(row, year) for row in rows if _text(row[HEADER]).startswith(COUNCILS)
@@ -158,10 +142,9 @@ def _read_councils(content: bytes, year: int) -> Any:
 
 def _council(row: dict[str, Any], year: int) -> dict[str, Any]:
     """One council's code, name and figures, from its row of the table."""
-    name = next((_text(row[n]) for n in NAMES if _text(row[n])), "")
     return {
         "geography_code": _text(row[HEADER]),
-        "geography_name": name,
+        "geography_name": _text(row[NAMES[0]]) or _text(row[NAMES[1]]),
         "year": year,
     } | {column: _number(row[heading]) for column, heading in FIGURES.items()}
 
@@ -173,12 +156,9 @@ def _text(value: Any) -> str:
 
 def _number(value: Any) -> float | None:
     """A figure as a number, or None where the table gives none."""
-    if isinstance(value, bool):
-        return None
-    if isinstance(value, int | float):
+    if isinstance(value, int | float) and not isinstance(value, bool):
         return float(value)
-    text = _text(value).replace(",", "")
-    return float(text) if _NUMBER.fullmatch(text) else None
+    return None
 
 
 def _changed(what: str) -> str:
