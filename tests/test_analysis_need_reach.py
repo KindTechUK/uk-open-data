@@ -9,6 +9,7 @@ import json
 import re
 import unittest.mock as mock
 import xml.etree.ElementTree as ET
+from collections.abc import Mapping
 
 import pandas as pd
 import pytest
@@ -1001,13 +1002,13 @@ POSTCODE_ROWS = [{"Home postcode": postcode} for postcode in PEOPLE]
 POSTCODE_COLUMN = {"postcode": "Home postcode"}
 
 
-def _fake_lookup(sent: list):
+def _fake_lookup(sent: list, places: Mapping[str, str] = PLACES):
     def lookup(postcodes: list[str], level: str) -> pd.DataFrame:
         sent.append((level, list(postcodes)))
         return pd.DataFrame(
             {
                 "postcode": postcodes,
-                "geography_code": [PLACES.get(postcode) for postcode in postcodes],
+                "geography_code": [places.get(postcode) for postcode in postcodes],
                 "geography_name": [None] * len(postcodes),
             }
         )
@@ -1042,32 +1043,52 @@ def test_postcodes_are_placed_in_local_authorities_online(nomis):
     assert result.checks[0].id == "one_row_one_person"
 
 
-def test_postcodes_in_councils_whose_code_changed_in_2024_are_counted():
-    # The census figures give Sheffield and Barnsley the codes they had in
-    # 2023. Postcode lookups give the codes they took in April 2024.
-    census = pd.DataFrame(
-        {
-            "geography_code": ["E08000019", "E08000016", "E08000035"],
-            "geography_name": ["Sheffield", "Barnsley", "Leeds"],
-            "obs_value": [9000.0, 4000.0, 12000.0],
-        }
-    )
-    placed = {"S1 1VC": "E08000039", "S70 1VC": "E08000038", "LS1 1VC": "E08000035"}
+# Census figures give Sheffield and Barnsley the codes they had in 2023. Postcode
+# lookups, and some charities' records, give the codes they took in April 2024.
+CENSUS_2023_CODES = pd.DataFrame(
+    {
+        "geography_code": ["E08000019", "E08000016", "E08000035"],
+        "geography_name": ["Sheffield", "Barnsley", "Leeds"],
+        "obs_value": [9000.0, 4000.0, 12000.0],
+    }
+)
+PLACED_BY_2024_CODES = {
+    "S1 1VC": "E08000039",
+    "S70 1VC": "E08000038",
+    "LS1 1VC": "E08000035",
+}
+COUNTED_BY_2023_CODES = {"E08000019": 20, "E08000016": 10, "E08000035": 10}
+
+
+def _install_table(tmp_path, places: dict[str, str]) -> None:
+    """Install a postcode table that places each postcode in its local authority."""
+    # Each postcode as pcd7 writes it: the outward code padded to four places.
+    lines = [
+        f"{postcode.split()[0].ljust(4)}{postcode.split()[1]},E0100000{n},{lad}"
+        for n, (postcode, lad) in enumerate(places.items())
+    ]
+    source = tmp_path / "lookup.csv"
+    source.write_text("\n".join(["pcd7,lsoa21cd,ladcd", *lines]) + "\n", "utf-8")
+    packed = tmp_path / "postcodes.ktpc.gz"
+    build_postcode_table(source, packed, "May 2026")
+    install_postcode_table(packed)
+
+
+@pytest.mark.parametrize("on_this_machine", [False, True])
+def test_postcodes_in_councils_whose_code_changed_in_2024_are_counted(
+    on_this_machine, tmp_path
+):
+    if on_this_machine:
+        _install_table(tmp_path, PLACED_BY_2024_CODES)
     people = ["S1 1VC"] * 20 + ["S70 1VC"] * 10 + ["LS1 1VC"] * 10
 
-    def lookup(postcodes: list[str], level: str) -> pd.DataFrame:
-        return pd.DataFrame(
-            {
-                "postcode": postcodes,
-                "geography_code": [placed[postcode] for postcode in postcodes],
-                "geography_name": [None] * len(postcodes),
-            }
-        )
-
     with (
-        mock.patch("uk_open_data.analyses._need.load_ons", return_value=census),
         mock.patch(
-            "uk_open_data.analyses._steps.postcodes_to_geography", side_effect=lookup
+            "uk_open_data.analyses._need.load_ons", return_value=CENSUS_2023_CODES
+        ),
+        mock.patch(
+            "uk_open_data.analyses._steps.postcodes_to_geography",
+            side_effect=_fake_lookup([], PLACED_BY_2024_CODES),
         ),
     ):
         result = _run(
@@ -1076,55 +1097,31 @@ def test_postcodes_in_councils_whose_code_changed_in_2024_are_counted():
         )
 
     rows = result.table("by_local_authority").rows
-    assert {row["geography_code"]: row["people"] for row in rows} == {
-        "E08000019": 20,
-        "E08000016": 10,
-        "E08000035": 10,
-    }
+    assert {row["geography_code"]: row["people"] for row in rows} == (
+        COUNTED_BY_2023_CODES
+    )
 
 
 def test_councils_given_by_their_2024_codes_are_counted():
-    # A charity's own records may use the codes Sheffield and Barnsley took
-    # in April 2024. The census figures have the codes of 2023.
-    census = pd.DataFrame(
-        {
-            "geography_code": ["E08000019", "E08000016", "E08000035"],
-            "geography_name": ["Sheffield", "Barnsley", "Leeds"],
-            "obs_value": [9000.0, 4000.0, 12000.0],
-        }
-    )
     rows = [
         {"Area": "E08000039", "Clients": 20},
         {"Area": "e08000038", "Clients": 10},
         {"Area": "Leeds", "Clients": 10},
     ]
 
-    with mock.patch("uk_open_data.analyses._need.load_ons", return_value=census):
-        result = _run(
-            rows,
-            options={"catchment": ["E08000039", "E08000038", "Leeds"]},
-        )
+    with mock.patch(
+        "uk_open_data.analyses._need.load_ons", return_value=CENSUS_2023_CODES
+    ):
+        result = _run(rows, options={"catchment": ["E08000039", "E08000038", "Leeds"]})
 
     by_code = result.table("by_local_authority").rows
-    assert {row["geography_code"]: row["people"] for row in by_code} == {
-        "E08000019": 20,
-        "E08000016": 10,
-        "E08000035": 10,
-    }
+    assert {row["geography_code"]: row["people"] for row in by_code} == (
+        COUNTED_BY_2023_CODES
+    )
 
 
 def test_postcodes_stay_on_this_machine_when_a_table_is_installed(nomis, tmp_path):
-    header = "pcd7,lsoa21cd,ladcd"
-    lines = [
-        f"{postcode.replace(' ', '').ljust(7)[:4].strip().ljust(4)}"
-        f"{postcode[-3:]},E0100000{n},{lad}"
-        for n, (postcode, lad) in enumerate(PLACES.items())
-    ]
-    source = tmp_path / "lookup.csv"
-    source.write_text("\n".join([header, *lines]) + "\n", encoding="utf-8")
-    packed = tmp_path / "postcodes.ktpc.gz"
-    build_postcode_table(source, packed, "May 2026")
-    install_postcode_table(packed)
+    _install_table(tmp_path, PLACES)
     with mock.patch("uk_open_data.analyses._steps.postcodes_to_geography") as online:
         result = _run(POSTCODE_ROWS, columns=POSTCODE_COLUMN)
     online.assert_not_called()

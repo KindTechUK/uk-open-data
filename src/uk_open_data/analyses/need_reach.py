@@ -69,6 +69,7 @@ from uk_open_data.analyses._need import (
     high_need_cut,
     load_need,
     load_residents,
+    names_of,
     need_per_1000,
     not_listed_rows,
     read_measure,
@@ -102,6 +103,7 @@ from uk_open_data.analyses._steps import (
     note_placed,
     percent,
     place_key,
+    places_by_key,
     plural,
     read_min_share,
     read_threshold,
@@ -428,8 +430,7 @@ def _read_by_authority(
 
     Nothing is written yet: see :func:`_note_by_authority`.
     """
-    by_key = {code.casefold(): code for code in authorities}
-    by_key.update({area.name.casefold(): code for code, area in authorities.items()})
+    by_key = places_by_key(names_of(authorities))
     totals: Counter[str] = Counter()
     blank = supplied = 0
     bad: list[int] = []

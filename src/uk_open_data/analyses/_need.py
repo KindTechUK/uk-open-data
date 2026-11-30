@@ -204,6 +204,11 @@ class Authority:
     need: float
 
 
+def names_of(authorities: Mapping[str, Authority]) -> dict[str, str]:
+    """The name of each local authority, by its code."""
+    return {code: area.name for code, area in authorities.items()}
+
+
 @dataclass(frozen=True)
 class Compared:
     """The local authorities the charity's reach is compared across."""
@@ -583,7 +588,7 @@ def choose_compared(
             ),
             named=False,
         )
-    names = {code: area.name for code, area in authorities.items()}
+    names = names_of(authorities)
     codes, label = named_areas(wanted, names, "need figures", measure.nations)
     return Compared(codes=codes, label=label, reason="You gave the area.", named=True)
 

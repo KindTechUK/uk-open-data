@@ -124,10 +124,21 @@ def code_in_2023(code: str) -> str:
 def place_key(place: Any) -> str:
     """What a local authority name or code given is matched on.
 
-    Case and spaces do not count, and a code that changed after 2023 stands
-    for the 2023 one, which the figures the analyses compare use.
+    Case and runs of spaces do not count, and a code that changed after 2023
+    stands for the 2023 one, which the figures the analyses compare use.
     """
-    return code_in_2023(str(place).strip().upper()).casefold()
+    return code_in_2023(" ".join(str(place).split()).upper()).casefold()
+
+
+def places_by_key(names: Mapping[str, str]) -> dict[str, str]:
+    """Each local authority's code, by the keys its code and its name give.
+
+    Args:
+        names: Code to name, for every local authority the figures list.
+    """
+    return {
+        place_key(key): code for code, name in names.items() for key in (code, name)
+    }
 
 
 @dataclass
@@ -287,8 +298,7 @@ def named_areas(
             raise AnalysisInputError(msg, option="catchment")
         codes = sorted(code for code in names if code[:1] in whole)
         return tuple(codes), nations_label(whole)
-    by_key = {code.casefold(): code for code in names}
-    by_key.update({name.casefold(): code for code, name in names.items()})
+    by_key = places_by_key(names)
     keys = [place_key(item) for item in cleaned]
     unknown = [
         position for position, key in enumerate(keys, start=1) if key not in by_key
@@ -392,8 +402,8 @@ def find_postcodes(
             postcodes.io when False.
         trail: Where the sources, choices and what was sent are recorded.
         level: The size of area to place postcodes in. A local authority is
-        given by its 2023 code, which the figures the analyses compare use,
-        though the postcode lookups give today's.
+            given by its 2023 code, which the figures the analyses compare
+            use, whatever the edition of the postcode lookup.
     """
     tidy, blank, malformed = _tidy_postcode_column(values)
     usable = [postcode for postcode in tidy if postcode is not None]

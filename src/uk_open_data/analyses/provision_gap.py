@@ -67,6 +67,7 @@ from uk_open_data.analyses._need import (
     few_places,
     high_need_cut,
     load_need,
+    names_of,
     not_listed_rows,
     read_measure,
     read_top,
@@ -83,6 +84,7 @@ from uk_open_data.analyses._steps import (
     percent,
     place_key,
     place_postcodes,
+    places_by_key,
     plural,
     use_postcode_table,
 )
@@ -418,8 +420,7 @@ def _volume_by_authority(
     A row with no local authority is left out, so its volume is not checked.
     """
     amounts = _amounts(raw, skip=[is_blank(place) for place in places])
-    by_key = {code.casefold(): code for code in authorities}
-    by_key.update({area.name.casefold(): code for code, area in authorities.items()})
+    by_key = places_by_key(names_of(authorities))
     totals: defaultdict[str, float] = defaultdict(float)
     blank = 0
     not_listed: list[int] = []
