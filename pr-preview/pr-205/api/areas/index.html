@@ -1577,11 +1577,11 @@ a small table that ships with the package, so it needs no network.</p>
 <tbody>
 <tr>
 <td><code>current_code(code)</code></td>
-<td>Today's code for a council code from any year. Spaces and case do not count. Anything else, such as a county code or a name, comes back as given</td>
+<td>Today's code for a council code from any year. Spaces around the code and its case do not count. Any other area code, such as a county's, comes back tidied, and anything else, such as a name, as given</td>
 </tr>
 <tr>
 <td><code>bring_forward(counts)</code></td>
-<td>Moves counts by council to today's codes, adding up councils that merged. For counts such as people or households, never for rates</td>
+<td>Moves counts by council to today's codes, adding up councils that merged. For counts such as people or households, never for rates. A missing count raises an error, so a merged council is never part-counted</td>
 </tr>
 <tr>
 <td><code>local_authorities()</code></td>
@@ -1614,8 +1614,11 @@ reorganised in April 2027, the weekly check of the public sources fails. A
 maintainer then runs:</p>
 <div class="highlight"><pre><span></span><code>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>uk_open_data.areas._ingestion
 </code></pre></div>
-<p>and commits the new table. To use a newer edition of the Code History
-Database, change its address at the top of <code>areas/_ingestion.py</code> first.</p>
+<p>and commits the new table. The script reads ONS's newest list of council
+codes by itself, but the changes come from one edition of the Code History
+Database: when ONS publishes a newer one, change <code>CHD_ITEM</code> and <code>CHD_EDITION</code>
+at the top of <code>areas/_ingestion.py</code> first. The weekly check also fails when
+the edition the table names is no longer published.</p>
 <p><strong>Licensing:</strong> Office for National Statistics, Open Government Licence v3.0.
 <code>list_datasets()</code> lists it as <code>ons-code-history</code>.</p>
         <div id="llms-copy-button" style="position: fixed; z-index: 1100; top: 80px; right: 20px;">

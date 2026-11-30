@@ -2242,8 +2242,8 @@ bring_forward({"E07000026": 10, "E07000028": 20, "E07000029": 5})
 
 | Function | What it does |
 |---|---|
-| `current_code(code)` | Today's code for a council code from any year. Spaces and case do not count. Anything else, such as a county code or a name, comes back as given |
-| `bring_forward(counts)` | Moves counts by council to today's codes, adding up councils that merged. For counts such as people or households, never for rates |
+| `current_code(code)` | Today's code for a council code from any year. Spaces around the code and its case do not count. Any other area code, such as a county's, comes back tidied, and anything else, such as a name, as given |
+| `bring_forward(counts)` | Moves counts by council to today's codes, adding up councils that merged. For counts such as people or households, never for rates. A missing count raises an error, so a merged council is never part-counted |
 | `local_authorities()` | Today's councils across the UK: each code and its name |
 | `code_changes()` | Every retired council code, with its name, the code that took its place and the day it did |
 | `CODES_YEAR` | The year of ONS's council codes that today's codes are: 2025. The codes have not changed since |
@@ -2271,8 +2271,11 @@ maintainer then runs:
 uv run python -m uk_open_data.areas._ingestion
 ```
 
-and commits the new table. To use a newer edition of the Code History
-Database, change its address at the top of `areas/_ingestion.py` first.
+and commits the new table. The script reads ONS's newest list of council
+codes by itself, but the changes come from one edition of the Code History
+Database: when ONS publishes a newer one, change `CHD_ITEM` and `CHD_EDITION`
+at the top of `areas/_ingestion.py` first. The weekly check also fails when
+the edition the table names is no longer published.
 
 **Licensing:** Office for National Statistics, Open Government Licence v3.0.
 `list_datasets()` lists it as `ons-code-history`.
