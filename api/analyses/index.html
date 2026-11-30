@@ -2420,7 +2420,14 @@ turned into a function.</p>
 </tbody>
 </table>
 <p>Postcodes are placed as in the first analysis: on your machine when the postcode
-table is installed, and with postcodes.io otherwise.</p>
+table is installed, and with postcodes.io otherwise. Both give each postcode's
+local authority by today's code, but the census figures are for the local
+authorities of 2023. Barnsley and Sheffield took new codes when their boundary
+changed in April 2024, so a postcode in either is counted under its 2023 code
+(<code>E08000016</code> and <code>E08000019</code>). Their 2024 codes (<code>E08000038</code> and <code>E08000039</code>)
+are taken as the 2023 ones too, where you give a local authority by code or
+name the area you serve. The same goes for provision gap and for who we are
+missing.</p>
 <p>The analysis loads a count of <strong>people in need</strong> in every local authority from
 <a href="../ons/">Nomis</a>, divides the people you helped in each one by it, and lists
 the high-need local authorities where you reach the fewest people per 100 in
