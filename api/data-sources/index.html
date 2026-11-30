@@ -901,6 +901,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../connectivity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Transport connectivity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../analyses/" class="md-nav__link">
         
   
@@ -1307,6 +1335,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#dft-transport-connectivity-metric" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DfT transport connectivity metric
+      
+    </span>
+  </a>
   
 </li>
       
@@ -2090,6 +2129,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#dft-transport-connectivity-metric" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DfT transport connectivity metric
+      
+    </span>
+  </a>
   
 </li>
       
@@ -2910,6 +2960,48 @@ column names are mapped to KindTech's conventions (<code>lsoa</code> → <code>g
 <a href="https://creativecommons.org/licenses/by/4.0/">Creative Commons Attribution 4.0</a>
 — <strong>attribute mySociety</strong> when redistributing. The underlying national indices
 are Open Government Licence v3.0; the composite code is MIT licensed.</p>
+<hr />
+<h2 id="dft-transport-connectivity-metric">DfT transport connectivity metric</h2>
+<p>The Department for Transport publishes the
+<a href="https://www.gov.uk/government/publications/transport-connectivity-metric">transport connectivity metric</a>
+as one OpenDocument spreadsheet, with no API.</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>File</td>
+<td><code>connectivity_metrics_2025.ods</code>, 68 MB, on <code>assets.publishing.service.gov.uk</code></td>
+</tr>
+<tr>
+<td>Sheets</td>
+<td><code>Metadata</code>, then scores by <code>OA</code>, <code>LSOA</code>, <code>LAD</code> and <code>RGN</code></td>
+</tr>
+<tr>
+<td>Sheet read</td>
+<td><code>LSOA</code>: two lines of title, the header on the third row, then 35,672 rows</td>
+</tr>
+<tr>
+<td>Key column</td>
+<td><code>LSOA21CD</code>, 2021 codes, renamed <code>geography_code</code></td>
+</tr>
+<tr>
+<td>Scores</td>
+<td>35 columns named <code>Purpose (mode)</code>, plus a last column <code>Overall</code></td>
+</tr>
+</tbody>
+</table>
+<p>The address changes with each edition, so a new edition means a new constant in
+<code>connectivity/api.py</code>. The <code>LAD</code> sheet names the councils of 2022 and has no
+codes, so it is not read. Reading the file takes a few seconds, so
+<code>download_connectivity()</code> keeps the neighbourhood scores as a JSON file in the
+data folder, and <code>load_connectivity()</code> reads that from then on.</p>
+<p><strong>Licensing:</strong> Open Government Licence v3.0, as for all gov.uk content. The
+file's metadata says <code>license: TBA</code>.</p>
 <hr />
 <h2 id="dataset-aliases">Dataset Aliases</h2>
 <p>Instead of remembering NOMIS dataset IDs like <code>NM_2002_1</code>, you can use

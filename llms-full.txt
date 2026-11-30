@@ -992,6 +992,18 @@ from uk_open_data.imd import load_imd
 imd = load_imd(nation="England")  # official IoD 2025; join on `geography_code`
 ```
 
+### [Transport connectivity](connectivity.md) — `uk_open_data.connectivity`
+
+Load the Department for Transport's connectivity scores for every neighbourhood
+in England and Wales: how easily people there can reach work, education,
+healthcare and shops, by walking, cycling, public transport and driving.
+
+```python
+from uk_open_data.connectivity import load_connectivity
+
+scores = load_connectivity()  # join on `geography_code`
+```
+
 ### [Analyses](analyses.md) — `uk_open_data.analyses`
 
 Ask a question of your own data. An analysis joins your table to open data and
@@ -2313,6 +2325,85 @@ The summary holds totals only, with small counts hidden. Your rows stay on your
 machine.
 
 
+## Transport connectivity
+
+# Transport connectivity
+
+The `uk_open_data.connectivity` module loads the Department for Transport's
+[transport connectivity metric](https://www.gov.uk/government/publications/transport-connectivity-metric):
+how easily people in each neighbourhood of England and Wales can reach the
+places they need, by walking, cycling, public transport and driving.
+
+A score runs from 0 (least connected) to 100 (most). DfT works it out from
+journey times on the real networks and timetables, the destinations within
+reach and how far people are willing to travel to each kind. It measures the
+chance to travel, not the trips people make.
+
+## `load_connectivity()`
+
+```python
+from uk_open_data.connectivity import load_connectivity
+
+scores = load_connectivity()
+scores[["geography_code", "public_transport_overall", "all_modes_overall"]]
+```
+
+It returns one row per 2021 neighbourhood (Lower layer Super Output Area):
+35,672 rows, 33,755 in England and 1,917 in Wales. `geography_code` joins to
+[boundaries](geo.md), [statistics](ons.md) and the [deprivation index](imd.md).
+The table is pandas or polars, whichever you have.
+
+Each other column is one score, named mode first, then purpose:
+
+| Mode | Purposes |
+|---|---|
+| `walking_`, `cycling_`, `driving_` | `employment`, `education`, `healthcare`, `leisure_and_community`, `shopping`, `residential`, `overall` |
+| `public_transport_` | the same, except that DfT calls work `business` |
+| `all_modes_` | the same purposes, for every mode together. `all_modes_overall` is DfT's single overall score |
+
+`residential` is travel to other homes, to see people. DfT's notes say to
+compare a score with the same score elsewhere, and not one mode with another.
+
+## Keeping the scores on this machine
+
+The published file is 68 MB, so fetching it on every run is slow. Keep the
+scores once, when a server is built:
+
+```python
+from uk_open_data.connectivity import download_connectivity
+
+download_connectivity()
+```
+
+From then on `load_connectivity()` reads the copy, from the data folder beside
+the postcode table (see [Postcodes](postcodes.md)), and uses no network.
+
+## What is left out
+
+The file also holds scores for 2021 output areas, for local authorities and for
+regions. The local authority scores are for the councils of 2022, and are given
+by name with no code, so they do not join to today's councils. The loader reads
+only the neighbourhood scores. The output area scores could be added the same
+way if someone needs them.
+
+## The source and how to credit it
+
+| | |
+|---|---|
+| Publisher | Department for Transport |
+| Edition | 2025, for journeys in October to December 2024. DfT calls it experimental statistics, and plans a yearly update |
+| Licence | [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/), as for everything on gov.uk |
+| Credit | Source: Department for Transport, transport connectivity metric 2025. Contains public sector information licensed under the Open Government Licence v3.0. |
+
+The file's own metadata says `license: TBA`. That sets no other terms, so the
+package uses the licence gov.uk publishes it under.
+
+The loader fails with a `ValueError` naming the connectivity metric if the file
+loses the sheet or the columns it reads, or gains a score it does not know.
+`list_datasets()` lists it as `dft-connectivity-2025`, and a weekly check fetches
+it to make sure it still answers.
+
+
 ## Connector for chat assistants
 
 # Connector for chat assistants
@@ -3063,6 +3154,31 @@ are Open Government Licence v3.0; the composite code is MIT licensed.
 
 ---
 
+## DfT transport connectivity metric
+
+The Department for Transport publishes the
+[transport connectivity metric](https://www.gov.uk/government/publications/transport-connectivity-metric)
+as one OpenDocument spreadsheet, with no API.
+
+| Item | Value |
+|---|---|
+| File | `connectivity_metrics_2025.ods`, 68 MB, on `assets.publishing.service.gov.uk` |
+| Sheets | `Metadata`, then scores by `OA`, `LSOA`, `LAD` and `RGN` |
+| Sheet read | `LSOA`: two lines of title, the header on the third row, then 35,672 rows |
+| Key column | `LSOA21CD`, 2021 codes, renamed `geography_code` |
+| Scores | 35 columns named `Purpose (mode)`, plus a last column `Overall` |
+
+The address changes with each edition, so a new edition means a new constant in
+`connectivity/api.py`. The `LAD` sheet names the councils of 2022 and has no
+codes, so it is not read. Reading the file takes a few seconds, so
+`download_connectivity()` keeps the neighbourhood scores as a JSON file in the
+data folder, and `load_connectivity()` reads that from then on.
+
+**Licensing:** Open Government Licence v3.0, as for all gov.uk content. The
+file's metadata says `license: TBA`.
+
+---
+
 ## Dataset Aliases
 
 Instead of remembering NOMIS dataset IDs like `NM_2002_1`, you can use
@@ -3401,6 +3517,7 @@ Open Geography Portal.
 | [Welsh Index of Multiple Deprivation 2019](https://www.gov.wales/sites/default/files/statistics-and-research/2022-02/welsh-index-multiple-deprivation-2019-index-and-domain-ranks-by-small-area.ods) | `wimd-2019` | Welsh Government | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2011) | Wales | Open Government Licence v3.0 | Loader only |
 | [Scottish Index of Multiple Deprivation 2020](https://www.gov.scot/binaries/content/documents/govscot/publications/statistics/2020/01/scottish-index-of-multiple-deprivation-2020-ranks-and-domain-ranks/documents/scottish-index-of-multiple-deprivation-2020-ranks-and-domain-ranks/scottish-index-of-multiple-deprivation-2020-ranks-and-domain-ranks/govscot%3Adocument/SIMD%2B2020v2%2B-%2Branks.xlsx) | `simd-2020` | Scottish Government | [people](https://www.data.gov.uk/collections/people) | Data zones (2011) | Scotland | Open Government Licence v3.0 | Loader only |
 | [Northern Ireland Multiple Deprivation Measure 2017](https://admin.opendatani.gov.uk/dataset/e202fde9-7f0b-4d88-8711-e18a8817cff8/resource/60f31f62-53e7-424c-8fb5-d3b1c66ea277/download/nimdm2017-soa.csv) | `nimdm-2017` | Northern Ireland Statistics and Research Agency | [people](https://www.data.gov.uk/collections/people) | Super output areas (2001) | Northern Ireland | Open Government Licence v3.0 | Loader only |
+| [Transport connectivity metric](https://www.gov.uk/government/publications/transport-connectivity-metric) | `dft-connectivity-2025` | Department for Transport | [transport](https://www.data.gov.uk/collections/transport) | Lower layer Super Output Areas (2021) | England and Wales | Open Government Licence v3.0 | Loader only |
 <!-- datasets:end -->
 
 "Nations" are the nations the package reads a dataset for. "Loader only" means a

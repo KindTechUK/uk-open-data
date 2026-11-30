@@ -396,6 +396,31 @@ are Open Government Licence v3.0; the composite code is MIT licensed.
 
 ---
 
+## DfT transport connectivity metric
+
+The Department for Transport publishes the
+[transport connectivity metric](https://www.gov.uk/government/publications/transport-connectivity-metric)
+as one OpenDocument spreadsheet, with no API.
+
+| Item | Value |
+|---|---|
+| File | `connectivity_metrics_2025.ods`, 68 MB, on `assets.publishing.service.gov.uk` |
+| Sheets | `Metadata`, then scores by `OA`, `LSOA`, `LAD` and `RGN` |
+| Sheet read | `LSOA`: two lines of title, the header on the third row, then 35,672 rows |
+| Key column | `LSOA21CD`, 2021 codes, renamed `geography_code` |
+| Scores | 35 columns named `Purpose (mode)`, plus a last column `Overall` |
+
+The address changes with each edition, so a new edition means a new constant in
+`connectivity/api.py`. The `LAD` sheet names the councils of 2022 and has no
+codes, so it is not read. Reading the file takes a few seconds, so
+`download_connectivity()` keeps the neighbourhood scores as a JSON file in the
+data folder, and `load_connectivity()` reads that from then on.
+
+**Licensing:** Open Government Licence v3.0, as for all gov.uk content. The
+file's metadata says `license: TBA`.
+
+---
+
 ## Dataset Aliases
 
 Instead of remembering NOMIS dataset IDs like `NM_2002_1`, you can use
