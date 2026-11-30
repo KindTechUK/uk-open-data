@@ -168,9 +168,10 @@ INFO = AnalysisInfo(
                 "The people to set your provision against: one of "
                 "the measures listed, or a table Nomis publishes by local "
                 "authority. A table is given by its Nomis id, what it counts "
-                "and the categories to add up."
+                "and the categories to add up. It must be given, because the "
+                "places listed depend on it."
             ),
-            default=RESIDENTS.id,
+            default=None,
             choices=tuple(
                 OptionChoice(measure.id, measure.label) for measure in MEASURES.values()
             ),
@@ -266,7 +267,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     """Run the analysis. Use :func:`uk_open_data.analyses.run_analysis` to call it."""
     options = analysis_input.options
     top = read_top(options)
-    measure = read_measure(options.get("need"))
+    measure = _measure(options)
     mode = analysis_input.mode.name
     trail = Trail()
     authorities = load_need(measure, trail)
@@ -330,6 +331,24 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
 
 
 # --- reading the input -----------------------------------------------------
+
+
+def _measure(options: dict[str, Any]) -> Measure:
+    """Read the need, which the person must give.
+
+    Every resident is not a need, and the places listed depend on the need,
+    so the analysis does not choose one for them.
+    """
+    wanted = options.get("need")
+    if wanted is None:
+        *first, last = [measure.label for measure in MEASURES.values()]
+        msg = (
+            f"Fill in {said('need')}: {'; '.join(first)}; or {last}. The places "
+            "listed depend on who your provision is for, so the analysis does "
+            "not choose for you."
+        )
+        raise AnalysisInputError(msg, option="need")
+    return read_measure(wanted)
 
 
 def _amount(raw: Any) -> float | None:
@@ -687,8 +706,9 @@ def _how_listed(words: NeedWords) -> str:
 def _map_spec(words: NeedWords, rows: list[_Row]) -> MapSpec:
     """Describe the map of need and provision, in the words for the measure.
 
-    Each note says how few places were grouped, when there are fewer than
-    the key has groups.
+    The map opens on its first layer, provision, which is what the analysis
+    is about. Each note says how few places were grouped, when there are
+    fewer than the key has groups.
     """
     provided = sum(row.provision_band != NO_PROVISION for row in rows)
     return MapSpec(
@@ -698,17 +718,6 @@ def _map_spec(words: NeedWords, rows: list[_Row]) -> MapSpec:
         table="by_local_authority",
         code_column="geography_code",
         layers=(
-            MapLayer(
-                id="need",
-                label=sentence_case(words.noun),
-                value_column="need_band",
-                kind="ordinal",
-                note=(
-                    f"Local authorities in five equal groups by {words.noun}."
-                    f"{few_in_need_bands(len(rows))}"
-                ),
-                categories=NEED_BANDS,
-            ),
             MapLayer(
                 id="provision",
                 label=f"Provision per 1,000 {words.noun}",
@@ -720,6 +729,17 @@ def _map_spec(words: NeedWords, rows: list[_Row]) -> MapSpec:
                     "nothing." + few_places(provided, len(PROVISION_BANDS) - 1)
                 ),
                 categories=PROVISION_BANDS,
+            ),
+            MapLayer(
+                id="need",
+                label=sentence_case(words.noun),
+                value_column="need_band",
+                kind="ordinal",
+                note=(
+                    f"Local authorities in five equal groups by {words.noun}."
+                    f"{few_in_need_bands(len(rows))}"
+                ),
+                categories=NEED_BANDS,
             ),
         ),
     )

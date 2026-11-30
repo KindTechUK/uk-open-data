@@ -23,6 +23,8 @@ COUNTS = [
     {"lsoa_code": "E01000001", "count": 12},
     {"lsoa_code": "E01000002", "count": 30},
 ]
+# The provision gap analysis has no need of its own, so a run names one.
+RESIDENTS = {"need": "residents"}
 
 
 @pytest.mark.usefixtures("analysis_engine")
@@ -442,7 +444,9 @@ class TestCountsThatWouldBeHidden:
         need_reach.keep_need_figures("residents", fakes.NEED, "invented for a test.")
 
         answer = run_analysis_on_counts(
-            "provision-gap", [{"local_authority": "Lewisham", "volume": 2}]
+            "provision-gap",
+            [{"local_authority": "Lewisham", "volume": 2}],
+            options=RESIDENTS,
         )
 
         assert answer["status"] == "ok"
@@ -716,7 +720,7 @@ class TestWithTheFourthAnalysis:
         assert answer["analyses"][0]["id"] == "provision-gap"
 
     def test_runs_on_volumes_by_local_authority(self) -> None:
-        answer = run_analysis_on_counts("provision-gap", VOLUMES)
+        answer = run_analysis_on_counts("provision-gap", VOLUMES, options=RESIDENTS)
 
         result = answer["result"]
         figures = {figure["id"]: figure["value"] for figure in result["figures"]}
@@ -727,7 +731,7 @@ class TestWithTheFourthAnalysis:
         assert figures["areas_without_provision"] == 14
 
     def test_lists_the_places_to_look_at_and_leaves_out_the_detail(self) -> None:
-        answer = run_analysis_on_counts("provision-gap", VOLUMES)
+        answer = run_analysis_on_counts("provision-gap", VOLUMES, options=RESIDENTS)
 
         tables = {table["id"]: table for table in answer["result"]["tables"]}
         first = tables["priority_areas"]["rows"][0]
@@ -739,14 +743,17 @@ class TestWithTheFourthAnalysis:
     def test_a_volume_given_as_text_gives_the_same_answer(self, volume: str) -> None:
         as_text = [{"local_authority": "Lewisham", "volume": volume}, VOLUMES[1]]
 
-        answer = run_analysis_on_counts("provision-gap", as_text)
+        answer = run_analysis_on_counts("provision-gap", as_text, options=RESIDENTS)
 
-        assert answer == run_analysis_on_counts("provision-gap", VOLUMES)
+        assert answer["status"] == "ok"
+        assert answer == run_analysis_on_counts(
+            "provision-gap", VOLUMES, options=RESIDENTS
+        )
 
     def test_a_volume_that_is_not_a_number_is_counted_and_not_repeated(self) -> None:
         rows = [*VOLUMES, {"local_authority": "Lewisham", "volume": "a lot of hours"}]
 
-        answer = run_analysis_on_counts("provision-gap", rows)
+        answer = run_analysis_on_counts("provision-gap", rows, options=RESIDENTS)
 
         assert answer["status"] == "input_problem"
         assert answer["problems"][0].startswith("1 row had provision that")
@@ -770,13 +777,15 @@ class TestWithTheFourthAnalysis:
     def test_a_postcode_given_as_a_place_does_not_come_back(self) -> None:
         rows = [*VOLUMES, {"local_authority": "ZZ99 9KC", "volume": 7}]
 
-        answer = run_analysis_on_counts("provision-gap", rows)
+        answer = run_analysis_on_counts("provision-gap", rows, options=RESIDENTS)
 
         assert answer["status"] == "ok"
         assert "ZZ99" not in json.dumps(answer)
 
     def test_an_option_out_of_range_is_an_input_problem(self) -> None:
-        answer = run_analysis_on_counts("provision-gap", VOLUMES, options={"top": 99})
+        answer = run_analysis_on_counts(
+            "provision-gap", VOLUMES, options={**RESIDENTS, "top": 99}
+        )
 
         assert answer["status"] == "input_problem"
         assert "'Places listed'" in answer["problems"][0]
@@ -806,7 +815,7 @@ def test_find_analysis_names_the_fifth_analysis_as_one_that_needs_rows() -> None
         # The need figures are fetched in the shared need module.
         (_need, "need-reach", COUNCIL_COUNTS, None),
         (who_we_miss, "who-we-miss", GROUP_COUNTS, CATCHMENT),
-        (_need, "provision-gap", VOLUMES, None),
+        (_need, "provision-gap", VOLUMES, RESIDENTS),
     ],
 )
 def test_says_when_a_data_source_cannot_be_reached(

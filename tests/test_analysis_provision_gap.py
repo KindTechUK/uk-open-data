@@ -88,8 +88,15 @@ def _volumes(**sessions: float) -> list[dict]:
 SPREAD = _volumes(Lewisham=90, Greenwich=40, Adur=10, Manchester=20)
 
 
+# The analysis has no need of its own, so every run names one. Most tests set
+# provision against the people who live in each place.
+RESIDENTS = {"need": "residents"}
+
+
 def _run(rows, options=None, columns=COLUMNS):
-    return run_analysis(ANALYSIS_ID, rows, columns=columns, options=options)
+    """Run with residents as the need, unless the test names another."""
+    chosen = {**RESIDENTS, **(options or {})}
+    return run_analysis(ANALYSIS_ID, rows, columns=columns, options=chosen)
 
 
 def _names(table) -> list[str]:
@@ -128,7 +135,7 @@ def test_analysis_is_described():
 
 def test_needs_can_be_picked_from_a_list():
     need = next(o for o in describe_analysis(ANALYSIS_ID).options if o.name == "need")
-    assert need.default == "residents"
+    assert need.default is None
     assert [choice.value for choice in need.choices] == [
         "unemployed",
         "unemployed_women",
@@ -159,8 +166,8 @@ def test_figures_from_area_volumes(nomis):
     }
 
 
-def test_the_default_need_is_everyone_who_lives_there(nomis):
-    result = _run(SPREAD)
+def test_residents_are_everyone_who_lives_there(nomis):
+    result = _run(SPREAD, options=RESIDENTS)
     dataset, query = nomis.asked[0]
     assert dataset == "NM_2028_1"
     assert query["c_sex"] == 0
@@ -186,6 +193,25 @@ def test_kept_need_figures_are_used_and_nothing_is_fetched(nomis):
     assert result.sources[0].edition.endswith("invented for a test.")
 
 
+def test_need_must_be_chosen(nomis):
+    # Every resident is not a need, and the places listed depend on the need,
+    # so the analysis asks for it and fetches nothing until it has it.
+    with pytest.raises(AnalysisInputError) as caught:
+        run_analysis(ANALYSIS_ID, SPREAD, columns=COLUMNS)
+    assert caught.value.option == "need"
+    message = str(caught.value)
+    assert message == (
+        "Fill in 'People you are trying to reach': Unemployed people aged 16 "
+        "to 64, not counting full-time students; Unemployed women aged 16 to "
+        "64, not counting full-time students; Unemployed men aged 16 to 64, "
+        "not counting full-time students; or Residents of every age. The "
+        "places listed depend on who your provision is for, so the analysis "
+        "does not choose for you."
+    )
+    assert not [row["Area"] for row in SPREAD if row["Area"] in message]
+    assert nomis.asked == []
+
+
 @pytest.mark.parametrize("need", ["everyone", 7, None, {"dataset": "NM_1_1"}])
 def test_bad_need_is_rejected(nomis, need):
     with pytest.raises(
@@ -200,8 +226,7 @@ def test_bad_need_is_rejected(nomis, need):
 
 def test_answer_says_where_need_is_high_and_provision_is_thin(nomis):
     result = _run(SPREAD)
-    # The default sets provision against every resident, which is not a
-    # need, so the sentence does not call it one.
+    # Every resident is not a need, so the sentence does not call them one.
     assert result.answer == (
         "83.5% of residents live in the 4 local authorities with the most "
         "residents, and 68.8% of your provision is there. The places to look "
@@ -218,8 +243,8 @@ def test_answer_says_where_need_is_high_and_provision_is_thin(nomis):
 
 
 def test_labels_follow_the_measure(nomis):
-    # The default sets provision against every resident, so no label, heading,
-    # title or chart calls it a need.
+    # Every resident is not a need, so no label, heading, title or chart calls
+    # them one.
     result = _run(SPREAD)
     labels = {figure.id: figure.label for figure in result.figures}
     assert labels["share_of_need_in_high_need_areas"] == (
@@ -248,10 +273,10 @@ def test_labels_follow_the_measure(nomis):
         "Provision per 1,000 residents in the places listed",
     ]
     layers = [layer.label for layer in result.map.layers]
-    assert layers == ["Residents", "Provision per 1,000 residents"]
+    assert layers == ["Provision per 1,000 residents", "Residents"]
     assert result.map.title == "Residents and provision, by local authority"
     read = [*labels.values(), table.title, *table.headings.values(), *charts]
-    read += [*layers, result.map.title, result.map.layers[0].note]
+    read += [*layers, result.map.title, result.map.layers[1].note]
     assert not [text for text in read if "need" in text.lower()]
     assert not any("high need" in caveat for caveat in result.caveats)
     # The working, the check and the source follow the measure too.
@@ -595,9 +620,9 @@ def test_map_is_described_by_local_authority(nomis):
     spec = result.map
     assert (spec.geography_type, spec.geography_year) == ("LAD", 2023)
     assert spec.table == "by_local_authority"
-    assert [layer.id for layer in spec.layers] == ["need", "provision"]
-    assert spec.layers[0].categories == NEED_BANDS
-    assert spec.layers[1].categories == PROVISION_BANDS
+    assert [layer.id for layer in spec.layers] == ["provision", "need"]
+    assert spec.layers[0].categories == PROVISION_BANDS
+    assert spec.layers[1].categories == NEED_BANDS
     table = result.table(spec.table)
     assert table.detail is True
     rows = _by_name(table)
@@ -618,10 +643,10 @@ def test_map_is_described_by_local_authority(nomis):
 
 def test_map_says_so_when_few_places_have_provision(nomis):
     two = _run(_volumes(Lewisham=90, Greenwich=40)).map
-    assert "fewer places" not in two.layers[0].note
-    assert two.layers[1].note.endswith(FEW_PLACES)
+    assert "fewer places" not in two.layers[1].note
+    assert two.layers[0].note.endswith(FEW_PLACES)
     one = _run(_volumes(Lewisham=90)).map
-    assert one.layers[1].note.endswith(ONE_PLACE)
+    assert one.layers[0].note.endswith(ONE_PLACE)
 
 
 def _square(number: int, code: str) -> dict:
@@ -733,6 +758,8 @@ def test_command_line_runs_the_analysis(nomis, tmp_path, capsys):
             "volume=Sessions",
             "--option",
             'catchment=["Lewisham", "Greenwich", "Adur"]',
+            "--option",
+            "need=residents",
             "--json",
         ]
     )
@@ -746,7 +773,8 @@ def test_command_line_report_does_not_say_counts_are_hidden(nomis, tmp_path, cap
     path = tmp_path / "volumes.csv"
     path.write_text("Area,Sessions\nLewisham,90\nGreenwich,40\n", encoding="utf-8")
     columns = ["--column", "local_authority=Area", "--column", "volume=Sessions"]
-    assert main(["analysis", "run", ANALYSIS_ID, str(path), *columns]) == EXIT_OK
+    need = ["--option", "need=residents"]
+    assert main(["analysis", "run", ANALYSIS_ID, str(path), *columns, *need]) == EXIT_OK
     report = capsys.readouterr().out
     assert "are hidden" not in report
     assert "hides no count" in report

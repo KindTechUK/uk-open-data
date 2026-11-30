@@ -157,6 +157,7 @@ CASES: dict[str, list[tuple[dict[str, Any], list[str]]]] = {
                     {"local_authority": POSTCODE, "volume": 12},
                     {"local_authority": PERSON, "volume": 9},
                 ],
+                "options": {"need": "residents"},
             },
             [POSTCODE, PERSON],
         ),
@@ -168,6 +169,7 @@ CASES: dict[str, list[tuple[dict[str, Any], list[str]]]] = {
                     {"local_authority": COUNCIL, "volume": PERSON},
                     {"local_authority": COUNCIL, "volume": POSTCODE},
                 ],
+                "options": {"need": "residents"},
             },
             [POSTCODE, PERSON],
         ),
@@ -268,6 +270,7 @@ def test_good_calls_still_answer() -> None:
                     {"local_authority": COUNCIL, "volume": "1,200"},
                     {"local_authority": POSTCODE, "volume": 12},
                 ],
+                "options": {"need": "residents"},
             },
         )
     )
