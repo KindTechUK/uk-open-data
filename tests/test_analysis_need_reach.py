@@ -13,6 +13,7 @@ from collections.abc import Mapping
 
 import pandas as pd
 import pytest
+from connector_fakes import LAD_FIELD
 from working_checks import check_working, worked_out
 
 from uk_open_data.analyses import (
@@ -967,7 +968,8 @@ def test_bad_share_is_rejected(nomis, share):
 def test_a_wide_comparison_is_flagged_when_people_are_in_few_places():
     many = pd.DataFrame(
         {
-            "geography_code": [f"E0600{n:04d}" for n in range(30)],
+            # Codes no council has had, so none of them is moved.
+            "geography_code": [f"E0690{n:04d}" for n in range(30)],
             "geography_name": [f"Place {n}" for n in range(30)],
             "obs_value": [100 + n for n in range(30)],
         }
@@ -1062,7 +1064,8 @@ PLACED_BY_2025_CODES = {
     "S70 1VC": "E08000038",
     "LS1 1VC": "E08000035",
 }
-COUNTED_BY_2023_CODES = {"E08000019": 20, "E08000016": 10, "E08000035": 10}
+# The analyses compare in today's codes, so the census figures move forward.
+COUNTED_BY_TODAYS_CODES = {"E08000039": 20, "E08000038": 10, "E08000035": 10}
 
 
 def _install_table(tmp_path, places: dict[str, str]) -> None:
@@ -1103,7 +1106,7 @@ def test_postcodes_in_councils_whose_code_changed_in_2025_are_counted(
 
     rows = result.table("by_local_authority").rows
     assert {row["geography_code"]: row["people"] for row in rows} == (
-        COUNTED_BY_2023_CODES
+        COUNTED_BY_TODAYS_CODES
     )
 
 
@@ -1121,7 +1124,7 @@ def test_councils_given_by_their_2025_codes_are_counted():
 
     by_code = result.table("by_local_authority").rows
     assert {row["geography_code"]: row["people"] for row in by_code} == (
-        COUNTED_BY_2023_CODES
+        COUNTED_BY_TODAYS_CODES
     )
 
 
@@ -1167,7 +1170,7 @@ def test_map_is_described_by_local_authority(nomis):
         _counts(Lewisham=60, Greenwich=30, Adur=10, Cardiff=3, Manchester=4)
     )
     spec = result.map
-    assert (spec.geography_type, spec.geography_year) == ("LAD", 2023)
+    assert (spec.geography_type, spec.geography_year) == ("LAD", 2025)
     assert spec.table == "by_local_authority"
     assert [layer.id for layer in spec.layers] == ["need", "reach"]
     assert spec.layers[0].categories == NEED_BANDS
@@ -1213,7 +1216,7 @@ def _square(number: int, code: str) -> dict:
     ]
     return {
         "type": "Feature",
-        "properties": {"LAD23CD": code},
+        "properties": {LAD_FIELD: code},
         "geometry": {"type": "Polygon", "coordinates": [ring]},
     }
 
@@ -1386,7 +1389,7 @@ def test_map_of_a_few_authorities_is_fetched_in_fine_detail(nomis):
 
     def service(geography_type, **wanted):
         asked.append(wanted)
-        codes = wanted.get("LAD23CD", list(squares))
+        codes = wanted.get(LAD_FIELD, list(squares))
         return {"type": "FeatureCollection", "features": [squares[c] for c in codes]}
 
     with mock.patch("uk_open_data.analyses.maps.load_geodata", service):
@@ -1396,18 +1399,18 @@ def test_map_of_a_few_authorities_is_fetched_in_fine_detail(nomis):
     # with detail finer than twenty metres left out, and so do the places
     # the picture shows beside them.
     assert (own["boundary_type"], own["simplify_m"]) == ("BFC", 20)
-    assert set(own["LAD23CD"]) == shaded
+    assert set(own[LAD_FIELD]) == shaded
     assert everywhere["boundary_type"] == "BSC"
-    assert "simplify_m" not in everywhere and "LAD23CD" not in everywhere
+    assert "simplify_m" not in everywhere and LAD_FIELD not in everywhere
     assert {(n["boundary_type"], n["simplify_m"]) for n in near} == {("BFC", 20)}
     # They are asked for ten at a time.
-    assert max(len(n["LAD23CD"]) for n in near) <= 10
+    assert max(len(n[LAD_FIELD]) for n in near) <= 10
     # A shaded place is never also one of the places around, and a map of
     # local authorities has no place that holds the others.
-    around = {f["properties"]["LAD23CD"] for f in boundaries["surroundings"]}
+    around = {f["properties"][LAD_FIELD] for f in boundaries["surroundings"]}
     assert around and not around & shaded
     # Those the picture does not show keep their 200 metre outlines.
-    fine = {code for n in near for code in n["LAD23CD"]}
+    fine = {code for n in near for code in n[LAD_FIELD]}
     assert fine and fine < around
     assert boundaries["focus"] == []
     svg = render_map(result, boundaries=boundaries)
@@ -1434,7 +1437,7 @@ def test_a_name_sits_beside_a_place_too_small_to_hold_it(nomis):
     codes = {row["geography_name"]: row["geography_code"] for row in rows}
     features = [_square(n, code) for n, code in enumerate(codes.values())]
     for feature in features:
-        if feature["properties"]["LAD23CD"] == codes["Adur"]:
+        if feature["properties"][LAD_FIELD] == codes["Adur"]:
             west, south = feature["geometry"]["coordinates"][0][0]
             feature["geometry"]["coordinates"][0] = [
                 [west, south],

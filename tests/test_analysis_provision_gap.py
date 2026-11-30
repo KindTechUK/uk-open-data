@@ -11,6 +11,7 @@ import xml.etree.ElementTree as ET
 
 import pandas as pd
 import pytest
+from connector_fakes import LAD_FIELD
 from working_checks import check_working
 
 from uk_open_data.analyses import (
@@ -491,7 +492,8 @@ def test_bad_catchment_is_rejected(nomis, catchment):
 
 
 def test_a_wide_comparison_is_flagged_when_provision_is_in_few_places():
-    many = [(f"E060000{n:02d}", f"Place {n}", 1000 + n) for n in range(60)]
+    # Codes no council has had, so none of them is moved.
+    many = [(f"E069000{n:02d}", f"Place {n}", 1000 + n) for n in range(60)]
     keep_need_figures("residents", many, "invented for a test.")
     flag = (
         "No area was given, so all 60 local authorities in England and Wales "
@@ -621,7 +623,7 @@ def test_provision_given_by_a_councils_2025_code_is_counted():
 
     by_code = result.table("by_local_authority").rows
     assert {row["geography_code"]: row["volume"] for row in by_code} == {
-        "E08000019": 30,
+        "E08000039": 30,
         "E08000035": 10,
     }
 
@@ -642,7 +644,7 @@ def test_no_postcode_reaches_the_result(nomis):
 def test_map_is_described_by_local_authority(nomis):
     result = _run(SPREAD)
     spec = result.map
-    assert (spec.geography_type, spec.geography_year) == ("LAD", 2023)
+    assert (spec.geography_type, spec.geography_year) == ("LAD", 2025)
     assert spec.table == "by_local_authority"
     assert [layer.id for layer in spec.layers] == ["provision", "need"]
     assert spec.layers[0].categories == PROVISION_BANDS
@@ -686,7 +688,7 @@ def _square(number: int, code: str) -> dict:
     ]
     return {
         "type": "Feature",
-        "properties": {"LAD23CD": code},
+        "properties": {LAD_FIELD: code},
         "geometry": {"type": "Polygon", "coordinates": [ring]},
     }
 

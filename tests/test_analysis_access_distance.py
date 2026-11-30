@@ -13,6 +13,7 @@ import xml.etree.ElementTree as ET
 import pandas as pd
 import pytest
 import requests
+from connector_fakes import LAD_FIELD
 from working_checks import check_working
 
 from uk_open_data.analyses import (
@@ -634,10 +635,10 @@ def _boundaries(*args, **kwargs) -> dict:
     """Boundary features as the ONS returns them, with one from Scotland."""
     rows = [*CENTRES, ("S12000036", 55.95, -3.19)]
     features = [
-        {"properties": {"LAD23CD": code, "LAT": latitude, "LONG": longitude}}
+        {"properties": {LAD_FIELD: code, "LAT": latitude, "LONG": longitude}}
         for code, latitude, longitude in rows
     ]
-    features.append({"properties": {"LAD23CD": "E06000002", "LAT": None}})
+    features.append({"properties": {LAD_FIELD: "E06000002", "LAT": None}})
     return {"type": "FeatureCollection", "features": features}
 
 
@@ -649,11 +650,11 @@ def test_centres_are_fetched_once_for_england_and_wales():
         second = _run()
     assert fetch.call_count == 1
     assert fetch.call_args.args == ("LAD",)
-    assert fetch.call_args.kwargs["year"] == "2023"
+    assert fetch.call_args.kwargs["year"] == "2025"
     assert first.figure("areas_compared").value == 8
     assert second.figure("farthest_distance_km").value == 475
     source = next(s for s in first.sources if s.id.startswith("ons-local-authority"))
-    assert source.edition == "December 2023"
+    assert source.edition == "December 2025"
     assert "Fetched from the ONS" in first.working[1].detail
 
 
@@ -792,7 +793,7 @@ def test_a_kept_file_that_cannot_be_read_is_an_input_error(kept):
 def test_map_is_described_by_local_authority(kept):
     result = _run()
     spec = result.map
-    assert (spec.geography_type, spec.geography_year) == ("LAD", 2023)
+    assert (spec.geography_type, spec.geography_year) == ("LAD", 2025)
     assert spec.table == "by_local_authority"
     assert [layer.id for layer in spec.layers] == ["distance", "need"]
     assert spec.layers[0].categories == DISTANCE_BANDS
@@ -836,7 +837,7 @@ def _square(number: int, code: str) -> dict:
     ]
     return {
         "type": "Feature",
-        "properties": {"LAD23CD": code},
+        "properties": {LAD_FIELD: code},
         "geometry": {"type": "Polygon", "coordinates": [ring]},
     }
 

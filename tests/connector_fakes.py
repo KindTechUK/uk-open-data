@@ -15,6 +15,11 @@ import pandas as pd
 from uk_open_data._mapping import geo_code_field
 from uk_open_data.analyses._deprivation import ENGLAND, WALES
 
+# The fields the boundary service names a council's code and name by, for
+# today's codes (those of 2025).
+LAD_FIELD = "LAD25CD"
+LAD_NAME_FIELD = "LAD25NM"
+
 # (LSOA code, LSOA name, LAD code, LAD name, rank, decile, residents)
 _AREAS = [
     ("E01000001", "Lewisham 001A", "E09000023", "Lewisham", 1, 1, 1500),

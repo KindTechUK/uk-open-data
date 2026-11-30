@@ -105,9 +105,10 @@ from uk_open_data.analyses._steps import (
     read_threshold,
     use_postcode_table,
 )
+from uk_open_data.areas import CODES_YEAR
 
 ANALYSIS_ID = "need-reach"
-ANALYSIS_VERSION = "0.2"
+ANALYSIS_VERSION = "0.3"
 KEY_FIGURES = (
     "share_of_people_in_high_need_areas",
     "share_of_need_in_high_need_areas",
@@ -862,7 +863,7 @@ def _map_spec(by_rate: bool, words: NeedWords, rows: list[_Row]) -> MapSpec:
     return MapSpec(
         title=f"{sentence_case(words.topic)} and reach, by local authority",
         geography_type="LAD",
-        geography_year=2023,
+        geography_year=CODES_YEAR,
         table="by_local_authority",
         code_column="geography_code",
         layers=(

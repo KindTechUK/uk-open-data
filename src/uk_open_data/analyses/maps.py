@@ -26,6 +26,8 @@ import requests
 
 from uk_open_data._mapping import geo_code_field
 from uk_open_data.analyses._model import AnalysisResult, MapLayer, MapSpec, Source
+from uk_open_data.analyses.sources import OUTLINES_MONTH
+from uk_open_data.areas import CODES_YEAR
 from uk_open_data.geo import load_geodata
 
 logger = logging.getLogger(__name__)
@@ -51,7 +53,6 @@ _FINE_BATCH = {"LSOA": 50, "LAD": 10}
 # fetched in fine detail when there are no more than this many: a picture
 # that holds more is drawn small, and 200 metres is less than a dot of it.
 AROUND_TYPE = "LAD"
-AROUND_YEAR = 2023
 _FINE_AROUND = 40
 # How wide a picture is when the caller does not say.
 _WIDTH = 720
@@ -275,6 +276,7 @@ def _batches(
             geojson = load_geodata(
                 geography_type,
                 year=str(year),
+                month=OUTLINES_MONTH,
                 coverage=_COVERAGE.get(geography_type, "UK"),
                 boundary_type=layer,
                 simplify_m=detail,
@@ -353,7 +355,7 @@ def _surroundings(
 
 def _fine_authorities(codes: list[str]) -> dict[str, dict[str, Any]]:
     """Fetch the fine outlines of some local authorities, by code."""
-    fetched = _outlines(AROUND_TYPE, AROUND_YEAR, codes, _DETAIL_M[AROUND_TYPE])
+    fetched = _outlines(AROUND_TYPE, CODES_YEAR, codes, _DETAIL_M[AROUND_TYPE])
     return {
         _property(feature.get("properties") or {}, "CD"): feature for feature in fetched
     }
@@ -379,7 +381,8 @@ def _every_authority() -> list[dict[str, Any]]:
             try:
                 every = load_geodata(
                     AROUND_TYPE,
-                    year=str(AROUND_YEAR),
+                    year=str(CODES_YEAR),
+                    month=OUTLINES_MONTH,
                     coverage="UK",
                     boundary_type=BOUNDARY_TYPE,
                 )

@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
@@ -70,6 +70,7 @@ from uk_open_data.analyses._steps import (
     before_rounding,
     find_postcodes,
     named_areas,
+    note_moved_codes,
     note_placed,
     percent,
     read_min_share,
@@ -83,10 +84,11 @@ from uk_open_data.analyses.sources import (
     kept_copy,
     nomis_table,
 )
+from uk_open_data.areas import local_authorities, retired, todays_codes
 from uk_open_data.ons import load_ons
 
 ANALYSIS_ID = "who-we-miss"
-ANALYSIS_VERSION = "0.1"
+ANALYSIS_VERSION = "0.2"
 # People matched to no group are left out of every share, so they are shown
 # beside the people who were matched.
 KEY_FIGURES = (
@@ -516,6 +518,7 @@ def _load_residents(characteristic: _Characteristic, trail: Trail) -> _Residents
             msg = f"The census figures could not be loaded from Nomis. {error}"
             raise AnalysisInputError(msg) from error
         where = "Fetched from Nomis."
+    residents, moved = _in_todays_codes(residents)
     trail.sources.append(source)
     trail.working.append(
         Step(
@@ -527,7 +530,35 @@ def _load_residents(characteristic: _Characteristic, trail: Trail) -> _Residents
             ),
         )
     )
+    note_moved_codes(trail, moved, "census figures")
     return residents
+
+
+def _in_todays_codes(residents: _Residents) -> tuple[_Residents, int]:
+    """Move residents given by older council codes to today's.
+
+    The residents of councils that merged are added up, group by group. Where
+    the figures also list a council under today's code, that one is used, so
+    nothing is counted twice.
+
+    Returns:
+        The residents under today's codes, and how many older codes they gave.
+    """
+    given = residents.counts
+    moved = sum(1 for code in given if retired(code))
+    if not moved:
+        return residents, 0
+    names = local_authorities()
+    counts: dict[str, tuple[float, ...]] = {}
+    named: dict[str, str] = {}
+    for code, today in todays_codes(given).items():
+        by_group = given[code]
+        before = counts.get(today, (0.0,) * len(by_group))
+        counts[today] = tuple(a + b for a, b in zip(before, by_group, strict=True))
+        named[today] = residents.names.get(today) or names.get(
+            today, residents.names[code]
+        )
+    return replace(residents, names=named, counts=counts), moved
 
 
 @lru_cache(maxsize=8)

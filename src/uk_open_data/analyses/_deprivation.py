@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any
 
 import narwhals as nw
@@ -23,6 +24,7 @@ from uk_open_data.analyses.sources import (
     WIMD_2025,
     kept_copy,
 )
+from uk_open_data.areas import current_code, local_authorities, retired
 from uk_open_data.imd import imd_path, kept_imd_note, load_imd
 from uk_open_data.imd.api import WALES_2025_DOMAINS
 
@@ -193,22 +195,38 @@ def load_index(index: Index) -> tuple[Any, str | None]:
 
 
 def areas_from(loaded: Any) -> dict[str, Area]:
-    """One record per neighbourhood, from an index as ``load_imd`` returns it."""
+    """One record per neighbourhood, from an index as ``load_imd`` returns it.
+
+    Each neighbourhood's local authority is given as it is today: see
+    :func:`todays_council`.
+    """
     frame = nw.from_native(loaded, eager_only=True)
     columns = [frame[name].to_list() for name in _COLUMNS]
-    return {
-        str(code): Area(
+    areas = {}
+    for code, name, lad_code, lad_name, decile, residents in zip(*columns, strict=True):
+        today, today_name = todays_council(str(lad_code), str(lad_name))
+        areas[str(code)] = Area(
             code=str(code),
             name=str(name),
-            lad_code=str(lad_code),
-            lad_name=str(lad_name),
+            lad_code=today,
+            lad_name=today_name,
             decile=int(decile),
             residents=0.0 if is_blank(residents) else float(residents),
         )
-        for code, name, lad_code, lad_name, decile, residents in zip(
-            *columns, strict=True
-        )
-    }
+    return areas
+
+
+@lru_cache(maxsize=1024)
+def todays_council(code: str, name: str) -> tuple[str, str]:
+    """A council's code and name today, for one an index gives by any year's code.
+
+    A council whose code moved takes today's name, so councils that merged
+    share one name.
+    """
+    if retired(code) is None:
+        return current_code(code), name
+    today = current_code(code)
+    return today, local_authorities().get(today, name)
 
 
 def name_key(name: str) -> str:

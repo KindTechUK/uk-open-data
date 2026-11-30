@@ -56,7 +56,7 @@ RESIDENTS = (
     ("E09000011", "Greenwich", 290000),
     ("E08000003", "Manchester", 550000),
     ("E06000014", "York", 200000),
-    # The census and the map outlines have Sheffield under its 2023 code.
+    # The census has Sheffield under its code before April 2025.
     ("E08000019", "Sheffield", 556000),
 )
 CENTRES = (
@@ -65,7 +65,8 @@ CENTRES = (
     ("E09000011", 51.47, 0.05),
     ("E08000003", 53.48, -2.24),
     ("E06000014", 53.96, -1.08),
-    ("E08000019", 53.38, -1.47),
+    # The centres are of today's councils, as the boundary service has them.
+    ("E08000039", 53.38, -1.47),
 )
 COUNCIL_COUNTS = [
     {"local_authority": "Lewisham", "count": 120},
@@ -176,7 +177,7 @@ def test_a_council_whose_code_changed_in_2025_joins_the_census() -> None:
     )
 
     codes = [row["geography_code"] for row in result.table("by_local_authority").rows]
-    assert "E08000019" in codes
+    assert "E08000039" in codes
     shading = next(choice for choice in result.choices if choice.id == "map_need")
     assert shading.value == "Households in need for each 1,000 residents"
 
