@@ -1847,9 +1847,9 @@
 <li><code>requests.RequestException</code> — If Nomis cannot be reached or answers with an error</li>
 <li><code>ImportError</code> — If neither pandas nor polars is installed</li>
 </ul>
-<div class="admonition warning">
-<p class="admonition-title">Row limit</p>
-<p>NOMIS returns a maximum of 25,000 rows per request. If your result has exactly 25,000 rows, it's likely truncated. Provide a NOMIS UID (<code>uid='0x...'</code>) to retrieve the full table.</p>
+<div class="admonition note">
+<p class="admonition-title">Large tables</p>
+<p>Nomis sends at most 25,000 rows per request, so <code>load_ons</code> asks again for the rest and returns the whole table. A table of every 2021 neighbourhood, about 35,700 rows, takes two requests. With a Nomis UID (<code>uid='0x...'</code>), Nomis sends it in one. To get fewer rows, pass <code>recordlimit</code> (and <code>recordoffset</code> to start further on); <code>load_ons</code> then sends the query once, as it is.</p>
 </div>
 <hr />
 <h3 id="list_tables"><code>list_tables()</code></h3>

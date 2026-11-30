@@ -3146,10 +3146,12 @@ standard SDMX-JSON from SDMX 2.1
 Authentication is free — create an account on nomisweb.co.uk and get a UID
 from "my account" > "web services".
 
-!!! warning "Cell limit"
-    The limit is 25,000 **cells** (not rows). If your result has exactly
-    25,000 rows, it's likely truncated. Pass a NOMIS UID to retrieve the
-    full table.
+!!! note "Cell limit"
+    A cell is one figure, which is one row of the CSV that `load_ons` reads.
+    Each row says how many rows the query has (`RECORD_COUNT`). Without a
+    UID, `load_ons` asks for the next 25,000 (`recordoffset`) until it has
+    them all. A query that sets `recordlimit`, or a negative `recordoffset`,
+    is sent once, as it is.
 
 ### Source annotations in the bulk listing
 
@@ -4295,8 +4297,8 @@ DataFrame (pandas or polars, depending on what's installed). If both are availab
 - `requests.RequestException` — If Nomis cannot be reached or answers with an error
 - `ImportError` — If neither pandas nor polars is installed
 
-!!! warning "Row limit"
-    NOMIS returns a maximum of 25,000 rows per request. If your result has exactly 25,000 rows, it's likely truncated. Provide a NOMIS UID (`uid='0x...'`) to retrieve the full table.
+!!! note "Large tables"
+    Nomis sends at most 25,000 rows per request, so `load_ons` asks again for the rest and returns the whole table. A table of every 2021 neighbourhood, about 35,700 rows, takes two requests. With a Nomis UID (`uid='0x...'`), Nomis sends it in one. To get fewer rows, pass `recordlimit` (and `recordoffset` to start further on); `load_ons` then sends the query once, as it is.
 
 ---
 

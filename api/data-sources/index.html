@@ -2694,11 +2694,13 @@ standard SDMX-JSON from SDMX 2.1
 </table>
 <p>Authentication is free — create an account on nomisweb.co.uk and get a UID
 from "my account" &gt; "web services".</p>
-<div class="admonition warning">
+<div class="admonition note">
 <p class="admonition-title">Cell limit</p>
-<p>The limit is 25,000 <strong>cells</strong> (not rows). If your result has exactly
-25,000 rows, it's likely truncated. Pass a NOMIS UID to retrieve the
-full table.</p>
+<p>A cell is one figure, which is one row of the CSV that <code>load_ons</code> reads.
+Each row says how many rows the query has (<code>RECORD_COUNT</code>). Without a
+UID, <code>load_ons</code> asks for the next 25,000 (<code>recordoffset</code>) until it has
+them all. A query that sets <code>recordlimit</code>, or a negative <code>recordoffset</code>,
+is sent once, as it is.</p>
 </div>
 <h3 id="source-annotations-in-the-bulk-listing">Source annotations in the bulk listing</h3>
 <p>The bulk listing (<code>dataset/def.sdmx.json</code>) includes source annotations
