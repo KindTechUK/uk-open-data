@@ -1587,7 +1587,7 @@ against the share of residents of the area you serve.
 | --- | --- | --- |
 | `suppress_below` | `5` | Counts above zero and below this are hidden |
 | `postcode_lookup` | `"auto"` | `"offline"` uses the table on your machine and fails without one, `"online"` uses postcodes.io, `"auto"` uses the table when it is installed |
-| `catchment` | worked out | A local authority name or code, a list of them in one nation, or `"England"` or `"Wales"`. The 2025 index lists Barnsley and Sheffield by the codes they took in 2025, and their 2023 codes, which the other analyses show, find them too |
+| `catchment` | worked out | A local authority name or code, a list of them in one nation, or `"England"` or `"Wales"`. A council's code from any year finds it, as in [need against reach](#need-against-reach) |
 | `catchment_min_share` | `0.05` | The share a local authority needs to join a worked-out area |
 
 ```python
@@ -1621,14 +1621,16 @@ It accepts two shapes of data:
 Postcodes are placed as in the first analysis: on your machine when the postcode
 table is installed, and with postcodes.io otherwise.
 
-**Councils whose code changed.** postcodes.io gives each postcode's local
-authority by today's code, and an installed table by the codes of its edition,
-but the figures these analyses compare are for the local authorities of 2023.
-Barnsley and Sheffield took new codes when their boundary changed in April 2025
-(`E08000038` and `E08000039`). So a postcode in either is counted under its 2023
-code (`E08000016` and `E08000019`), and a 2025 code you give for a local
-authority, or in the area you serve, is taken as the 2023 one. Results show the
-2023 codes.
+**Councils whose code changed.** The analyses compare places in today's
+council codes, those of 2025: see [Council codes](areas.md). Figures given by
+an older code are moved to today's, and councils that merged are added up. The
+2021 Census tables are published for the councils of 2023, so Barnsley's and
+Sheffield's figures move to the codes they took on 1 April 2025 (`E08000038`
+and `E08000039`). A council you give by an older code or name, in your data
+or in the area you serve, is taken as today's: Allerdale counts as Cumberland.
+A council that any older part has no figure for is left out whole, never
+part-counted. When the figures compared move, the working says which and the result cites
+ONS's Code History Database.
 
 The analysis loads a count of **people in need** in every local authority, from
 [Nomis](ons.md) or from [MHCLG's homelessness tables](homelessness.md), divides
@@ -1676,8 +1678,7 @@ quarter MHCLG has published, and the result cites the quarter. A council that
 sent MHCLG no figures for the quarter, or whose figure MHCLG held back, is left
 out of the comparison, never counted as none, and the result names those
 councils in a warning. Naming one in `catchment` is an input problem that says
-so. Barnsley and Sheffield, whose codes changed in 2025, take their 2023 codes,
-as the census figures and the maps have them.
+so.
 
 The need figures are public. They are fetched once for each need and then kept
 in memory for as long as the program runs;
@@ -1921,7 +1922,7 @@ group against the share of residents.
 | `postcode_lookup` | `"auto"` | As for the first analysis |
 | `characteristic` | `"ethnic_group"` | What the group column holds |
 | `groups` | none | Your label to census group, for labels the wording does not settle |
-| `catchment` | worked out from postcodes | A local authority name or code, a list of them, or `"England"`, `"Wales"` or `"England and Wales"`. Needed when there are no postcodes. Barnsley's and Sheffield's 2025 codes are taken as their 2023 ones, as in [need against reach](#need-against-reach) |
+| `catchment` | worked out from postcodes | A local authority name or code, a list of them, or `"England"`, `"Wales"` or `"England and Wales"`. Needed when there are no postcodes. A council's code or name from any year is taken as today's, as in [need against reach](#need-against-reach) |
 | `catchment_min_share` | `0.05` | The share a local authority needs to join a worked-out area |
 | `under_represented_below` | `0.8` | A group is under-represented below this fraction of its share of residents |
 
@@ -1958,9 +1959,8 @@ three shapes of data:
 The volume is a number of zero or more: sessions, places, boxes, hours. A row
 whose volume is not a number stops the run, and the message says how many rows
 to correct. Postcodes are placed as in the first analysis: on your machine when
-the postcode table is installed, and with postcodes.io otherwise. Barnsley
-and Sheffield are counted under their 2023 codes, as in
-[need against reach](#need-against-reach).
+the postcode table is installed, and with postcodes.io otherwise. Councils are
+compared in today's codes, as in [need against reach](#need-against-reach).
 
 The analysis loads a count of people in every local authority from
 [Nomis](ons.md), or of households from [MHCLG](homelessness.md), divides the
@@ -2158,7 +2158,7 @@ two layers, `distance` and `need`.
 | --- | --- | --- |
 | `postcode_lookup` | `"auto"` | How site postcodes are placed. See the table above |
 | `need` | `"residents"` | The people to measure distance for |
-| `catchment` | England and Wales | A local authority name or code, a list of them, or `"England"`, `"Wales"` or `"England and Wales"`. Barnsley's and Sheffield's 2025 codes are taken as their 2023 ones, as in [need against reach](#need-against-reach) |
+| `catchment` | England and Wales | A local authority name or code, a list of them, or `"England"`, `"Wales"` or `"England and Wales"`. A council's code or name from any year is taken as today's, as in [need against reach](#need-against-reach) |
 | `within_km` | `10` | How many kilometres from a site counts as within reach |
 | `top` | `10` | How many places to list, from 1 to 50 |
 
@@ -3629,11 +3629,11 @@ Open Geography Portal.
 | [Population estimates - small area (2021 based) by single year of age - England and Wales (NM_2014_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2014_1.def.sdmx.json) | `nomis-nm_2014_1` | Office for National Statistics, through Nomis | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2021) | Wales | Open Government Licence v3.0 | `reach-deprivation` |
 | [RM024 - Economic activity status by sex by age (NM_2124_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2124_1.def.sdmx.json) | `nomis-nm_2124_1` | Office for National Statistics, through Nomis | [business-and-economy](https://www.data.gov.uk/collections/business-and-economy) | Local authority districts (2023) | England and Wales | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` |
 | [TS008 - Sex (NM_2028_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2028_1.def.sdmx.json) | `nomis-nm_2028_1` | Office for National Statistics, through Nomis | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2023) | England and Wales | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance`, `who-we-miss` |
-| [Statutory homelessness: detailed local authority-level tables](https://www.gov.uk/government/statistical-data-sets/live-tables-on-homelessness) | `mhclg-homelessness` | Ministry of Housing, Communities and Local Government | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2023) | England | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` |
+| [Statutory homelessness: detailed local authority-level tables](https://www.gov.uk/government/statistical-data-sets/live-tables-on-homelessness) | `mhclg-homelessness` | Ministry of Housing, Communities and Local Government | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2025) | England | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` |
 | [TS021 - Ethnic group (NM_2041_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2041_1.def.sdmx.json) | `nomis-nm_2041_1` | Office for National Statistics, through Nomis | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2023) | England and Wales | Open Government Licence v3.0 | `who-we-miss` |
 | [postcodes.io](https://postcodes.io) | `postcodes-io` | postcodes.io, built on the ONS Postcode Directory | [land-and-property](https://www.data.gov.uk/collections/land-and-property) | Postcodes | England, Wales, Scotland and Northern Ireland | Open Government Licence v3.0 | `reach-deprivation`, `who-we-miss`, `need-reach`, `provision-gap`, `access-distance` |
 | [Postcode to OA (2021) to LSOA to MSOA to LAD Best Fit Lookup in the UK](https://geoportal.statistics.gov.uk) | `ons-postcode-lookup` | Office for National Statistics | [land-and-property](https://www.data.gov.uk/collections/land-and-property) | Postcodes | England and Wales | Open Government Licence v3.0 | `reach-deprivation`, `who-we-miss`, `need-reach`, `provision-gap`, `access-distance` |
-| [Local Authority Districts (December 2023) Boundaries UK](https://geoportal.statistics.gov.uk/) | `ons-local-authority-centres-2023` | Office for National Statistics, Open Geography Portal | [environment](https://www.data.gov.uk/collections/environment) | Local authority districts (2023) | England and Wales | Open Government Licence v3.0 | `access-distance` |
+| [Local Authority Districts (December 2025) Boundaries UK](https://geoportal.statistics.gov.uk/) | `ons-local-authority-centres` | Office for National Statistics, Open Geography Portal | [environment](https://www.data.gov.uk/collections/environment) | Local authority districts (2025) | England and Wales | Open Government Licence v3.0 | `access-distance` |
 | [Lower layer Super Output Areas (December 2021) Boundaries EW](https://geoportal.statistics.gov.uk/) | `ons-neighbourhood-centres-2021` | Office for National Statistics, Open Geography Portal | [environment](https://www.data.gov.uk/collections/environment) | Lower layer Super Output Areas (2021) | England and Wales | Open Government Licence v3.0 | `access-distance` |
 | [Composite UK Index of Multiple Deprivation](https://raw.githubusercontent.com/mysociety/composite_uk_imd/main/data/uk_index/UK_IMD_E.csv) | `mysociety-composite-uk-imd` | mySociety | [people](https://www.data.gov.uk/collections/people) | Neighbourhoods, data zones and super output areas | England, Wales, Scotland and Northern Ireland | Creative Commons Attribution 4.0 | Loader only |
 | [English Indices of Deprivation 2019 (File 7)](https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/845345/File_7_-_All_IoD2019_Scores__Ranks__Deciles_and_Population_Denominators_3.csv) | `iod-2019` | Ministry of Housing, Communities and Local Government | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2011) | England | Open Government Licence v3.0 | Loader only |
@@ -3641,7 +3641,7 @@ Open Geography Portal.
 | [Scottish Index of Multiple Deprivation 2020](https://www.gov.scot/binaries/content/documents/govscot/publications/statistics/2020/01/scottish-index-of-multiple-deprivation-2020-ranks-and-domain-ranks/documents/scottish-index-of-multiple-deprivation-2020-ranks-and-domain-ranks/scottish-index-of-multiple-deprivation-2020-ranks-and-domain-ranks/govscot%3Adocument/SIMD%2B2020v2%2B-%2Branks.xlsx) | `simd-2020` | Scottish Government | [people](https://www.data.gov.uk/collections/people) | Data zones (2011) | Scotland | Open Government Licence v3.0 | Loader only |
 | [Northern Ireland Multiple Deprivation Measure 2017](https://admin.opendatani.gov.uk/dataset/e202fde9-7f0b-4d88-8711-e18a8817cff8/resource/60f31f62-53e7-424c-8fb5-d3b1c66ea277/download/nimdm2017-soa.csv) | `nimdm-2017` | Northern Ireland Statistics and Research Agency | [people](https://www.data.gov.uk/collections/people) | Super output areas (2001) | Northern Ireland | Open Government Licence v3.0 | Loader only |
 | [Transport connectivity metric](https://www.gov.uk/government/publications/transport-connectivity-metric) | `dft-connectivity-2025` | Department for Transport | [transport](https://www.data.gov.uk/collections/transport) | Lower layer Super Output Areas (2021) | England and Wales | Open Government Licence v3.0 | Loader only |
-| [Code History Database, with local authority names and codes](https://geoportal.statistics.gov.uk/datasets/e0bc41722b1a4b76a6ecfff14f91cbb4) | `ons-code-history` | Office for National Statistics, Open Geography Portal | [government-and-parliament](https://www.data.gov.uk/collections/government-and-parliament) | Local authorities, by every year's codes | England, Wales, Scotland and Northern Ireland | Open Government Licence v3.0 | Loader only |
+| [Code History Database, with local authority names and codes](https://geoportal.statistics.gov.uk/datasets/e0bc41722b1a4b76a6ecfff14f91cbb4) | `ons-code-history` | Office for National Statistics, Open Geography Portal | [government-and-parliament](https://www.data.gov.uk/collections/government-and-parliament) | Local authorities, by every year's codes | England, Wales, Scotland and Northern Ireland | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance`, `who-we-miss` |
 <!-- datasets:end -->
 
 "Nations" are the nations the package reads a dataset for. "Loader only" means a
@@ -3877,12 +3877,10 @@ the home is in another council's area.
 
 The figures count households, not people.
 
-Councils have the codes MHCLG gives them, which are today's. Barnsley
-(`E08000038`) and Sheffield (`E08000039`) took new codes when their boundary
-changed in April 2025. The 2021 Census tables and the boundaries the analyses
-draw still use their 2023 codes (`E08000016` and `E08000019`), so join those two
-by name, or change their codes first. The analyses' homelessness needs change
-them for you.
+Councils have the codes MHCLG gives them, which are today's, the same codes the
+analyses compare in. To join them to figures in older codes, such as the 2021
+Census tables, bring those forward with
+[`uk_open_data.areas`](areas.md).
 
 ### Councils with no figures
 

@@ -2482,7 +2482,7 @@ against the share of residents of the area you serve.</p>
 <tr>
 <td><code>catchment</code></td>
 <td>worked out</td>
-<td>A local authority name or code, a list of them in one nation, or <code>"England"</code> or <code>"Wales"</code>. The 2025 index lists Barnsley and Sheffield by the codes they took in 2025, and their 2023 codes, which the other analyses show, find them too</td>
+<td>A local authority name or code, a list of them in one nation, or <code>"England"</code> or <code>"Wales"</code>. A council's code from any year finds it, as in <a href="#need-against-reach">need against reach</a></td>
 </tr>
 <tr>
 <td><code>catchment_min_share</code></td>
@@ -2533,14 +2533,16 @@ turned into a function.</p>
 </table>
 <p>Postcodes are placed as in the first analysis: on your machine when the postcode
 table is installed, and with postcodes.io otherwise.</p>
-<p><strong>Councils whose code changed.</strong> postcodes.io gives each postcode's local
-authority by today's code, and an installed table by the codes of its edition,
-but the figures these analyses compare are for the local authorities of 2023.
-Barnsley and Sheffield took new codes when their boundary changed in April 2025
-(<code>E08000038</code> and <code>E08000039</code>). So a postcode in either is counted under its 2023
-code (<code>E08000016</code> and <code>E08000019</code>), and a 2025 code you give for a local
-authority, or in the area you serve, is taken as the 2023 one. Results show the
-2023 codes.</p>
+<p><strong>Councils whose code changed.</strong> The analyses compare places in today's
+council codes, those of 2025: see <a href="../areas/">Council codes</a>. Figures given by
+an older code are moved to today's, and councils that merged are added up. The
+2021 Census tables are published for the councils of 2023, so Barnsley's and
+Sheffield's figures move to the codes they took on 1 April 2025 (<code>E08000038</code>
+and <code>E08000039</code>). A council you give by an older code or name, in your data
+or in the area you serve, is taken as today's: Allerdale counts as Cumberland.
+A council that any older part has no figure for is left out whole, never
+part-counted. When the figures compared move, the working says which and the result cites
+ONS's Code History Database.</p>
 <p>The analysis loads a count of <strong>people in need</strong> in every local authority, from
 <a href="../ons/">Nomis</a> or from <a href="../homelessness/">MHCLG's homelessness tables</a>, divides
 the people you helped in each one by it, and lists
@@ -2610,8 +2612,7 @@ quarter MHCLG has published, and the result cites the quarter. A council that
 sent MHCLG no figures for the quarter, or whose figure MHCLG held back, is left
 out of the comparison, never counted as none, and the result names those
 councils in a warning. Naming one in <code>catchment</code> is an input problem that says
-so. Barnsley and Sheffield, whose codes changed in 2025, take their 2023 codes,
-as the census figures and the maps have them.</p>
+so.</p>
 <p>The need figures are public. They are fetched once for each need and then kept
 in memory for as long as the program runs;
 <code>clear_need_cache()</code> forgets them. To run with no request to Nomis at all,
@@ -3007,7 +3008,7 @@ group against the share of residents.</p>
 <tr>
 <td><code>catchment</code></td>
 <td>worked out from postcodes</td>
-<td>A local authority name or code, a list of them, or <code>"England"</code>, <code>"Wales"</code> or <code>"England and Wales"</code>. Needed when there are no postcodes. Barnsley's and Sheffield's 2025 codes are taken as their 2023 ones, as in <a href="#need-against-reach">need against reach</a></td>
+<td>A local authority name or code, a list of them, or <code>"England"</code>, <code>"Wales"</code> or <code>"England and Wales"</code>. Needed when there are no postcodes. A council's code or name from any year is taken as today's, as in <a href="#need-against-reach">need against reach</a></td>
 </tr>
 <tr>
 <td><code>catchment_min_share</code></td>
@@ -3070,9 +3071,8 @@ three shapes of data:</p>
 <p>The volume is a number of zero or more: sessions, places, boxes, hours. A row
 whose volume is not a number stops the run, and the message says how many rows
 to correct. Postcodes are placed as in the first analysis: on your machine when
-the postcode table is installed, and with postcodes.io otherwise. Barnsley
-and Sheffield are counted under their 2023 codes, as in
-<a href="#need-against-reach">need against reach</a>.</p>
+the postcode table is installed, and with postcodes.io otherwise. Councils are
+compared in today's codes, as in <a href="#need-against-reach">need against reach</a>.</p>
 <p>The analysis loads a count of people in every local authority from
 <a href="../ons/">Nomis</a>, or of households from <a href="../homelessness/">MHCLG</a>, divides the
 provision in each one by it, and lists the high-need local authorities with the
@@ -3423,7 +3423,7 @@ two layers, <code>distance</code> and <code>need</code>.</p>
 <tr>
 <td><code>catchment</code></td>
 <td>England and Wales</td>
-<td>A local authority name or code, a list of them, or <code>"England"</code>, <code>"Wales"</code> or <code>"England and Wales"</code>. Barnsley's and Sheffield's 2025 codes are taken as their 2023 ones, as in <a href="#need-against-reach">need against reach</a></td>
+<td>A local authority name or code, a list of them, or <code>"England"</code>, <code>"Wales"</code> or <code>"England and Wales"</code>. A council's code or name from any year is taken as today's, as in <a href="#need-against-reach">need against reach</a></td>
 </tr>
 <tr>
 <td><code>within_km</code></td>
