@@ -16,6 +16,7 @@ from uk_open_data.areas.api import (
     SOURCE_PAGE,
 )
 from uk_open_data.connectivity.api import CONNECTIVITY_PAGE
+from uk_open_data.fuel_poverty.api import RELEASE_PAGE as FUEL_POVERTY_PAGE
 from uk_open_data.homelessness.api import LIVE_TABLES_PAGE
 from uk_open_data.imd.api import (
     COMPOSITE_IMD_URL,
@@ -243,6 +244,18 @@ MHCLG_HOMELESSNESS = Source(
         "Households owed a homelessness duty, and households in temporary "
         "accommodation, in each council."
     ),
+)
+
+DESNZ_FUEL_POVERTY = Source(
+    id="desnz-fuel-poverty",
+    name="Sub-regional fuel poverty statistics",
+    publisher="Department for Energy Security and Net Zero",
+    url=FUEL_POVERTY_PAGE,
+    licence=OGL,
+    edition=(
+        "Yearly, Official Statistics in Development. A result names the year it used"
+    ),
+    used_for="Households, and households in fuel poverty, in each council.",
 )
 
 

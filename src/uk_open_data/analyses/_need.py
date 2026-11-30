@@ -1,11 +1,11 @@
 """People in need by local authority, shared by the analyses that compare places.
 
 A need measure says where its figures come from, which nations they cover and
-what they count. The built-in measures come from Nomis and from MHCLG's
-homelessness tables. Figures are held in memory once fetched, and can be kept
-as a file on this machine. The helpers here also
-choose the local authorities an analysis compares and put them in bands by
-need.
+what they count. The built-in measures come from Nomis, from MHCLG's
+homelessness tables and from DESNZ's fuel poverty statistics. Figures are held
+in memory once fetched, and can be kept as a file on this machine. The helpers
+here also choose the local authorities an analysis compares and put them in
+bands by need.
 """
 
 from __future__ import annotations
@@ -46,6 +46,7 @@ from uk_open_data.analyses._steps import (
 from uk_open_data.analyses.sources import (
     CENSUS_SEX,
     CENSUS_UNEMPLOYMENT,
+    DESNZ_FUEL_POVERTY,
     KEPT_COPY_USED,
     MHCLG_HOMELESSNESS,
     kept_copy,
@@ -57,6 +58,7 @@ from uk_open_data.areas import (
     retired,
     todays_codes,
 )
+from uk_open_data.fuel_poverty import api as fuel_poverty
 from uk_open_data.homelessness import api as homelessness
 from uk_open_data.ons import load_ons
 
@@ -251,11 +253,14 @@ RESIDENTS = replace(
     ),
     words=ALL_RESIDENTS,
 )
-_HOUSEHOLDS_NOT_PEOPLE = (
+_AGAINST_HOUSEHOLDS = (
     "Setting the people you help, or what you provide, against households "
-    "shows where you do more or less between places, not a share of them. "
-    "Councils that sent no figures for the quarter are left out."
+    "shows where you do more or less between places, not a share of them."
 )
+_HOUSEHOLDS_NOT_PEOPLE = (
+    f"{_AGAINST_HOUSEHOLDS} Councils that sent no figures for the quarter are left out."
+)
+_FUEL_POOR = "Households in fuel poverty"
 
 MEASURES = {
     measure.id: measure
@@ -287,6 +292,30 @@ MEASURES = {
                 "placed in another council's area is counted by the council "
                 f"that placed it. {_HOUSEHOLDS_NOT_PEOPLE}"
             ),
+        ),
+        Measure(
+            id="households_in_fuel_poverty",
+            label=_FUEL_POOR,
+            source=replace(
+                DESNZ_FUEL_POVERTY, used_for=f"{LABELS['need']}: {_FUEL_POOR}."
+            ),
+            fetch=lambda: _fetch_fuel_poverty(),
+            origin="DESNZ",
+            nations=("E",),
+            reason="DESNZ estimates fuel poverty for every council in England.",
+            caveat=(
+                "The figures count households, not people: those in fuel poverty "
+                "in one year, by the Low Income Low Energy Efficiency measure. "
+                "They are modelled estimates, published as Official Statistics "
+                "in Development: DESNZ says to use them for general patterns, "
+                "and to find places of particularly high or low fuel poverty. "
+                f"{_AGAINST_HOUSEHOLDS}"
+            ),
+            advice=(
+                "DESNZ's tables may have moved or changed. The edition read is "
+                f"at {fuel_poverty.RELEASE_PAGE}."
+            ),
+            words=HOUSEHOLDS_IN_NEED,
         ),
     )
 }
@@ -662,7 +691,28 @@ def _fetch_homelessness(column: str) -> Figures:
     until :func:`clear_need_cache` is called: see
     :func:`uk_open_data.homelessness.load_homelessness`.
     """
-    councils = nw.from_native(homelessness.load_homelessness(), eager_only=True)
+    return _council_figures(homelessness.load_homelessness(), column, "quarter")
+
+
+def _fetch_fuel_poverty() -> Figures:
+    """Read DESNZ's households in fuel poverty, setting apart councils with none.
+
+    The figures are held once fetched, until :func:`clear_need_cache` is
+    called: see :func:`uk_open_data.fuel_poverty.load_fuel_poverty`.
+    """
+    loaded = fuel_poverty.load_fuel_poverty()
+    return _council_figures(loaded, "households_in_fuel_poverty", "year")
+
+
+def _council_figures(loaded: Any, column: str, period: str) -> Figures:
+    """Read one count for each council, setting apart councils with none.
+
+    Args:
+        loaded: A loader's table, with one row per council.
+        column: The column that holds the count.
+        period: The column that holds the period the figures are for.
+    """
+    councils = nw.from_native(loaded, eager_only=True)
     named = ("geography_code", "geography_name", column)
     rows: list[tuple[str, str, float]] = []
     missing: list[tuple[str, str]] = []
@@ -672,8 +722,8 @@ def _fetch_homelessness(column: str) -> Figures:
             missing.append((code, str(name)))
         else:
             rows.append((code, str(name), float(count)))
-    quarters = councils["quarter"].to_list()
-    return Figures(tuple(rows), str(quarters[0]) if quarters else "", tuple(missing))
+    periods = councils[period].to_list()
+    return Figures(tuple(rows), str(periods[0]) if periods else "", tuple(missing))
 
 
 @lru_cache(maxsize=32)
@@ -786,8 +836,9 @@ def download_need_figures(need: str = "unemployed") -> Path:
     """Fetch a need's figures and keep them on this machine.
 
     The figures come from where the need says: Nomis for the census needs,
-    MHCLG for the homelessness ones. Run this once when a server is built, and
-    again when new figures are published. Only public figures are fetched.
+    MHCLG for the homelessness ones and DESNZ for fuel poverty. Run this once
+    when a server is built, and again when new figures are published. Only
+    public figures are fetched.
 
     Args:
         need: One of the needs the analysis has built in, such as ``unemployed``.
@@ -821,6 +872,7 @@ def clear_need_cache() -> None:
     """
     _fetch_need.cache_clear()
     homelessness.clear_cache()
+    fuel_poverty.clear_cache()
 
 
 # --- the area compared -----------------------------------------------------

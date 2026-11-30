@@ -27,6 +27,7 @@ from uk_open_data.areas._ingestion import (
     newest_lookups,
 )
 from uk_open_data.connectivity import download_connectivity, load_connectivity
+from uk_open_data.fuel_poverty import api as fuel_poverty_api
 from uk_open_data.homelessness import api as homelessness_api
 from uk_open_data.imd import api as imd_api
 from uk_open_data.imd import download_imd, load_imd
@@ -86,6 +87,12 @@ def _homelessness() -> list[int | None]:
     """How many councils have each count, with None for a count none of them has."""
     councils = nw.from_native(homelessness_api.load_homelessness(), eager_only=True)
     return [councils[column].count() or None for column in homelessness_api.COUNTS]
+
+
+def _fuel_poverty() -> list[int | None]:
+    """How many councils have each figure, with None for a figure none of them has."""
+    councils = nw.from_native(fuel_poverty_api.load_fuel_poverty(), eager_only=True)
+    return [councils[column].count() or None for column in fuel_poverty_api.FIGURES]
 
 
 def _council_codes() -> list[str]:
@@ -157,6 +164,7 @@ PROBES: dict[str, Callable[[], Any]] = {
     "mhclg-homelessness": _homelessness,
     "ons-code-history": _council_codes,
     "ons-local-authority-lookups": _area_lookups,
+    "desnz-fuel-poverty": _fuel_poverty,
 }
 
 

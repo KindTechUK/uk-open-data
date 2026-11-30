@@ -144,6 +144,7 @@ def test_needs_can_be_picked_from_a_list():
         "residents",
         "owed_a_homelessness_duty",
         "in_temporary_accommodation",
+        "households_in_fuel_poverty",
     ]
 
 
@@ -208,9 +209,10 @@ def test_need_must_be_chosen(nomis):
         "to 64, not counting full-time students; Unemployed women aged 16 to "
         "64, not counting full-time students; Unemployed men aged 16 to 64, "
         "not counting full-time students; Residents of every age; Households "
-        "owed a homelessness prevention or relief duty; or Households in "
-        "temporary accommodation. The places listed depend on who your "
-        "provision is for, so the analysis does not choose for you."
+        "owed a homelessness prevention or relief duty; Households in "
+        "temporary accommodation; or Households in fuel poverty. The places "
+        "listed depend on who your provision is for, so the analysis does not "
+        "choose for you."
     )
     assert not [row["Area"] for row in SPREAD if row["Area"] in message]
     assert nomis.asked == []
