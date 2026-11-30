@@ -191,17 +191,18 @@ def handle_describe_place(
         ),
     ],
 ) -> dict[str, Any]:
-    """Describe a place in England from published deprivation statistics.
+    """Describe a place in England or Wales from published deprivation statistics.
 
-    Returns how deprived the place is against the rest of England (Indices of
+    Returns how deprived the place is against the rest of its nation (the
+    English Indices of Deprivation 2025, or the Welsh Index of Multiple
     Deprivation 2025), resident numbers and which types of deprivation stand
     out, with sources and caveats. Use it for context about where a charity
-    works. It covers England only and returns totals about areas, never
-    anything about a person. A full postcode is not accepted, a venue's
-    included, because nothing tells it from a person's home: pass the first
-    half, such as 'SE13', or the place name. A street address is not
-    accepted either. If several places match, the answer lists them so the
-    person can choose.
+    works. It covers England and Wales, compares each place only with its own
+    nation, and returns totals about areas, never anything about a person. A
+    full postcode is not accepted, a venue's included, because nothing tells
+    it from a person's home: pass the first half, such as 'SE13', or the place
+    name. A street address is not accepted either. If several places match,
+    the answer lists them so the person can choose.
     """
     return describe_place(place)
 

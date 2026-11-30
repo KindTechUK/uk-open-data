@@ -59,7 +59,7 @@ GEOJSON_RESPONSE = {
 }
 
 
-@mock.patch("uk_open_data.geo.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_load_geodata_basic(mock_get):
     """Test loading geodata with basic string parameters."""
     mock_response = mock.MagicMock()
@@ -76,7 +76,7 @@ def test_load_geodata_basic(mock_get):
     assert "query" in call_url
 
 
-@mock.patch("uk_open_data.geo.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_load_geodata_with_filters(mock_get):
     """Test loading geodata with filters."""
     mock_response = mock.MagicMock()
@@ -97,7 +97,7 @@ def test_load_geodata_with_filters(mock_get):
     assert call_params["where"] == "LAD21NM = 'Manchester'"
 
 
-@mock.patch("uk_open_data.geo.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_load_geodata_with_enum_parameters(mock_get):
     """Test loading geodata with enum parameters."""
     mock_response = mock.MagicMock()
@@ -122,15 +122,13 @@ def test_load_geodata_no_matching_service():
     assert len(result["features"]) == 0
 
 
-@mock.patch("uk_open_data.geo.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_load_geodata_with_request_error(mock_get):
-    """Test loading geodata when request raises an exception."""
+    """A failed request raises, so it is never mistaken for an empty layer."""
     mock_get.side_effect = requests.exceptions.RequestException("Connection error")
 
-    result = load_geodata(geography_type="LAD")
-
-    assert result["type"] == "FeatureCollection"
-    assert len(result["features"]) == 0
+    with pytest.raises(requests.exceptions.RequestException):
+        load_geodata(geography_type="LAD")
 
 
 @pytest.mark.usefixtures("asks_for_layers")
@@ -138,7 +136,7 @@ def test_load_geodata_reads_the_layer_a_service_holds():
     """Not every service numbers its layer 0, so the service is asked once."""
     layers = {"layers": [{"id": 3, "name": "LSOA_2021_EW_BFE_V10_RUC"}]}
     get = _answers(layers, GEOJSON_RESPONSE, GEOJSON_RESPONSE)
-    with mock.patch("uk_open_data.geo.api.requests.get", get):
+    with mock.patch("uk_open_data._http.requests.get", get):
         first = load_geodata("LSOA", year="2021", boundary_type="BFE")
         second = load_geodata("LSOA", year="2021", boundary_type="BFE")
 
@@ -162,7 +160,7 @@ def test_load_geodata_reads_the_layer_a_service_holds():
 def test_load_geodata_tries_layer_zero_when_a_service_lists_no_layer(listing):
     """A service that cannot say is tried at layer 0, and asked again next time."""
     get = _answers(listing, GEOJSON_RESPONSE, listing, GEOJSON_RESPONSE)
-    with mock.patch("uk_open_data.geo.api.requests.get", get):
+    with mock.patch("uk_open_data._http.requests.get", get):
         load_geodata(geography_type="LAD")
         load_geodata(geography_type="LAD")
 
@@ -179,7 +177,7 @@ def test_load_geodata_tries_layer_zero_when_a_service_lists_no_layer(listing):
 def test_get_field_info_reads_the_layer_a_service_holds():
     fields = {"fields": [{"name": "LSOA21CD"}]}
     get = _answers({"layers": [{"id": 3}]}, fields)
-    with mock.patch("uk_open_data.geo.api.requests.get", get):
+    with mock.patch("uk_open_data._http.requests.get", get):
         result = get_field_info("LSOA", year="2021", boundary_type="BFE")
 
     assert result == fields["fields"]
@@ -217,7 +215,7 @@ def test_load_geodata_fetches_every_page_of_a_large_layer(geojson):
         _page(["Cardiff", "Derby"], True, geojson),
         _page(["Exeter"], False),
     ]
-    with mock.patch("uk_open_data.geo.api.requests.get", _paged(pages)) as get:
+    with mock.patch("uk_open_data._http.requests.get", _paged(pages)) as get:
         result = load_geodata(geography_type="LAD", LAD21NM=["Adur", "Exeter"])
 
     names = [feature["properties"]["LAD21NM"] for feature in result["features"]]
@@ -234,32 +232,32 @@ def test_load_geodata_fetches_every_page_of_a_large_layer(geojson):
 def test_load_geodata_stops_when_a_cut_page_is_empty():
     """A service that says there is more but gives nothing ends the paging."""
     pages = [_page(["Adur"], True), _page([], True)]
-    with mock.patch("uk_open_data.geo.api.requests.get", _paged(pages)) as get:
+    with mock.patch("uk_open_data._http.requests.get", _paged(pages)) as get:
         result = load_geodata(geography_type="LAD")
 
     assert len(result["features"]) == 1
     assert get.call_count == 2
 
 
-def test_load_geodata_gives_nothing_when_a_later_page_fails(caplog):
+def test_load_geodata_raises_when_a_later_page_fails():
     """A part of a layer is never returned as if it were the whole."""
     first = mock.MagicMock()
     first.json.return_value = _page(["Adur", "Barnet"], True)
     get = mock.Mock(
         side_effect=[first, requests.exceptions.RequestException("Connection error")]
     )
-    with mock.patch("uk_open_data.geo.api.requests.get", get):
-        result = load_geodata(geography_type="LAD")
-
-    assert result == {"type": "FeatureCollection", "features": []}
-    assert "Error querying ArcGIS service" in caplog.text
+    with (
+        mock.patch("uk_open_data._http.requests.get", get),
+        pytest.raises(requests.exceptions.RequestException),
+    ):
+        load_geodata(geography_type="LAD")
 
 
 def test_load_geodata_gives_nothing_when_the_service_repeats_a_page(caplog):
     """A service that ignores the offset is stopped after one more request."""
     response = mock.MagicMock()
     response.json.return_value = _page(["Adur", "Barnet"], True)
-    with mock.patch("uk_open_data.geo.api.requests.get", return_value=response) as get:
+    with mock.patch("uk_open_data._http.requests.get", return_value=response) as get:
         result = load_geodata(geography_type="LAD")
 
     assert result == {"type": "FeatureCollection", "features": []}
@@ -272,7 +270,7 @@ def test_load_geodata_gives_nothing_when_the_pages_never_end(caplog):
     pages = [_page([f"Place {number}"], True) for number in range(5)]
     with (
         mock.patch("uk_open_data.geo.api.MAX_PAGES", 3),
-        mock.patch("uk_open_data.geo.api.requests.get", _paged(pages)) as get,
+        mock.patch("uk_open_data._http.requests.get", _paged(pages)) as get,
     ):
         result = load_geodata(geography_type="LAD")
 
@@ -281,7 +279,7 @@ def test_load_geodata_gives_nothing_when_the_pages_never_end(caplog):
     assert "did not stop paging" in caplog.text
 
 
-@mock.patch("uk_open_data.geo.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_get_field_info(mock_get):
     """Test getting field info."""
     mock_response = mock.MagicMock()
@@ -300,7 +298,7 @@ def test_get_field_info(mock_get):
     assert result[1]["name"] == "LAD21NM"
 
 
-@mock.patch("uk_open_data.geo.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_load_geodata_with_year(mock_get):
     """Test loading geodata with a specific year."""
     mock_response = mock.MagicMock()
@@ -313,7 +311,7 @@ def test_load_geodata_with_year(mock_get):
     mock_get.assert_called_once()
 
 
-@mock.patch("uk_open_data.geo.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_load_geodata_with_year_and_month_fallback(mock_get):
     """Test that month filter is dropped when no exact match found."""
     mock_response = mock.MagicMock()
@@ -329,7 +327,7 @@ def test_load_geodata_with_year_and_month_fallback(mock_get):
     assert result["type"] == "FeatureCollection"
 
 
-@mock.patch("uk_open_data.geo.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_load_geodata_asks_for_simplified_outlines(mock_get):
     """``simplify_m`` reaches the service in degrees, the units of the answer."""
     mock_response = mock.MagicMock()
@@ -343,7 +341,7 @@ def test_load_geodata_asks_for_simplified_outlines(mock_get):
     assert call_params["outSR"] == 4326
 
 
-@mock.patch("uk_open_data.geo.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_load_geodata_leaves_outlines_alone_by_default(mock_get):
     mock_response = mock.MagicMock()
     mock_response.json.return_value = GEOJSON_RESPONSE
@@ -355,7 +353,7 @@ def test_load_geodata_leaves_outlines_alone_by_default(mock_get):
 
 
 @pytest.mark.parametrize("metres", [0, -5])
-@mock.patch("uk_open_data.geo.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_load_geodata_refuses_a_simplify_distance_not_above_zero(mock_get, metres):
     with pytest.raises(ValueError, match="simplify_m"):
         load_geodata(geography_type="LAD", simplify_m=metres)
@@ -363,7 +361,7 @@ def test_load_geodata_refuses_a_simplify_distance_not_above_zero(mock_get, metre
     mock_get.assert_not_called()
 
 
-@mock.patch("uk_open_data.geo.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_load_geodata_with_numeric_filter(mock_get):
     """Test filter clause with numeric value."""
     mock_response = mock.MagicMock()
@@ -376,7 +374,7 @@ def test_load_geodata_with_numeric_filter(mock_get):
     assert call_params["where"] == "OBJECTID = 42"
 
 
-@mock.patch("uk_open_data.geo.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_load_geodata_with_list_filter(mock_get):
     """Test filter clause with list value (IN clause)."""
     mock_response = mock.MagicMock()
@@ -391,7 +389,7 @@ def test_load_geodata_with_list_filter(mock_get):
     assert "'Leeds'" in call_params["where"]
 
 
-@mock.patch("uk_open_data.geo.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_get_field_info_no_matching_service(mock_get):
     """Test get_field_info returns empty list when no service matches."""
     result = get_field_info(geography_type="NONEXISTENT")
@@ -400,14 +398,13 @@ def test_get_field_info_no_matching_service(mock_get):
     mock_get.assert_not_called()
 
 
-@mock.patch("uk_open_data.geo.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_get_field_info_request_error(mock_get):
-    """Test get_field_info returns empty list on request error."""
+    """A failed request raises, rather than giving an empty list of fields."""
     mock_get.side_effect = requests.exceptions.RequestException("Connection error")
 
-    result = get_field_info(geography_type="LAD")
-
-    assert result == []
+    with pytest.raises(requests.exceptions.RequestException):
+        get_field_info(geography_type="LAD")
 
 
 def test_get_available_geography_types():
@@ -443,7 +440,7 @@ def test_get_available_coverage_areas():
     assert "EW" in codes
 
 
-@mock.patch("uk_open_data.geo.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_load_geodata_no_year_warns(mock_get, caplog):
     """Test that omitting year logs a warning with the resolved year."""
     mock_response = mock.MagicMock()

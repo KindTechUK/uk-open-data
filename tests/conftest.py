@@ -7,13 +7,29 @@ import connector_fakes as fakes
 import pytest
 import requests
 
-from uk_open_data.analyses import reach_deprivation
+from uk_open_data import _http
+from uk_open_data.analyses import _deprivation
 from uk_open_data.analyses.access_distance import clear_centres_cache
 from uk_open_data.analyses.maps import clear_outline_cache
 from uk_open_data.analyses.need_reach import clear_need_cache
 from uk_open_data.analyses.who_we_miss import clear_residents_cache
 from uk_open_data.connector import analyses, maps, places
 from uk_open_data.postcodes import build_postcode_table, install_postcode_table, offline
+
+
+@pytest.fixture(autouse=True)
+def ask_each_source_once(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Make every request once, without waiting, so a fake answer is not retried.
+
+    A live check asks the real sources as the package does, so it keeps the
+    package's own retries.
+    """
+    if request.node.get_closest_marker("live"):
+        return
+    monkeypatch.setattr(_http, "ATTEMPTS", 1)
+    monkeypatch.setattr(_http, "WAIT_SECONDS", 0)
 
 
 @pytest.fixture(autouse=True)
@@ -45,13 +61,10 @@ def outlines_log_put_back() -> Iterator[None]:
 
 
 @pytest.fixture
-def england(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Replace the deprivation download with a ten-neighbourhood England."""
+def england(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Replace the deprivation download with a small England and a small Wales."""
     places.clear_cache()
-    for module in (places, reach_deprivation):
-        monkeypatch.setattr(
-            module, "load_imd", lambda *args, **kwargs: fakes.england_frame()
-        )
+    monkeypatch.setattr(_deprivation, "load_imd", fakes.load_imd)
     yield
     places.clear_cache()
 

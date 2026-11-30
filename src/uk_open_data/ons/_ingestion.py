@@ -15,7 +15,7 @@ import csv
 import logging
 from pathlib import Path
 
-import requests
+from uk_open_data import _http
 
 logging.basicConfig(
     level=logging.INFO,
@@ -47,8 +47,7 @@ def _fetch_all(
     """Fetch all NOMIS datasets with source info in one request."""
     url = f"{base_url}/dataset/def.sdmx.json"
     logger.info("Fetching dataset catalog from %s", url)
-    response = requests.get(url, timeout=120)
-    response.raise_for_status()
+    response = _http.get(url, timeout=120)
 
     try:
         keyfamilies = response.json()["structure"]["keyfamilies"]["keyfamily"]

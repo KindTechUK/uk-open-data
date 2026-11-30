@@ -8,6 +8,7 @@ import unittest.mock as mock
 
 import pandas as pd
 import pytest
+import requests
 
 from uk_open_data.imd import api as imd_api
 from uk_open_data.imd import download_imd, imd_path, keep_imd, kept_imd_note, load_imd
@@ -28,10 +29,10 @@ _CSV = (
 def _clear_cache():
     """The connector caches fetched data per URL — reset between tests."""
     imd_api._CACHE.clear()
-    imd_api._BYTES.clear()
+    imd_api._ROWS.clear()
     yield
     imd_api._CACHE.clear()
-    imd_api._BYTES.clear()
+    imd_api._ROWS.clear()
 
 
 def _mock_get():
@@ -41,7 +42,7 @@ def _mock_get():
     return resp
 
 
-@mock.patch("uk_open_data.imd.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_load_imd_uk_all_nations(mock_get):
     mock_get.return_value = _mock_get()
 
@@ -56,7 +57,7 @@ def test_load_imd_uk_all_nations(mock_get):
     assert "UK_IMD_E_rank" not in df.columns
 
 
-@mock.patch("uk_open_data.imd.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_geography_code_and_rank_mapping(mock_get):
     mock_get.return_value = _mock_get()
 
@@ -164,8 +165,8 @@ def test_decile_from_rank_boundaries():
 def test_wales_official_domains(mock_rows):
     mock_rows.return_value = _WALES_ROWS
 
-    by_name = load_imd(nation="Wales")
-    by_code = load_imd(nation="W")
+    by_name = load_imd(nation="Wales", year=2019)
+    by_code = load_imd(nation="W", year=2019)
 
     assert list(by_name["geography_code"]) == list(by_code["geography_code"])
     assert by_name.loc[0, "geography_code"] == "W01000001"
@@ -206,12 +207,48 @@ def test_ni_official_domains(mock_rows):
     assert ni.loc[0, "crime_disorder_rank"] == 8
 
 
+@mock.patch("uk_open_data._http.requests.get")
+def test_northern_ireland_download_error_is_raised(mock_get):
+    # Open Data NI answers an error page instead of the CSV.
+    resp = mock.MagicMock()
+    resp.raise_for_status.side_effect = requests.HTTPError("404 Not Found")
+    resp.text = "<!DOCTYPE html><html><body>Not found</body></html>"
+    mock_get.return_value = resp
+
+    with pytest.raises(requests.HTTPError):
+        load_imd(nation="Northern Ireland")
+
+
+# The NIMDM 2017 file in miniature: the columns the loader reads.
+_NI_CSV = (
+    "SOA2001,SOA2001name,MDM_rank,D1_Income_rank,D2_Empl_rank,D3_Health_rank,"
+    "P4_Education_rank,P5_Access_rank,D6_LivEnv_rank,D7_CD_rank\n"
+    "95AA01S1,Aldergrove_1,1,2,3,4,5,6,7,8\n"
+    "95AA01S2,Aldergrove_2,890,880,870,860,850,840,830,820\n"
+)
+
+
+def test_a_northern_ireland_page_that_is_not_the_index_is_not_kept() -> None:
+    page = mock.MagicMock(status_code=200, text="<html><body>Moved</body></html>")
+    index = mock.MagicMock(status_code=200, text=_NI_CSV)
+
+    with (
+        mock.patch("uk_open_data.imd.api.requests.get", return_value=page),
+        pytest.raises(ValueError, match="no rows of the index"),
+    ):
+        load_imd(nation="Northern Ireland")
+    with mock.patch("uk_open_data.imd.api.requests.get", return_value=index):
+        ni = load_imd(nation="Northern Ireland")
+
+    assert list(ni["geography_code"]) == ["95AA01S1", "95AA01S2"]
+
+
 def test_unknown_nation_raises():
     with pytest.raises(ValueError, match="Unknown nation"):
         load_imd(nation="Narnia")
 
 
-@mock.patch("uk_open_data.imd.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_composite_cached_across_calls(mock_get):
     mock_get.return_value = _mock_get()
 
@@ -260,7 +297,7 @@ _ENGLAND_2025_CSV = (
 )
 
 
-@mock.patch("uk_open_data.imd.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_england_2025_on_2021_lsoas_with_domains(mock_get):
     resp = mock.MagicMock()
     resp.raise_for_status = mock.MagicMock()
@@ -293,7 +330,7 @@ def test_england_2025_on_2021_lsoas_with_domains(mock_get):
     assert df.loc[0, "population"] == 1523
 
 
-@mock.patch("uk_open_data.imd.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_england_defaults_to_2025(mock_get):
     resp = mock.MagicMock()
     resp.raise_for_status = mock.MagicMock()
@@ -307,7 +344,7 @@ def test_england_defaults_to_2025(mock_get):
     assert df.loc[0, "geography_code"] == "E01000001"
 
 
-@mock.patch("uk_open_data.imd.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_uk_defaults_to_composite(mock_get):
     mock_get.return_value = _mock_get()
 
@@ -328,14 +365,120 @@ def test_year_2025_scotland_raises_no_release():
         load_imd(nation="Scotland", year=2025)
 
 
-def test_year_2025_wales_pending():
-    with pytest.raises(ValueError, match="WIMD 2025"):
-        load_imd(nation="Wales", year=2025)
+# WIMD 2025 as StatsWales serves it: a long table, one row per area, measure
+# and domain. The last rows are a local authority and a quintile, which are
+# not read.
+_WIMD_2025_CSV = (
+    "Data values,Data description,Area code,Area name,Domain,Notes\n"
+    "1,Rank,W01000240,Rhyl West 2,WIMD,\n"
+    "1,Decile,W01000240,Rhyl West 2,WIMD,\n"
+    "3,Rank,W01000240,Rhyl West 2,Income,\n"
+    "1,Decile,W01000240,Rhyl West 2,Income,\n"
+    "12,Rank,W01000241,Rhyl West 3,WIMD,\n"
+    "1,Decile,W01000241,Rhyl West 3,WIMD,\n"
+    "1500,Rank,W01001741,Ely 5,WIMD,\n"
+    "8,Decile,W01001741,Ely 5,WIMD,\n"
+    "2,Rank,W06000004,Denbighshire,WIMD,Not available\n"
+    "1,Quintile,W01000240,Rhyl West 2,WIMD,\n"
+)
+# The dataset's list of areas: each local authority with its neighbourhoods.
+_WIMD_2025_FILTERS = (
+    '[{"factTableColumn": "Areacode_pub", "columnName": "Area name", "values": ['
+    '{"reference": "W06000004", "description": "Denbighshire", "children": ['
+    '{"reference": "W01000240", "description": "Rhyl West 2"},'
+    '{"reference": "W01000241", "description": "Rhyl West 3"}]},'
+    '{"reference": "W06000015", "description": "Cardiff", "children": ['
+    '{"reference": "W01001741", "description": "Ely 5"}]}]}]'
+)
+# Mid-2022 residents from Nomis, as it answers with the columns asked for.
+_WALES_RESIDENTS_CSV = (
+    '"GEOGRAPHY_CODE","OBS_VALUE"\n'
+    '"W01000240",1745\n'
+    '"W01000241",1602\n'
+    '"W01001741",2210\n'
+)
+
+
+def _statswales_and_nomis(url, **kwargs):
+    """Answer as StatsWales and Nomis would, by the address asked for."""
+    if "nomisweb" in url:
+        text = _WALES_RESIDENTS_CSV
+    elif url.endswith("/filters"):
+        text = _WIMD_2025_FILTERS
+    else:
+        text = _WIMD_2025_CSV
+    return mock.MagicMock(status_code=200, text=text)
+
+
+@mock.patch("uk_open_data._http.requests.get", side_effect=_statswales_and_nomis)
+def test_wales_2025_has_the_columns_england_has(mock_get):
+    wales = load_imd(nation="Wales")
+
+    # The columns England's 2025 index has that an analysis reads.
+    assert {
+        "geography_code",
+        "geography_name",
+        "lad_code",
+        "lad_name",
+        "imd_rank",
+        "imd_decile",
+        "population",
+        "nation",
+    } <= set(wales.columns)
+    assert list(wales["geography_code"]) == ["W01000240", "W01000241", "W01001741"]
+    rhyl = wales.iloc[0]
+    assert rhyl["geography_name"] == "Rhyl West 2"
+    assert (rhyl["lad_code"], rhyl["lad_name"]) == ("W06000004", "Denbighshire")
+    assert (rhyl["imd_rank"], rhyl["imd_decile"]) == (1, 1)
+    assert (rhyl["income_rank"], rhyl["income_decile"]) == (3, 1)
+    assert rhyl["population"] == 1745
+    assert rhyl["nation"] == "W"
+    ely = wales.iloc[2]
+    assert (ely["lad_name"], ely["imd_decile"], ely["population"]) == (
+        "Cardiff",
+        8,
+        2210,
+    )
+
+
+def test_wales_2025_can_be_kept_and_read_back():
+    with mock.patch(
+        "uk_open_data._http.requests.get", side_effect=_statswales_and_nomis
+    ):
+        fetched = load_imd(nation="Wales", year=2025)
+    keep_imd(fetched, "invented for a test.", year=2025, nation="Wales")
+    imd_api._CACHE.clear()
+
+    with mock.patch("uk_open_data._http.requests.get") as mock_get:
+        kept = load_imd(nation="Wales")
+
+    mock_get.assert_not_called()
+    assert list(kept["geography_code"]) == ["W01000240", "W01000241", "W01001741"]
+    assert list(kept["population"]) == [1745, 1602, 2210]
+    assert list(kept["lad_name"]) == ["Denbighshire", "Denbighshire", "Cardiff"]
+    assert kept_imd_note(2025, "Wales") == "invented for a test."
 
 
 def test_unknown_year_raises():
-    with pytest.raises(ValueError, match="year=2019 or year=2025"):
+    with pytest.raises(ValueError, match="England IoD is available for year=2019"):
         load_imd(nation="England", year=2024)
+
+
+def test_wales_2025_without_residents_is_an_error() -> None:
+    """Neighbourhoods with no residents would read as nobody living there."""
+
+    def nomis_has_none(url: str, **kwargs: object) -> mock.MagicMock:
+        if "nomisweb" in url:
+            return mock.MagicMock(
+                status_code=200, text='"GEOGRAPHY_CODE","OBS_VALUE"\n'
+            )
+        return _statswales_and_nomis(url, **kwargs)
+
+    with (
+        mock.patch("uk_open_data._http.requests.get", side_effect=nomis_has_none),
+        pytest.raises(ValueError, match="no residents for 3 of the 3 neighbourhoods"),
+    ):
+        load_imd(nation="Wales")
 
 
 # England IoD 2019: official, on 2011 LSOAs.
@@ -367,7 +510,7 @@ _ENGLAND_2019_CSV = (
 )
 
 
-@mock.patch("uk_open_data.imd.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_england_2019_official_on_2011_lsoas(mock_get):
     resp = mock.MagicMock()
     resp.raise_for_status = mock.MagicMock()
@@ -406,7 +549,7 @@ _KEPT_ROWS = [
 ]
 
 
-@mock.patch("uk_open_data.imd.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_kept_index_is_read_in_place_of_the_download(mock_get):
     assert imd_path() is None
     assert kept_imd_note() is None
@@ -440,7 +583,7 @@ def test_changing_a_loaded_table_does_not_change_the_next_one():
     assert load_imd(nation="England")["imd_decile"].tolist() == [2, 7]
 
 
-@mock.patch("uk_open_data.imd.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_kept_index_is_for_one_year_and_a_url_goes_round_it(mock_get):
     resp = mock.MagicMock()
     resp.raise_for_status = mock.MagicMock()
@@ -458,7 +601,7 @@ def test_kept_index_is_for_one_year_and_a_url_goes_round_it(mock_get):
     assert mock_get.call_count == 1
 
 
-@mock.patch("uk_open_data.imd.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_index_can_be_downloaded_and_kept(mock_get):
     resp = mock.MagicMock()
     resp.raise_for_status = mock.MagicMock()

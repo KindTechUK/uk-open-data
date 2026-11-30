@@ -1,10 +1,11 @@
-"""Describe a place in England from open data, as totals only.
+"""Describe a place in England or Wales from open data, as totals only.
 
 A place is a local authority (by name or code), a neighbourhood (a 2021 LSOA
 code) or a postcode district such as ``SE13``. A full postcode is not accepted,
 because nothing tells a venue's postcode from a person's home; it is not looked
 up and the answer asks for the district or the place name. The answer comes
-from the English Indices of Deprivation 2025. A postcode district is looked up
+from the nation's own index: the English Indices of Deprivation 2025, or the
+Welsh Index of Multiple Deprivation 2025. A postcode district is looked up
 in the postcode table on this machine when one is installed, and through
 postcodes.io when not; the answer says which.
 
@@ -16,21 +17,26 @@ postcodes.io when not; the answer says which.
 
 import logging
 import re
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from functools import lru_cache
 from typing import Any
 
 import narwhals.stable.v2 as nw
 import requests
 
-from uk_open_data.analyses.sources import (
-    IOD_2025,
-    POSTCODES_IO,
-    kept_copy,
-    ons_postcode_lookup,
+from uk_open_data._nations import nations_label
+from uk_open_data.analyses._deprivation import (
+    COVERAGE,
+    INDICES,
+    WELSH_AUTHORITIES,
+    Index,
+    KeptIndexError,
+    load_index,
+    name_key,
+    names_welsh_authority,
 )
+from uk_open_data.analyses.sources import POSTCODES_IO, ons_postcode_lookup
 from uk_open_data.connector.privacy import ensure_totals_only, looks_like_postcode
-from uk_open_data.imd import imd_path, kept_imd_note, load_imd
 from uk_open_data.postcodes import (
     PostcodeTableError,
     district_to_local_authorities,
@@ -41,59 +47,7 @@ from uk_open_data.postcodes import (
 
 logger = logging.getLogger(__name__)
 
-COVERAGE = "England"
 MAX_MATCHES = 10
-
-DOMAINS = {
-    "income": "Income",
-    "employment": "Employment",
-    "education": "Education, skills and training",
-    "health": "Health and disability",
-    "crime": "Crime",
-    "housing": "Barriers to housing and services",
-    "living_environment": "Living environment",
-}
-
-CAVEATS = [
-    "The Indices of Deprivation rank neighbourhoods against each other. They do "
-    "not measure how deprived any one person or household is.",
-    "Not everyone in a deprived neighbourhood is deprived, and many deprived "
-    "people live elsewhere.",
-    "Deciles compare neighbourhoods across England only. They cannot be compared "
-    "with Wales, Scotland or Northern Ireland.",
-]
-
-# The 22 local authorities of Wales. The analyses cover them and this tool does
-# not, so a Welsh council's name is answered "not covered", not "not found".
-WELSH_AUTHORITIES = (
-    "Blaenau Gwent",
-    "Bridgend",
-    "Caerphilly",
-    "Cardiff",
-    "Carmarthenshire",
-    "Ceredigion",
-    "Conwy",
-    "Denbighshire",
-    "Flintshire",
-    "Gwynedd",
-    "Isle of Anglesey",
-    "Merthyr Tydfil",
-    "Monmouthshire",
-    "Neath Port Talbot",
-    "Newport",
-    "Pembrokeshire",
-    "Powys",
-    "Rhondda Cynon Taf",
-    "Swansea",
-    "Torfaen",
-    "Vale of Glamorgan",
-    "Wrexham",
-)
-IN_WALES = (
-    "That place is in Wales. This tool describes places in England only, because "
-    "the deprivation index it reads is England's. The analyses that cover England "
-    "and Wales still work for it."
-)
 FULL_POSTCODE = (
     "A full postcode is not accepted here, because this tool cannot tell a "
     "venue's postcode from a person's home. It was not looked up or sent "
@@ -112,9 +66,9 @@ NO_DOMAINS = (
     "types of deprivation, so that table is left out."
 )
 
-_LSOA_CODE = re.compile(r"^E01\d{6}$")
-_AUTHORITY_CODE = re.compile(r"^E0[6-9]\d{6}$")
-_OTHER_NATION_CODE = re.compile(r"^[WSN]\d{8}$|^95[A-Z]{2}\d{2}(S\d)?$")
+_LSOA_CODE = re.compile(r"^[EW]01\d{6}$")
+_AUTHORITY_CODE = re.compile(r"^(?:E0[6-9]|W06)\d{6}$")
+_OTHER_NATION_CODE = re.compile(r"^[SN]\d{8}$|^95[A-Z]{2}\d{2}(S\d)?$")
 _OUTCODE = re.compile(r"^[A-Z]{1,2}\d[A-Z\d]?$")
 _POSTCODE_INSIDE = re.compile(r"\b[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}\b")
 _BUILDING_NUMBER = re.compile(r"\b\d+[A-Z]?\b")
@@ -123,12 +77,8 @@ _STREET_WORD = re.compile(
     r"|TERRACE|GARDENS|GROVE|SQUARE|PLACE|WALK|MEWS|ROW|HILL|FLAT|UNIT"
     r"|APARTMENT|HOUSE)\b"
 )
-_NAME_NOISE = re.compile(
-    r"\b(?:(?:london |royal |metropolitan )?borough(?: council)?(?: of)?"
-    r"|(?:city|county|district) council|council|(?:city|county) of|the)\b"
-)
 
-_COLUMNS = [
+_BASE_COLUMNS = [
     "geography_code",
     "geography_name",
     "lad_code",
@@ -136,13 +86,31 @@ _COLUMNS = [
     "imd_rank",
     "imd_decile",
     "population",
-    *(f"{domain}_decile" for domain in DOMAINS),
-    *(f"{domain}_rank" for domain in DOMAINS),
 ]
 
 
+def _columns(index: Index) -> list[str]:
+    """The columns read from a nation's index."""
+    return [
+        *_BASE_COLUMNS,
+        *(f"{domain}_decile" for domain in index.domains),
+        *(f"{domain}_rank" for domain in index.domains),
+    ]
+
+
+def _caveats(index: Index) -> list[str]:
+    """What the figures cannot say, for the nation a place is in."""
+    return [
+        index.ranks,
+        "Not everyone in a deprived neighbourhood is deprived, and many deprived "
+        "people live elsewhere.",
+        f"Deciles compare neighbourhoods across {index.name} only. They cannot be "
+        f"compared with {index.others}.",
+    ]
+
+
 def describe_place(place: str) -> dict[str, Any]:
-    """Describe a place in England using the Indices of Deprivation 2025.
+    """Describe a place in England or Wales using its nation's index of deprivation.
 
     Args:
         place: A local authority name (``"Lewisham"``) or code
@@ -153,8 +121,8 @@ def describe_place(place: str) -> dict[str, Any]:
     Returns:
         A dict of plain JSON types. ``status`` is one of ``found``, ``choose``
         (several places match; ``matches`` lists them), ``not_found``,
-        ``not_covered`` (outside England), ``not_accepted`` (a full postcode or
-        a street address, which is never looked up or repeated) or
+        ``not_covered`` (outside England and Wales), ``not_accepted`` (a full
+        postcode or a street address, which is never looked up or repeated) or
         ``unavailable`` (a data source could not be reached). When found it
         carries ``place``, ``figures``, ``tables``, ``caveats``, ``warnings``,
         ``sources`` and ``privacy``, in the same shapes an analysis result uses.
@@ -170,7 +138,7 @@ def describe_place(place: str) -> dict[str, Any]:
         return _status("not_accepted", ADDRESS)
     try:
         return ensure_totals_only(_describe(text))
-    except _IndexCopyError:
+    except KeptIndexError:
         logger.warning("The kept copy of the deprivation index could not be read.")
         return _status(
             "unavailable",
@@ -188,11 +156,7 @@ def describe_place(place: str) -> dict[str, Any]:
 
 def clear_cache() -> None:
     """Forget the deprivation data held in memory, so the next call loads it."""
-    _index.cache_clear()
-
-
-class _IndexCopyError(RuntimeError):
-    """The copy of the index kept on this machine could not be read."""
+    _nation.cache_clear()
 
 
 def _looks_like_address(text: str) -> bool:
@@ -210,16 +174,16 @@ def _looks_like_address(text: str) -> bool:
 def _describe(text: str) -> dict[str, Any]:
     """Work out what kind of place ``text`` names and describe it."""
     if _OTHER_NATION_CODE.match(text):
-        return _not_covered(in_wales=text.startswith("W"))
+        return _not_covered()
     if _LSOA_CODE.match(text):
         return _describe_neighbourhood(text, matched_from="neighbourhood_code")
     if _AUTHORITY_CODE.match(text):
         return _describe_authorities(_by_authority_code(text), "local_authority_code")
     if _OUTCODE.match(text):
         return _describe_outcode(text)
-    codes = _by_authority_name(text)
-    if not codes and _names_welsh_authority(text):
-        return _not_covered(in_wales=True)
+    codes = _by_authority_name(text, "E")
+    if names_welsh_authority(text):
+        codes += _by_authority_name(text, "W")
     return _describe_authorities(codes, "name")
 
 
@@ -228,8 +192,11 @@ def _describe_outcode(outcode: str) -> dict[str, Any]:
     found = _authorities_for_outcode(outcode)
     if not found:
         return _status("not_found", "That postcode district was not found.")
-    names = _authority_names()
-    codes = [code for code in found if code in names]
+    codes = [
+        code
+        for code in found
+        if _AUTHORITY_CODE.match(code) and code in _authority_names(code[:1])
+    ]
     if not codes:
         return _not_covered()
     answer = _describe_authorities(codes, "postcode_district")
@@ -245,7 +212,8 @@ def _authorities_for_outcode(outcode: str) -> list[str]:
 
     Read from the postcode table on this machine when one is installed.
     Otherwise postcodes.io is asked; it answers with names, so an authority
-    outside England comes back as its name and is dropped by the caller.
+    outside England and Wales comes back as its name and is dropped by the
+    caller.
     """
     if postcode_table_path() is not None:
         return district_to_local_authorities(outcode)
@@ -254,12 +222,19 @@ def _authorities_for_outcode(outcode: str) -> list[str]:
     if not districts:
         return []
     listed = f", {districts}, ".casefold()
-    codes = {
+    codes = _listed_authorities(listed, "E")
+    if any(f", {name}, ".casefold() in listed for name in WELSH_AUTHORITIES):
+        codes |= _listed_authorities(listed, "W")
+    return sorted(codes) or [districts]
+
+
+def _listed_authorities(listed: str, nation: str) -> set[str]:
+    """Codes of a nation's local authorities whose names are in ``listed``."""
+    return {
         code
-        for code, name in _authority_names().items()
+        for code, name in _authority_names(nation).items()
         if f", {name}, ".casefold() in listed
     }
-    return sorted(codes) or [districts]
 
 
 def _describe_authorities(codes: list[str], matched_from: str) -> dict[str, Any]:
@@ -267,11 +242,16 @@ def _describe_authorities(codes: list[str], matched_from: str) -> dict[str, Any]
     if not codes:
         return _status(
             "not_found",
-            "No local authority in England matched. Try the council's name, a "
-            "postcode district such as SE13, or an area code.",
+            f"No local authority in {nations_label(INDICES, 'or')} matched. Try "
+            "the council's name, a postcode district such as SE13, or an area "
+            "code.",
         )
     if len(codes) > 1:
-        names = _authority_names()
+        names = {
+            code: name
+            for nation in {code[:1] for code in codes}
+            for code, name in _authority_names(nation).items()
+        }
         matches = [
             {"kind": "local_authority", "code": code, "name": names[code]}
             for code in codes[:MAX_MATCHES]
@@ -286,10 +266,11 @@ def _describe_authorities(codes: list[str], matched_from: str) -> dict[str, Any]
 
 
 def _describe_authority(code: str, matched_from: str) -> dict[str, Any]:
-    """Totals for one local authority."""
-    rows = [row for row in _neighbourhoods() if row["lad_code"] == code]
-    england = _neighbourhoods()
-    domains = [_domain_table(rows)] if _holds_domains(rows) else []
+    """Totals for one local authority, from its nation's index."""
+    index = INDICES[code[:1]]
+    nation = _nation(index.nation)
+    rows = nation.by_authority[code]
+    domains = [_domain_table(rows, index)] if _holds_domains(rows, index) else []
     return {
         "status": "found",
         "place": {
@@ -297,25 +278,30 @@ def _describe_authority(code: str, matched_from: str) -> dict[str, Any]:
             "code": code,
             "name": rows[0]["lad_name"],
             "matched_from": matched_from,
-            "coverage": COVERAGE,
+            "coverage": index.name,
         },
-        "figures": _authority_figures(rows, england),
+        "figures": _authority_figures(rows, nation.share_most_deprived_20, index),
         "tables": [_decile_table(rows), *domains],
-        "caveats": list(CAVEATS),
+        "caveats": _caveats(index),
         "warnings": [] if domains else [NO_DOMAINS],
-        "sources": [_index_source()],
+        "sources": [dict(source) for source in nation.sources],
         "privacy": _privacy(),
     }
 
 
 def _describe_neighbourhood(code: str, matched_from: str) -> dict[str, Any]:
     """Figures for one neighbourhood (2021 LSOA) and its local authority."""
-    england = _neighbourhoods()
-    row = next((r for r in england if r["geography_code"] == code), None)
+    index = INDICES[code[:1]]
+    nation = _nation(index.nation)
+    row = nation.by_code.get(code)
     if row is None:
         return _status("not_found", "That neighbourhood code was not found.")
-    authority = [r for r in england if r["lad_code"] == row["lad_code"]]
-    domains = [_neighbourhood_domain_table(row)] if _holds_domains([row]) else []
+    authority = nation.by_authority[row["lad_code"]]
+    domains = (
+        [_neighbourhood_domain_table(row, index)]
+        if _holds_domains([row], index)
+        else []
+    )
     return {
         "status": "found",
         "place": {
@@ -324,37 +310,40 @@ def _describe_neighbourhood(code: str, matched_from: str) -> dict[str, Any]:
             "name": row["geography_name"],
             "local_authority": {"code": row["lad_code"], "name": row["lad_name"]},
             "matched_from": matched_from,
-            "coverage": COVERAGE,
+            "coverage": index.name,
         },
-        "figures": _neighbourhood_figures(row, authority, len(england)),
+        "figures": _neighbourhood_figures(row, authority, len(nation.rows), index),
         "tables": domains,
-        "caveats": list(CAVEATS),
+        "caveats": _caveats(index),
         "warnings": [] if domains else [NO_DOMAINS],
-        "sources": [_index_source()],
+        "sources": [dict(source) for source in nation.sources],
         "privacy": _privacy(),
     }
 
 
 def _authority_figures(
-    rows: list[dict[str, Any]], england: list[dict[str, Any]]
+    rows: list[dict[str, Any]], nation_share: float | None, index: Index
 ) -> list[dict[str, Any]]:
-    """Headline figures for a local authority."""
+    """Headline figures for a local authority.
+
+    ``nation_share`` is the share of the nation's residents who live in its
+    most deprived 20% of neighbourhoods, for comparison.
+    """
     residents = _residents(rows)
     most_10 = [row for row in rows if row["imd_decile"] == 1]
     most_20 = [row for row in rows if row["imd_decile"] <= 2]
-    england_20 = [row for row in england if row["imd_decile"] <= 2]
     return [
         _figure("neighbourhoods", "Neighbourhoods (2021 LSOAs)", len(rows), "count"),
         _figure("residents", "Residents", residents, "people", "Mid-2022 estimate."),
         _figure(
             "share_neighbourhoods_most_deprived_10",
-            "Neighbourhoods among the most deprived 10% in England",
+            f"Neighbourhoods among the most deprived 10% in {index.name}",
             _percent(len(most_10), len(rows)),
             "percent",
         ),
         _figure(
             "share_neighbourhoods_most_deprived_20",
-            "Neighbourhoods among the most deprived 20% in England",
+            f"Neighbourhoods among the most deprived 20% in {index.name}",
             _percent(len(most_20), len(rows)),
             "percent",
         ),
@@ -365,16 +354,19 @@ def _authority_figures(
             "percent",
         ),
         _figure(
-            "england_share_residents_most_deprived_20",
-            "The same share for England as a whole, for comparison",
-            _percent(_residents(england_20), _residents(england)),
+            f"{index.name.lower()}_share_residents_most_deprived_20",
+            f"The same share for {index.name} as a whole, for comparison",
+            nation_share,
             "percent",
         ),
     ]
 
 
 def _neighbourhood_figures(
-    row: dict[str, Any], authority: list[dict[str, Any]], england_total: int
+    row: dict[str, Any],
+    authority: list[dict[str, Any]],
+    nation_total: int,
+    index: Index,
 ) -> list[dict[str, Any]]:
     """Headline figures for one neighbourhood."""
     most_20 = [r for r in authority if r["imd_decile"] <= 2]
@@ -384,14 +376,15 @@ def _neighbourhood_figures(
             "Deprivation decile",
             row["imd_decile"],
             "decile",
-            "1 is the most deprived 10% of neighbourhoods in England, 10 the least.",
+            f"1 is the most deprived 10% of neighbourhoods in {index.name}, 10 the "
+            "least.",
         ),
         _figure(
             "imd_rank",
             "Deprivation rank",
             row["imd_rank"],
             "rank",
-            f"Out of {england_total:,} neighbourhoods in England. 1 is the most "
+            f"Out of {nation_total:,} neighbourhoods in {index.name}. 1 is the most "
             "deprived.",
         ),
         _figure(
@@ -400,7 +393,7 @@ def _neighbourhood_figures(
         _figure(
             "local_authority_share_neighbourhoods_most_deprived_20",
             f"Neighbourhoods in {row['lad_name']} among the most deprived 20% in "
-            "England",
+            f"{index.name}",
             _percent(len(most_20), len(authority)),
             "percent",
         ),
@@ -436,10 +429,10 @@ def _decile_table(rows: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def _domain_table(rows: list[dict[str, Any]]) -> dict[str, Any]:
+def _domain_table(rows: list[dict[str, Any]], index: Index) -> dict[str, Any]:
     """Share of neighbourhoods in the most deprived 20% for each domain."""
     table_rows: list[dict[str, Any]] = []
-    for domain, label in DOMAINS.items():
+    for domain, label in index.domains.items():
         most_20 = [row for row in rows if row[f"{domain}_decile"] <= 2]
         table_rows.append(
             {
@@ -451,8 +444,8 @@ def _domain_table(rows: list[dict[str, Any]]) -> dict[str, Any]:
     table_rows.sort(key=lambda r: r["neighbourhoods_most_deprived_20"], reverse=True)
     return {
         "id": "by_domain",
-        "title": "Neighbourhoods among the most deprived 20% in England, by type "
-        "of deprivation",
+        "title": f"Neighbourhoods among the most deprived 20% in {index.name}, by "
+        "type of deprivation",
         "columns": [
             "domain",
             "neighbourhoods_most_deprived_20",
@@ -463,7 +456,7 @@ def _domain_table(rows: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def _neighbourhood_domain_table(row: dict[str, Any]) -> dict[str, Any]:
+def _neighbourhood_domain_table(row: dict[str, Any], index: Index) -> dict[str, Any]:
     """One neighbourhood's decile and rank for each type of deprivation."""
     table_rows = [
         {
@@ -471,7 +464,7 @@ def _neighbourhood_domain_table(row: dict[str, Any]) -> dict[str, Any]:
             "decile": row[f"{domain}_decile"],
             "rank": row[f"{domain}_rank"],
         }
-        for domain, label in DOMAINS.items()
+        for domain, label in index.domains.items()
     ]
     return {
         "id": "by_domain",
@@ -483,81 +476,88 @@ def _neighbourhood_domain_table(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def _by_authority_code(code: str) -> list[str]:
-    """The code itself, when it is a local authority in the data."""
-    return [code] if code in _authority_names() else []
+    """The code itself, when it is a local authority in its nation's index."""
+    return [code] if code in _authority_names(code[:1]) else []
 
 
-def _by_authority_name(text: str) -> list[str]:
-    """Codes of the local authorities whose name matches ``text``."""
-    wanted = _name_key(text)
+def _by_authority_name(text: str, nation: str) -> list[str]:
+    """Codes of a nation's local authorities whose name matches ``text``."""
+    wanted = name_key(text)
     if not wanted:
         return []
-    keys = {code: _name_key(name) for code, name in _authority_names().items()}
+    keys = _nation(nation).keys
     exact = [code for code, key in keys.items() if key == wanted]
     if exact:
         return exact
     return [code for code, key in keys.items() if f" {wanted} " in f" {key} "]
 
 
-def _names_welsh_authority(text: str) -> bool:
-    """Whether ``text`` names a local authority in Wales, matched as in England."""
-    wanted = _name_key(text)
-    keys = [_name_key(name) for name in WELSH_AUTHORITIES]
-    return bool(wanted) and any(f" {wanted} " in f" {key} " for key in keys)
+def _authority_names(nation: str) -> dict[str, str]:
+    """A nation's local authority codes and names, in name order."""
+    return _nation(nation).names
 
 
-def _name_key(name: str) -> str:
-    """Reduce a council or area name to the words that identify it."""
-    plain = re.sub(r"[^a-z0-9 ]", " ", name.casefold().replace("&", " and "))
-    return " ".join(_NAME_NOISE.sub(" ", " ".join(plain.split())).split())
+@dataclass(frozen=True)
+class _Nation:
+    """A nation's index as this tool reads it, with the lookups it needs.
+
+    Attributes:
+        rows: Every neighbourhood, with its deprivation figures.
+        sources: The sources to cite, saying when a kept copy was read.
+        by_code: Each neighbourhood by its code.
+        by_authority: The neighbourhoods of each local authority, by its code.
+        names: Each local authority's name by its code, in name order.
+        keys: The words that identify each local authority's name.
+        share_most_deprived_20: The share of the nation's residents who live
+            in its most deprived 20% of neighbourhoods.
+    """
+
+    rows: list[dict[str, Any]]
+    sources: tuple[dict[str, Any], ...]
+    by_code: dict[str, dict[str, Any]]
+    by_authority: dict[str, list[dict[str, Any]]]
+    names: dict[str, str]
+    keys: dict[str, str]
+    share_most_deprived_20: float | None
 
 
-def _authority_names() -> dict[str, str]:
-    """Local authority code to name, in name order."""
-    names = {row["lad_code"]: row["lad_name"] for row in _neighbourhoods()}
-    return dict(sorted(names.items(), key=lambda item: item[1]))
-
-
-def _neighbourhoods() -> list[dict[str, Any]]:
-    """Every neighbourhood in England with its deprivation figures."""
-    return _index()[0]
-
-
-def _index_source() -> dict[str, Any]:
-    """The source to cite for the index, which says when a kept copy was read."""
-    return dict(_index()[1])
-
-
-@lru_cache(maxsize=1)
-def _index() -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Load the index for England once: its rows, and the source to cite.
+@lru_cache(maxsize=len(INDICES))
+def _nation(nation: str) -> _Nation:
+    """Load a nation's index once, and build what each answer looks up.
 
     A copy kept on this machine is read when there is one (see
-    :func:`uk_open_data.imd.keep_imd`), and the source then says so.
+    :func:`uk_open_data.imd.keep_imd`), and the sources then say so.
     """
-    kept = imd_path() is not None
-    try:
-        loaded = load_imd(nation="England")
-        note = kept_imd_note()
-    except ValueError as error:
-        if not kept:
-            raise
-        raise _IndexCopyError from error
+    index = INDICES[nation]
+    loaded, note = load_index(index)
     frame = nw.from_native(loaded, eager_only=True)
     rows = [
         {key: _plain(value) for key, value in row.items()}
-        for row in frame.select(_COLUMNS).rows(named=True)
+        for row in frame.select(_columns(index)).rows(named=True)
     ]
-    source = IOD_2025 if note is None else kept_copy(IOD_2025, note)
-    return rows, asdict(source)
+    by_authority: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        by_authority.setdefault(row["lad_code"], []).append(row)
+    names = {code: places[0]["lad_name"] for code, places in by_authority.items()}
+    names = dict(sorted(names.items(), key=lambda item: item[1]))
+    most_20 = [row for row in rows if row["imd_decile"] <= 2]
+    return _Nation(
+        rows=rows,
+        sources=tuple(asdict(source) for source in index.cite(note)),
+        by_code={row["geography_code"]: row for row in rows},
+        by_authority=by_authority,
+        names=names,
+        keys={code: name_key(name) for code, name in names.items()},
+        share_most_deprived_20=_percent(_residents(most_20), _residents(rows)),
+    )
 
 
-def _holds_domains(rows: list[dict[str, Any]]) -> bool:
+def _holds_domains(rows: list[dict[str, Any]], index: Index) -> bool:
     """Whether ``rows`` hold the types of deprivation. A kept copy may not."""
     return all(
         row[f"{domain}_{part}"] is not None
         for row in rows
-        for domain in DOMAINS
+        for domain in index.domains
         for part in ("decile", "rank")
     )
 
@@ -629,13 +629,12 @@ def _record_lookup(answer: dict[str, Any], what: str) -> dict[str, Any]:
     return answer
 
 
-def _not_covered(*, in_wales: bool = False) -> dict[str, Any]:
-    """The answer for a place outside England."""
-    if in_wales:
-        return _status("not_covered", IN_WALES)
+def _not_covered() -> dict[str, Any]:
+    """The answer for a place outside England and Wales."""
     return _status(
         "not_covered",
-        "That place is outside England. Only England is covered so far.",
+        "That place is outside England and Wales. Only England and Wales are "
+        "covered so far.",
     )
 
 

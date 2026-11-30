@@ -18,6 +18,7 @@ from typing import Any
 
 import requests
 
+from uk_open_data import _http
 from uk_open_data._kept import kept_file, read_kept, write_kept
 from uk_open_data._mapping import geo_code_field
 from uk_open_data.analyses._model import AnalysisInputError, Choice, Source, Step
@@ -29,7 +30,11 @@ from uk_open_data.analyses._steps import (
     warn_left_out,
 )
 from uk_open_data.analyses.sources import (
+    CENTRES_YEAR,
     KEPT_COPY_USED,
+    LOCAL_AUTHORITY_CENTRES,
+    NEIGHBOURHOOD_CENTRES,
+    NEIGHBOURHOOD_YEAR,
     kept_copy,
     ons_postcode_lookup,
 )
@@ -43,20 +48,12 @@ from uk_open_data.postcodes import (
 
 CENTRES_FOLDER = "centres"
 CENTRES_FILE_FORMAT = "kindtech-centres-1"
-# The 2021 Census is published for the local authorities of 2023.
-CENTRES_YEAR = 2023
-NEIGHBOURHOOD_YEAR = 2021
 EARTH_RADIUS_KM = 6371.0
 # The boundary service gives this many neighbourhoods at a time.
 PAGE_SIZE = 2000
 # England and Wales have about 35,700. More than this means the service is
 # not paging, and the fetch stops.
 MAX_NEIGHBOURHOODS = 100_000
-_ATTRIBUTION = (
-    "Source: Office for National Statistics licensed under the Open Government "
-    "Licence v.3.0",
-    "Contains OS data © Crown copyright and database right {year}",
-)
 
 
 @dataclass(frozen=True)
@@ -69,26 +66,6 @@ class _Level:
     source: Source
 
 
-LOCAL_AUTHORITY_CENTRES = Source(
-    id="ons-local-authority-centres-2023",
-    name="Local Authority Districts (December 2023) Boundaries UK",
-    publisher="Office for National Statistics, Open Geography Portal",
-    url="https://geoportal.statistics.gov.uk/",
-    licence="Open Government Licence v3.0",
-    edition="December 2023",
-    used_for="The centre of each local authority, to measure distance from.",
-    attribution=tuple(line.format(year=CENTRES_YEAR) for line in _ATTRIBUTION),
-)
-NEIGHBOURHOOD_CENTRES = Source(
-    id="ons-neighbourhood-centres-2021",
-    name="Lower layer Super Output Areas (December 2021) Boundaries EW",
-    publisher="Office for National Statistics, Open Geography Portal",
-    url="https://geoportal.statistics.gov.uk/",
-    licence="Open Government Licence v3.0",
-    edition="December 2021",
-    used_for="The centre of the neighbourhood each site is in.",
-    attribution=tuple(line.format(year=NEIGHBOURHOOD_YEAR) for line in _ATTRIBUTION),
-)
 _LEVELS = {
     level.name: level
     for level in (
@@ -301,13 +278,17 @@ def _fetch_centres() -> tuple[tuple[str, float, float], ...]:
     Raises:
         ValueError: If the boundaries could not be fetched, or hold no centre.
     """
-    geojson = load_geodata(
-        "LAD",
-        year=str(CENTRES_YEAR),
-        month="DEC",
-        coverage="UK",
-        boundary_type="BUC",
-    )
+    try:
+        geojson = load_geodata(
+            "LAD",
+            year=str(CENTRES_YEAR),
+            month="DEC",
+            coverage="UK",
+            boundary_type="BUC",
+        )
+    except requests.RequestException as error:
+        msg = "The boundary service could not be reached."
+        raise ValueError(msg) from error
     field = geo_code_field("LAD", CENTRES_YEAR)
     rows = []
     for feature in geojson.get("features", []):
@@ -372,9 +353,7 @@ def _attributes_page(url: str, field: str, offset: int) -> list[dict[str, Any]]:
         "resultRecordCount": PAGE_SIZE,
     }
     try:
-        response = requests.get(url, params=params, timeout=60)
-        response.raise_for_status()
-        payload = response.json()
+        payload = _http.get(url, params=params).json()
     except (requests.RequestException, ValueError) as error:
         msg = "The boundary service could not be reached."
         raise ValueError(msg) from error

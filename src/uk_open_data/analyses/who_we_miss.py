@@ -76,7 +76,13 @@ from uk_open_data.analyses._steps import (
     read_threshold,
     use_postcode_table,
 )
-from uk_open_data.analyses.sources import KEPT_COPY_USED, kept_copy, nomis_table
+from uk_open_data.analyses.sources import (
+    CENSUS_ETHNIC_GROUP,
+    CENSUS_SEX,
+    KEPT_COPY_USED,
+    kept_copy,
+    nomis_table,
+)
 from uk_open_data.ons import load_ons
 
 ANALYSIS_ID = "who-we-miss"
@@ -145,7 +151,7 @@ def _words(text: str) -> frozenset[str]:
 ETHNIC_GROUP = _Characteristic(
     id="ethnic_group",
     label="Ethnic group",
-    dataset="NM_2041_1",
+    dataset=CENSUS_ETHNIC_GROUP,
     dimension="c2021_eth_20",
     groups=(
         _Group("Asian", "Asian", _words("asian indian pakistani bangladeshi chinese")),
@@ -162,7 +168,7 @@ ETHNIC_GROUP = _Characteristic(
 SEX = _Characteristic(
     id="sex",
     label="Sex",
-    dataset="NM_2028_1",
+    dataset=CENSUS_SEX,
     dimension="c_sex",
     groups=(
         _Group("Female", "Female", _words("f female woman women girl girls")),

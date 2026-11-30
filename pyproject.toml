@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "uk-open-data"
-version = "0.2.0a1"
+version = "0.2.0rc1"
 description = "UK open data in Python for civil society, from charities and community groups to researchers and students"
 readme = "README.md"
 license = "Apache-2.0"
@@ -102,3 +102,10 @@ exclude = ["*.md"]
 quote-style = "double"
 indent-style = "space"
 line-ending = "auto"
+
+[tool.pytest.ini_options]
+markers = [
+    "live: asks the real public sources; run them with `pytest -m live`",
+]
+# The live checks reach the real services, so a normal run leaves them out.
+addopts = "-m 'not live'"

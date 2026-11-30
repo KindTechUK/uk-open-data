@@ -14,6 +14,7 @@ from types import SimpleNamespace
 
 import pandas as pd
 import pytest
+import requests
 
 from uk_open_data.analyses import load_map_boundaries, maps, render_map, run_analysis
 from uk_open_data.cli import EXIT_OK, main
@@ -85,7 +86,7 @@ COUNTS = [
 def result():
     """An analysis result on invented counts."""
     with mock.patch(
-        "uk_open_data.analyses.reach_deprivation.load_imd", return_value=_index()
+        "uk_open_data.analyses._deprivation.load_imd", return_value=_index()
     ):
         return run_analysis(ANALYSIS_ID, COUNTS)
 
@@ -484,7 +485,7 @@ def test_unknown_layer_names_the_known_ones(result):
 
 def test_result_without_a_map_is_an_error():
     with mock.patch(
-        "uk_open_data.analyses.reach_deprivation.load_imd", return_value=_index()
+        "uk_open_data.analyses._deprivation.load_imd", return_value=_index()
     ):
         result = run_analysis(ANALYSIS_ID, COUNTS, options={"catchment": "England"})
     with pytest.raises(ValueError, match="no map"):
@@ -515,7 +516,7 @@ class _Service:
         if geography_type == "LSOA":
             if self._failures:
                 self._failures -= 1
-                return {"type": "FeatureCollection", "features": []}
+                raise requests.ConnectionError("the boundary service is down")
             numbers = [int(code[-5:]) for code in asked["LSOA21CD"]]
             return _boundaries(numbers)
         places = [
@@ -526,8 +527,8 @@ class _Service:
         ]
         wanted = asked.get("LAD23CD")
         if not self._authorities:
-            places = []
-        elif wanted is not None:
+            raise requests.ConnectionError("the boundary service is down")
+        if wanted is not None:
             comes = wanted if self._fine is None else self._fine
             places = [p for p in places if p["properties"]["LAD23CD"] in comes]
         for place in places:
@@ -837,7 +838,7 @@ def test_command_line_saves_the_map(tmp_path):
     picture = tmp_path / "map.svg"
     with (
         mock.patch(
-            "uk_open_data.analyses.reach_deprivation.load_imd", return_value=_index()
+            "uk_open_data.analyses._deprivation.load_imd", return_value=_index()
         ),
         mock.patch(
             "uk_open_data.analyses.maps.load_geodata", return_value=_boundaries()

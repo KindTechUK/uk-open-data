@@ -1,0 +1,130 @@
+"""Ask every public source the package loads whether it still answers as expected.
+
+The checks marked ``live`` reach the real services, so a normal run leaves them
+out. Run them with ``uv run --group dev pytest -m live``; a scheduled workflow
+runs them every week. Each check fetches through the package's own download or
+load call, which raises when a source has moved or changed its columns, keeps
+what it fetched in the test's own data folder, and reads it back, so a source
+that answers with nothing fails too.
+"""
+
+import json
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from typing import Any
+
+import narwhals as nw
+import pytest
+
+from uk_open_data.analyses import list_datasets
+from uk_open_data.analyses.access_distance import download_centres
+from uk_open_data.analyses.need_reach import download_need_figures
+from uk_open_data.analyses.who_we_miss import download_residents
+from uk_open_data.imd import api as imd_api
+from uk_open_data.imd import download_imd, load_imd
+from uk_open_data.ons import load_ons
+from uk_open_data.postcodes import (
+    download_postcode_table,
+    lookup_postcodes,
+    postcode_to_lsoa,
+)
+
+# A public building's postcode, so nothing about a person is sent.
+PUBLIC_POSTCODE = "SW1A 1AA"
+# Columns that must have a value in every row, where a source gives them.
+FILLED = (
+    "geography_code",
+    "lad_code",
+    "lad_name",
+    "imd_decile",
+    "population",
+    "lsoa_code",
+    "latitude",
+    "longitude",
+)
+
+
+def _index(nation: str, year: int) -> Any:
+    """Download a nation's index and read the kept copy back."""
+    download_imd(year, nation)
+    return load_imd(nation=nation, year=year)
+
+
+def _kept(path: Path, key: str) -> list[Any]:
+    """The rows a download kept, read back from its file."""
+    return json.loads(path.read_text(encoding="utf-8"))[key]
+
+
+def _welsh_residents() -> Any:
+    """Residents of every Welsh neighbourhood, as WIMD 2025 asks Nomis for them."""
+    return load_ons(
+        imd_api.SMALL_AREA_POPULATION,
+        geography=imd_api.WALES_NEIGHBOURHOODS,
+        time=imd_api.POPULATION_YEAR,
+        gender=0,
+        c_age=200,
+        measures=20100,
+        select=["geography_code", "obs_value"],
+    )
+
+
+def _postcode_table() -> list[str | None]:
+    """Download the postcode table and place a public postcode with it."""
+    download_postcode_table()
+    return [postcode_to_lsoa(PUBLIC_POSTCODE)]
+
+
+# One check for each listed dataset, by its id. Each returns what it read back.
+PROBES: dict[str, Callable[[], Any]] = {
+    "iod-2025": lambda: _index("England", 2025),
+    "iod-2019": lambda: _index("England", 2019),
+    "wimd-2025": lambda: _index("Wales", 2025),
+    "nomis-nm_2014_1": _welsh_residents,
+    "nomis-nm_2124_1": lambda: _kept(download_need_figures("unemployed"), "figures"),
+    "nomis-nm_2028_1": lambda: [
+        *_kept(download_need_figures("residents"), "figures"),
+        *_kept(download_residents("sex"), "residents"),
+    ],
+    "nomis-nm_2041_1": lambda: _kept(download_residents("ethnic_group"), "residents"),
+    "postcodes-io": lambda: lookup_postcodes([PUBLIC_POSTCODE]),
+    "ons-postcode-lookup": _postcode_table,
+    "ons-local-authority-centres-2023": lambda: _kept(download_centres(), "centres"),
+    "ons-neighbourhood-centres-2021": lambda: _kept(
+        download_centres("neighbourhood"), "centres"
+    ),
+    "mysociety-composite-uk-imd": load_imd,
+    "wimd-2019": lambda: load_imd(nation="Wales", year=2019),
+    "simd-2020": lambda: load_imd(nation="Scotland"),
+    "nimdm-2017": lambda: load_imd(nation="Northern Ireland"),
+}
+
+
+@pytest.fixture(autouse=True)
+def nothing_held_from_another_check() -> Iterator[None]:
+    """Fetch every source afresh, so one check never answers for another."""
+    imd_api._CACHE.clear()
+    imd_api._ROWS.clear()
+    yield
+    imd_api._CACHE.clear()
+    imd_api._ROWS.clear()
+
+
+def test_every_listed_dataset_has_a_live_check() -> None:
+    """A dataset cannot join the list without a check that its source answers."""
+    assert set(PROBES) == {dataset.source.id for dataset in list_datasets()}
+
+
+@pytest.mark.live
+@pytest.mark.parametrize("dataset_id", sorted(PROBES))
+def test_the_source_still_answers(dataset_id: str) -> None:
+    answer = PROBES[dataset_id]()
+
+    if isinstance(answer, list):
+        assert answer, dataset_id
+        assert all(row is not None for row in answer), dataset_id
+        return
+    frame = nw.from_native(answer, eager_only=True)
+    assert len(frame) > 0, dataset_id
+    for column in FILLED:
+        if column in frame.columns:
+            assert frame[column].null_count() == 0, (dataset_id, column)

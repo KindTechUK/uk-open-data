@@ -10,6 +10,7 @@ import connector_fakes as fakes
 import pytest
 import requests
 
+from uk_open_data.analyses import _deprivation
 from uk_open_data.connector import describe_place, places
 from uk_open_data.postcodes import offline
 
@@ -120,39 +121,56 @@ def test_unknown_neighbourhood_code() -> None:
     assert describe_place("E01999999")["status"] == "not_found"
 
 
-@pytest.mark.parametrize("code", ["W01000001", "S01006506", "N00000001", "W06000015"])
+@pytest.mark.parametrize("code", ["S01006506", "N00000001"])
 def test_other_nations_are_not_covered(code: str) -> None:
     assert describe_place(code)["status"] == "not_covered"
 
 
 @pytest.mark.parametrize(
-    "name",
-    [
-        "Cardiff",
-        "cardiff council",
-        "City of Cardiff Council",
-        "Anglesey",
-        "Rhondda Cynon Taf",
-        "Vale of Glamorgan",
-        "Newport",
-    ],
+    "name", ["Cardiff", "cardiff council", "City of Cardiff Council", "W06000015"]
 )
-def test_a_welsh_council_is_not_covered_and_the_answer_says_why(name: str) -> None:
+def test_a_welsh_council_is_described_from_the_welsh_index(name: str) -> None:
     answer = describe_place(name)
 
+    assert answer["status"] == "found"
+    assert answer["place"]["code"] == "W06000015"
+    assert answer["place"]["coverage"] == "Wales"
+    assert [source["id"] for source in answer["sources"]] == [
+        "wimd-2025",
+        "nomis-nm_2014_1",
+    ]
+    # Neither Cardiff neighbourhood is in deciles 1 or 2.
+    assert _figure(answer, "share_neighbourhoods_most_deprived_20") == 0.0
+    # 1,745 + 1,602 of Wales's 7,457 residents live in deciles 1 and 2.
+    assert _figure(answer, "wales_share_residents_most_deprived_20") == 44.9
+    assert "Deciles compare neighbourhoods across Wales only." in " ".join(
+        answer["caveats"]
+    )
+
+
+def test_a_scottish_council_beginning_with_w_does_not_load_wales(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[str] = []
+
+    def load_imd(nation: str = "UK", year: int | None = None) -> object:
+        asked.append(nation)
+        return fakes.load_imd(nation, year)
+
+    monkeypatch.setattr(_deprivation, "load_imd", load_imd)
+    monkeypatch.setattr(
+        places, "lookup_outcodes", lambda outcode: fakes.outcode_frame("West Lothian")
+    )
+
+    answer = describe_place("EH54")
+
     assert answer["status"] == "not_covered"
-    assert "in Wales" in answer["message"]
-    assert "analyses that cover England and Wales" in answer["message"]
-
-
-@pytest.mark.parametrize("code", ["W06000015", "W01000001"])
-def test_a_welsh_code_says_it_is_in_wales(code: str) -> None:
-    assert "in Wales" in describe_place(code)["message"]
+    assert "Wales" not in asked
 
 
 @pytest.mark.parametrize("code", ["S01006506", "N00000001"])
 def test_another_nations_code_does_not_say_wales(code: str) -> None:
-    assert "Wales" not in describe_place(code)["message"]
+    assert "in Wales" not in describe_place(code)["message"]
 
 
 @pytest.mark.parametrize("name", ["Atlantis", "Edinburgh", "the", "council"])
@@ -203,7 +221,7 @@ def test_a_street_address_is_not_accepted_or_looked_up(
     assert answer == {
         "status": "not_accepted",
         "message": places.ADDRESS,
-        "coverage": "England",
+        "coverage": "England and Wales",
     }
     assert "Do not send an address" in places.ADDRESS
 
@@ -241,6 +259,7 @@ def test_postcode_district_in_one_authority(monkeypatch: pytest.MonkeyPatch) -> 
 
 def test_postcode_district_across_authorities(monkeypatch: pytest.MonkeyPatch) -> None:
     # "Bristol, City of" holds a comma, as the joined list from postcodes.io does.
+    # Cardiff is in Wales: a district across the border offers both nations.
     monkeypatch.setattr(
         places,
         "lookup_outcodes",
@@ -253,6 +272,7 @@ def test_postcode_district_across_authorities(monkeypatch: pytest.MonkeyPatch) -
     assert {match["name"] for match in answer["matches"]} == {
         "Bristol, City of",
         "County Durham",
+        "Cardiff",
     }
 
 
@@ -271,7 +291,7 @@ def test_unreachable_source_is_reported_plainly(
         raise requests.ConnectionError("no route")
 
     places.clear_cache()
-    monkeypatch.setattr(places, "load_imd", offline)
+    monkeypatch.setattr(_deprivation, "load_imd", offline)
 
     answer = describe_place("Lewisham")
 
@@ -329,8 +349,14 @@ class TestWithAPostcodeTable:
         ]
         assert answer["privacy"]["sent_to_third_parties"] == []
 
-    def test_welsh_postcode_district_is_not_covered(self) -> None:
-        assert describe_place("CF10")["status"] == "not_covered"
+    def test_welsh_postcode_district_is_described_from_the_welsh_index(
+        self,
+    ) -> None:
+        answer = describe_place("CF10")
+
+        assert answer["status"] == "found"
+        assert answer["place"]["name"] == "Cardiff"
+        assert answer["sources"][0]["id"] == "wimd-2025"
 
     def test_unknown_postcode_district(self) -> None:
         assert describe_place("AB1")["status"] == "not_found"

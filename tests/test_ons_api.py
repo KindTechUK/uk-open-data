@@ -11,6 +11,7 @@ import pandas as pd
 import pytest
 import requests
 
+from uk_open_data import _http
 from uk_open_data.ons import list_tables, load_ons
 from uk_open_data.ons.api import _extract_year_from_time
 
@@ -25,7 +26,7 @@ def test_extract_year_from_time(time_value, expected):
     assert _extract_year_from_time(time_value) == expected
 
 
-@mock.patch("uk_open_data.ons.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_load_ons_basic(mock_get):
     """Test loading ONS data returns a DataFrame."""
     mock_response = mock.MagicMock()
@@ -44,7 +45,7 @@ def test_load_ons_basic(mock_get):
     assert ".data.csv" in call_url
 
 
-@mock.patch("uk_open_data.ons.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_load_ons_with_params(mock_get):
     """Test that query parameters are passed to the URL."""
     mock_response = mock.MagicMock()
@@ -59,7 +60,7 @@ def test_load_ons_with_params(mock_get):
     assert "time=latest" in call_url
 
 
-@mock.patch("uk_open_data.ons.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_load_ons_list_params(mock_get):
     """Test that list parameters are joined with commas."""
     mock_response = mock.MagicMock()
@@ -73,7 +74,7 @@ def test_load_ons_list_params(mock_get):
     assert "measures=20100%2C20201" in call_url
 
 
-@mock.patch("uk_open_data.ons.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_load_ons_html_error(mock_get):
     """Test that an HTML error page raises ValueError."""
     mock_response = mock.MagicMock()
@@ -85,13 +86,88 @@ def test_load_ons_html_error(mock_get):
         load_ons("NM_INVALID_999")
 
 
-@mock.patch("uk_open_data.ons.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_load_ons_request_error(mock_get):
     """Test that a request error propagates."""
     mock_get.side_effect = requests.exceptions.RequestException("Connection error")
 
     with pytest.raises(requests.exceptions.RequestException):
         load_ons("NM_1_1")
+
+
+def test_load_ons_asks_again_when_nomis_is_busy(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A source that is briefly down is asked again before the call fails."""
+    monkeypatch.setattr(_http, "ATTEMPTS", 3)
+    busy = mock.MagicMock(status_code=503)
+    answer = mock.MagicMock(status_code=200, text=CSV_RESPONSE)
+    get = mock.Mock(side_effect=[busy, answer])
+
+    with mock.patch("uk_open_data._http.requests.get", get):
+        result = load_ons("NM_1_1")
+
+    assert get.call_count == 2
+    assert list(result["obs_value"]) == [12345, 6789]
+
+
+def test_load_ons_gives_up_when_nomis_stays_busy(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(_http, "ATTEMPTS", 3)
+    busy = mock.MagicMock(status_code=503)
+    busy.raise_for_status.side_effect = requests.HTTPError("503 Service Unavailable")
+    get = mock.Mock(return_value=busy)
+
+    with (
+        mock.patch("uk_open_data._http.requests.get", get),
+        pytest.raises(requests.HTTPError),
+    ):
+        load_ons("NM_1_1")
+
+    assert get.call_count == 3
+
+
+def test_load_ons_asks_again_after_a_dropped_connection(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(_http, "ATTEMPTS", 3)
+    answer = mock.MagicMock(status_code=200, text=CSV_RESPONSE)
+    get = mock.Mock(side_effect=[requests.ConnectionError("reset"), answer])
+
+    with mock.patch("uk_open_data._http.requests.get", get):
+        result = load_ons("NM_1_1")
+
+    assert get.call_count == 2
+    assert len(result) == 2
+
+
+def test_load_ons_does_not_ask_a_slow_source_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A source too slow to answer would only be slow again, so it is not retried."""
+    monkeypatch.setattr(_http, "ATTEMPTS", 3)
+    get = mock.Mock(side_effect=requests.ReadTimeout("read timed out"))
+
+    with (
+        mock.patch("uk_open_data._http.requests.get", get),
+        pytest.raises(requests.ReadTimeout),
+    ):
+        load_ons("NM_1_1")
+
+    assert get.call_count == 1
+
+
+@mock.patch("uk_open_data._http.requests.get")
+def test_load_ons_says_who_is_asking(mock_get: mock.Mock) -> None:
+    """Every request names the package, so a source can tell who is asking."""
+    mock_get.return_value = mock.MagicMock(status_code=200, text=CSV_RESPONSE)
+
+    load_ons("NM_1_1")
+
+    agent = mock_get.call_args.kwargs["headers"]["User-Agent"]
+    assert agent.startswith("uk-open-data/")
+    assert agent.endswith("(+https://github.com/KindTechUK/uk-open-data)")
 
 
 def test_list_tables_returns_dataframe():
@@ -113,7 +189,7 @@ def test_list_tables_filter_by_name():
     assert all("population" in row.lower() for row in result["name"])
 
 
-@mock.patch("uk_open_data.ons.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_load_ons_truncation_warning(mock_get, caplog):
     """Test that a warning is logged when exactly 25,000 rows are returned."""
     # Build a CSV with exactly 25,000 data rows using a fixed-width
@@ -142,7 +218,7 @@ def test_load_ons_truncation_warning(mock_get, caplog):
     assert any("truncated" in str(warning.message) for warning in w)
 
 
-@mock.patch("uk_open_data.ons.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_load_ons_csv_parse_error(mock_get):
     """Test that unparseable CSV raises ValueError."""
     mock_response = mock.MagicMock()
@@ -163,7 +239,7 @@ def test_list_tables_filter_by_source():
     assert isinstance(result, pd.DataFrame)
 
 
-@mock.patch("uk_open_data.ons.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_load_ons_normalize_false(mock_get):
     """Test that normalize=False preserves original UPPER_CASE columns."""
     mock_response = mock.MagicMock()
@@ -177,7 +253,7 @@ def test_load_ons_normalize_false(mock_get):
     assert "GEOGRAPHY_NAME" in result.columns
 
 
-@mock.patch("uk_open_data.ons.api.requests.get")
+@mock.patch("uk_open_data._http.requests.get")
 def test_load_ons_normalize_default(mock_get):
     """Test that columns are lowercased by default."""
     mock_response = mock.MagicMock()
