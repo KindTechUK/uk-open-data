@@ -20,6 +20,8 @@ from uk_open_data.analyses import list_datasets
 from uk_open_data.analyses.access_distance import download_centres
 from uk_open_data.analyses.need_reach import download_need_figures
 from uk_open_data.analyses.who_we_miss import download_residents
+from uk_open_data.connectivity import api as connectivity_api
+from uk_open_data.connectivity import download_connectivity, load_connectivity
 from uk_open_data.imd import api as imd_api
 from uk_open_data.imd import download_imd, load_imd
 from uk_open_data.ons import load_ons
@@ -68,6 +70,12 @@ def _welsh_residents() -> Any:
     )
 
 
+def _connectivity() -> Any:
+    """Download the connectivity scores and read the kept copy back."""
+    download_connectivity()
+    return load_connectivity()
+
+
 def _postcode_table() -> list[str | None]:
     """Download the postcode table and place a public postcode with it."""
     download_postcode_table()
@@ -96,6 +104,7 @@ PROBES: dict[str, Callable[[], Any]] = {
     "wimd-2019": lambda: load_imd(nation="Wales", year=2019),
     "simd-2020": lambda: load_imd(nation="Scotland"),
     "nimdm-2017": lambda: load_imd(nation="Northern Ireland"),
+    "dft-connectivity-2025": _connectivity,
 }
 
 
@@ -104,9 +113,11 @@ def nothing_held_from_another_check() -> Iterator[None]:
     """Fetch every source afresh, so one check never answers for another."""
     imd_api._CACHE.clear()
     imd_api._ROWS.clear()
+    connectivity_api._CACHE.clear()
     yield
     imd_api._CACHE.clear()
     imd_api._ROWS.clear()
+    connectivity_api._CACHE.clear()
 
 
 def test_every_listed_dataset_has_a_live_check() -> None:

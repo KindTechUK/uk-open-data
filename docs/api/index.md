@@ -54,6 +54,18 @@ from uk_open_data.imd import load_imd
 imd = load_imd(nation="England")  # official IoD 2025; join on `geography_code`
 ```
 
+### [Transport connectivity](connectivity.md) — `uk_open_data.connectivity`
+
+Load the Department for Transport's connectivity scores for every neighbourhood
+in England and Wales: how easily people there can reach work, education,
+healthcare and shops, by walking, cycling, public transport and driving.
+
+```python
+from uk_open_data.connectivity import load_connectivity
+
+scores = load_connectivity()  # join on `geography_code`
+```
+
 ### [Analyses](analyses.md) — `uk_open_data.analyses`
 
 Ask a question of your own data. An analysis joins your table to open data and

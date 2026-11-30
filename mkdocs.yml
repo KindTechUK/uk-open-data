@@ -99,6 +99,7 @@ nav:
     - ONS Data: api/ons.md
     - Postcodes: api/postcodes.md
     - Deprivation (IMD): api/imd.md
+    - Transport connectivity: api/connectivity.md
     - Analyses: api/analyses.md
     - Command Line: api/cli.md
     - Connector for chat assistants: api/connector.md

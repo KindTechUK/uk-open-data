@@ -8,8 +8,11 @@ the postcode table.
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
+
+import narwhals.stable.v2 as nw
 
 from uk_open_data.postcodes.offline import data_dir
 
@@ -61,3 +64,39 @@ def read_kept(folder: str, name: str, file_format: str) -> dict[str, Any] | None
         msg = f"{path.name} has no note."
         raise ValueError(msg)
     return kept
+
+
+def kept_key(path: Path) -> str:
+    """Name a kept file as it is now, so a changed file is read again."""
+    return f"kept:{path}:{path.stat().st_mtime_ns}"
+
+
+def table_columns(table: Any) -> dict[str, list[Any]]:
+    """Turn a DataFrame or a list of rows into plain lists JSON can hold, by column.
+
+    A missing number becomes None, so the file written is valid JSON.
+
+    Raises:
+        ValueError: If a table given as a list is not a list of row dictionaries.
+    """
+    if isinstance(table, list):
+        names = list(table[0]) if table else []
+        if not all(isinstance(row, Mapping) for row in table):
+            msg = "A table given as a list must be a list of row dictionaries."
+            raise ValueError(msg)
+        held = {name: [row.get(name) for row in table] for name in names}
+    else:
+        frame = nw.from_native(table, eager_only=True)
+        held = {name: frame[name].to_list() for name in frame.columns}
+    return {
+        name: [_json_value(value) for value in values] for name, values in held.items()
+    }
+
+
+def _json_value(value: Any) -> Any:
+    """Return a cell as a value JSON can hold, with None for a missing number."""
+    if value is None or isinstance(value, str | bool | int):
+        return value
+    if value != value:  # NaN
+        return None
+    return float(value)

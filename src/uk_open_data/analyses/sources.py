@@ -11,6 +11,7 @@ from dataclasses import dataclass, replace
 
 from uk_open_data._nations import NATIONS
 from uk_open_data.analyses._model import Source
+from uk_open_data.connectivity.api import CONNECTIVITY_PAGE
 from uk_open_data.imd.api import (
     COMPOSITE_IMD_URL,
     ENGLAND_IMD_2019_URL,
@@ -212,6 +213,19 @@ NIMDM_2017 = Source(
     used_for="Deprivation rank of each super output area in Northern Ireland.",
 )
 
+DFT_CONNECTIVITY_2025 = Source(
+    id="dft-connectivity-2025",
+    name="Transport connectivity metric",
+    publisher="Department for Transport",
+    url=CONNECTIVITY_PAGE,
+    licence=OGL,
+    edition="2025, on 2021 neighbourhoods, for journeys in October to December 2024",
+    used_for=(
+        "How easily people in each area can reach work, education, healthcare, "
+        "shops and leisure, by walking, cycling, public transport and driving."
+    ),
+)
+
 
 # --- the list of datasets ---------------------------------------------------
 
@@ -327,6 +341,7 @@ DATASETS = (
     Dataset(WIMD_2019, "people", "Lower layer Super Output Areas (2011)", ("W",)),
     Dataset(SIMD_2020, "people", "Data zones (2011)", ("S",)),
     Dataset(NIMDM_2017, "people", "Super output areas (2001)", ("N",)),
+    Dataset(DFT_CONNECTIVITY_2025, "transport", _NEIGHBOURHOODS, _ENGLAND_AND_WALES),
 )
 
 
