@@ -144,8 +144,9 @@ text.
 | Licence | [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/), unless a data set says otherwise |
 | Credit | Source: Department for Education, Explore education statistics, <publication>. Contains public sector information licensed under the Open Government Licence v3.0. |
 
-The loader fails with a `ValueError` naming DfE and the data set if the API's
-answers lose a field it reads, or the data set has no published version.
+The loader fails with a `ValueError` naming DfE and the data set if DfE has no
+data set with that id, if the API's answers lose a field it reads, or if the
+data set has no published version.
 `list_datasets()` lists it as `dfe-education-statistics`, and a weekly check
 lists the publications and loads one data set to make sure the API still
 answers.

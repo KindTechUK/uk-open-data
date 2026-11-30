@@ -39,6 +39,8 @@ API_DOCS = "https://api.education.gov.uk/statistics/docs/"
 PUBLICATIONS_PAGE_SIZE = 40
 DATA_SETS_PAGE_SIZE = 20
 QUERY_PAGE_SIZE = 10000
+# What the API answers for a data set it does not have.
+NOT_FOUND = 404
 # DfE's symbols for a figure it does not give: not applicable (z), not
 # available (x, and the older :), held back to protect people (c), rounds to 0
 # but is not 0 (low or k, and the older ~), and of low reliability (u).
@@ -144,19 +146,26 @@ def load_education(
         text.
 
     Raises:
-        ValueError: Naming DfE and the data set: if it has no published
-            version; if it does not offer the level, the time period or an
-            indicator asked for, if a name fits more than one, or if no
-            indicator is asked for, when the message says what it offers; if
-            the level's rows are schools or other organisations, which this
-            does not read yet; or if the API's answers no longer have what
-            this reads.
+        ValueError: Naming DfE and the data set: if DfE has no data set with
+            that id; if it has no published version; if it does not offer the
+            level, the time period or an indicator asked for, if a name fits
+            more than one, or if no indicator is asked for, when the message
+            says what it offers; if the level's rows are schools or other
+            organisations, which this does not read yet; or if the API's
+            answers no longer have what this reads.
         requests.RequestException: If the API cannot be reached or answers
-            with an error, as it does for a data set it does not have.
+            with any other error.
     """
     url = f"{API_URL}/data-sets/{data_set}"
     with _reading(f"data set {data_set}"):
-        latest = _latest_version(data_set, _http.get(url).json())
+        entry = _http.get(url, allow=(NOT_FOUND,))
+        if entry.status_code == NOT_FOUND:
+            what = (
+                "could not be found. list_data_sets gives the ids of a "
+                "publication's data sets."
+            )
+            raise ValueError(_problem(f"data set {data_set}", what))
+        latest = _latest_version(data_set, entry.json())
         # The newest version, named in every request, so the meta that turns
         # ids into names is the meta of the figures, even if a new version
         # comes out.
