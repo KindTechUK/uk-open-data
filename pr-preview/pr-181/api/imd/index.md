@@ -15,7 +15,7 @@ not the same thing:
 | Nation | Official index | Geography | Areas |
 |---|---|---|---|
 | England | IoD 2025 (or 2019) | LSOA 2021 (2019: LSOA 2011) | 33,755 / 32,844 |
-| Wales | WIMD 2019 | LSOA 2011 | 1,909 |
+| Wales | WIMD 2025 (or 2019) | LSOA 2021 (2019: LSOA 2011) | 1,917 / 1,909 |
 | Scotland | SIMD 2020 | Data Zone 2011 | 6,976 |
 | Northern Ireland | NIMDM 2017 | SOA | 890 |
 
@@ -33,7 +33,8 @@ from uk_open_data import load_imd
 
 england = load_imd(nation="England")          # official IoD 2025, 2021 LSOAs
 england_19 = load_imd(nation="England", year=2019)  # official IoD 2019, 2011 LSOAs
-wales = load_imd(nation="Wales")              # official WIMD (within-nation)
+wales = load_imd(nation="Wales")              # official WIMD 2025, 2021 LSOAs
+wales_19 = load_imd(nation="Wales", year=2019)  # official WIMD 2019, 2011 LSOAs
 uk = load_imd()                               # composite, cross-nation comparison
 ```
 
@@ -54,7 +55,21 @@ for each of the **seven domains** (`income`, `employment`, `education`,
 denominator. Ranks/deciles are within-England (rank 1 / decile 1 = most
 deprived).
 
-### `nation="Wales"` / `"Scotland"` / `"Northern Ireland"` — official, within-nation
+### `nation="Wales"` — official Welsh Index of Multiple Deprivation 2025
+
+`year=2025` is the default. It reads WIMD 2025 from the StatsWales API, each
+neighbourhood's local authority from the same dataset's list of areas, and its
+mid-2022 residents from Nomis, the year England's index uses. So it returns the
+columns an analysis reads from England's index: `geography_code` (**2021**
+LSOA), `geography_name`, `nation`, `lad_code`, `lad_name`, `imd_rank`,
+`imd_decile` and `population`, plus a rank and decile for each of WIMD's eight
+domains (`income`, `employment`, `health`, `education`, `access`, `housing`,
+`community_safety`, `physical_environment`). WIMD publishes no scores.
+
+Before this version `load_imd(nation="Wales")` gave WIMD 2019 on **2011**
+LSOAs. Pass `year=2019` for it, as below.
+
+### `nation="Wales", year=2019` / `"Scotland"` / `"Northern Ireland"` — official, within-nation
 
 Each nation's own official index, fetched from its government source (WIMD 2019,
 SIMD 2020, NIMDM 2017). These publish **ranks** (1 = most deprived), so the
@@ -70,9 +85,8 @@ by nation** (only income/employment/health/education/access are shared):
 | N. Ireland (NIMDM 2017) | Open Data NI (CSV) | income, employment, health, education, access, **living_environment**, **crime_disorder** | — |
 
 !!! note "2025 availability"
-    Only **England** has a 2025 index. `load_imd(nation="Wales", year=2025)`
-    raises — WIMD 2025 has no stable machine-readable download on StatsWales
-    yet. Scotland and NI have no 2025 release at all.
+    England and Wales have a 2025 index. Scotland and Northern Ireland have no
+    2025 release, so `year=2025` raises for them.
 
 !!! note "Reading XLSX/ODS sources"
     Wales (ODS) and Scotland (XLSX) are spreadsheets, read via
@@ -141,12 +155,12 @@ mapped = geo.merge(imd, on="geography_code", how="left")
 ```
 
 !!! warning "LSOA vintage"
-    **England IoD 2025** is on **2021** LSOAs, so it joins natively to Census
-    2021 and the default boundaries — no crosswalk needed. This is the easiest
-    path for English analysis.
+    **England IoD 2025** and **WIMD 2025** are on **2021** LSOAs, so they join
+    natively to Census 2021 and the default boundaries — no crosswalk needed.
 
-    Everything else — **England IoD 2019**, the **composite (`nation="UK"`)**,
-    and Wales/Scotland/NI — is on **2011** geographies. To join those, either
+    Everything else — **England IoD 2019**, **WIMD 2019**, the **composite
+    (`nation="UK"`)**, Scotland and Northern Ireland — is on **2011** or older
+    geographies. To join those, either
     use 2011 boundaries (`load_geodata("LSOA", year="2011")`) or map postcodes
     via `lsoa11` (see [Postcodes](postcodes.md)).
 

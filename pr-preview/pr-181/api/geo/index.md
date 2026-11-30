@@ -85,7 +85,13 @@ fields = get_field_info(geography_type="LAD")
 
 #### Returns
 
-`list[dict]` — Field metadata from ArcGIS (name, type, alias, etc.).
+`list[dict]` — Field metadata from ArcGIS (name, type, alias, etc.). The list
+is empty when no service matches.
+
+#### Raises
+
+- `requests.RequestException` — If the service cannot be reached or answers
+  with an error. Earlier versions returned an empty list instead.
 
 ---
 
