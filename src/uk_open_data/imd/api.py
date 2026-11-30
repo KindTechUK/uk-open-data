@@ -37,7 +37,7 @@ from typing import Any
 import narwhals.stable.v2 as nw
 import requests
 
-from uk_open_data import _http
+from uk_open_data import _caches, _http
 from uk_open_data._frames import (
     csv_to_frame,
     dicts_to_frame,
@@ -310,6 +310,14 @@ _ROWS: dict[str, list[dict[str, Any]]] = {}
 # The note of each kept copy that has been read, under the same key as its
 # frame in ``_CACHE``, so the note does not cost a second read of the file.
 _NOTES: dict[str, str] = {}
+
+
+@_caches.register
+def _clear_cache() -> None:
+    """Forget the indices read in this process, so they are read again."""
+    _CACHE.clear()
+    _ROWS.clear()
+    _NOTES.clear()
 
 
 def _resolve_nation(nation: str | None) -> str | None:

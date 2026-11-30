@@ -1,15 +1,28 @@
 """The list of datasets the package loads, checked against what results cite."""
 
+import hashlib
 import unittest.mock as mock
 
 import connector_fakes as fakes
 import pandas as pd
 import pytest
 
-from uk_open_data.analyses import list_analyses, list_datasets, run_analysis
+from uk_open_data.analyses import (
+    clear_caches,
+    download_datasets,
+    list_analyses,
+    list_datasets,
+    run_analysis,
+)
 from uk_open_data.analyses.access_distance import keep_centres
 from uk_open_data.analyses.need_reach import MEASURES, keep_need_figures
 from uk_open_data.analyses.who_we_miss import keep_residents
+from uk_open_data.postcodes import (
+    build_postcode_table,
+    install_postcode_table,
+    postcode_table_info,
+)
+from uk_open_data.postcodes.offline import PUBLISHED_TABLE
 
 NOTE = "invented for a test."
 # data.gov.uk's six collections, as the keys in their addresses.
@@ -67,6 +80,20 @@ RUNS = [
 
 
 @pytest.fixture
+def nomis():
+    """Replace Nomis with invented figures, and record what it was asked."""
+    with mock.patch(
+        "uk_open_data.analyses._need.load_ons", side_effect=fakes.need_frame
+    ) as load:
+        yield load
+
+
+def _tables_asked(nomis: mock.Mock) -> list[str]:
+    """The Nomis tables asked for, in order."""
+    return [call.args[0] for call in nomis.call_args_list]
+
+
+@pytest.fixture
 def kept_figures(postcode_table: None) -> None:
     """Keep invented public figures, so no analysis fetches anything."""
     for need in MEASURES:
@@ -118,3 +145,83 @@ def test_every_credit_line_is_filled_in() -> None:
     for dataset in list_datasets():
         for line in dataset.source.attribution:
             assert "{" not in line, dataset.source.id
+
+
+def test_a_dataset_is_kept_by_its_id(nomis, empty_data_dir) -> None:
+    kept = download_datasets(["nomis-nm_2124_1"])
+
+    assert list(kept) == ["nomis-nm_2124_1"]
+    assert {path.name for path in kept["nomis-nm_2124_1"]} == {
+        "unemployed.json",
+        "unemployed_women.json",
+        "unemployed_men.json",
+    }
+    asked = nomis.call_count
+    result = run_analysis("need-reach", COUNCIL_COUNTS, options={"need": "unemployed"})
+    assert nomis.call_count == asked
+    assert "nothing was fetched" in result.working[0].detail
+
+
+@pytest.mark.parametrize("dataset_id", ["postcodes-io", "no-such-dataset"])
+def test_a_dataset_that_cannot_be_kept_is_refused(
+    dataset_id: str, nomis, empty_data_dir
+) -> None:
+    with pytest.raises(ValueError, match=dataset_id):
+        download_datasets(["nomis-nm_2124_1", dataset_id])
+    nomis.assert_not_called()
+    assert not empty_data_dir.exists()
+
+
+def test_every_dataset_an_analysis_uses_can_be_kept() -> None:
+    """A server keeps what the analyses use, so a new one cannot be left out."""
+    not_kept = {
+        dataset.source.id
+        for dataset in list_datasets()
+        if dataset.used_by and not dataset.downloads
+    }
+    # A live service, and a table that comes with the package.
+    assert not_kept == {"postcodes-io", "ons-code-history"}
+
+
+def test_clearing_caches_fetches_the_figures_again(nomis) -> None:
+    options = {"need": "unemployed"}
+    run_analysis("need-reach", COUNCIL_COUNTS, options=options)
+    run_analysis("need-reach", COUNCIL_COUNTS, options=options)
+    assert _tables_asked(nomis).count("NM_2124_1") == 1
+
+    clear_caches()
+    run_analysis("need-reach", COUNCIL_COUNTS, options=options)
+    assert _tables_asked(nomis).count("NM_2124_1") == 2
+
+
+def test_an_empty_list_of_datasets_is_refused(nomis, empty_data_dir) -> None:
+    with pytest.raises(ValueError, match="No dataset was named"):
+        download_datasets([])
+    nomis.assert_not_called()
+
+
+def test_keeping_again_replaces_an_older_postcode_table(tmp_path, empty_data_dir):
+    """A table left by an earlier version is replaced by this version's edition."""
+    source = tmp_path / "lookup.csv"
+    source.write_text(fakes.POSTCODE_LOOKUP_CSV, encoding="utf-8")
+    older, current = tmp_path / "older.ktpc.gz", tmp_path / "current.ktpc.gz"
+    build_postcode_table(source, older, "May 2020")
+    build_postcode_table(source, current, PUBLISHED_TABLE["edition"])
+    install_postcode_table(older)
+    content = current.read_bytes()
+    published = {
+        **PUBLISHED_TABLE,
+        "url": "https://example.org/postcodes.ktpc.gz",
+        "sha256": hashlib.sha256(content).hexdigest(),
+    }
+    answer = mock.MagicMock(content=content)
+
+    with (
+        mock.patch("uk_open_data.postcodes.offline.PUBLISHED_TABLE", published),
+        mock.patch("requests.get", return_value=answer) as get,
+    ):
+        download_datasets(["ons-postcode-lookup"])
+        assert postcode_table_info()["edition"] == PUBLISHED_TABLE["edition"]
+        # This version's edition is installed now, so it is not fetched again.
+        download_datasets(["ons-postcode-lookup"])
+    assert get.call_count == 1

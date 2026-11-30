@@ -42,8 +42,9 @@ def test_the_datasets_page_lists_every_dataset() -> None:
 def _datasets_table() -> str:
     """The table of every dataset the package lists, as the page should show it."""
     rows = [
-        "| Dataset | Id | Publisher | Topic | Areas | Nations | Licence | Used by |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Dataset | Id | Publisher | Topic | Areas | Nations | Licence | Used by "
+        "| Can be kept |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for dataset in list_datasets():
         source = dataset.source
@@ -53,7 +54,8 @@ def _datasets_table() -> str:
             f"| {_cell(source.publisher)} "
             f"| [{dataset.topic}]({DATA_GOV_UK}{dataset.topic}) "
             f"| {_cell(dataset.area)} | {nations_label(dataset.nations)} "
-            f"| {_cell(source.licence)} | {used_by or 'Loader only'} |"
+            f"| {_cell(source.licence)} | {used_by or 'Loader only'} "
+            f"| {'Yes' if dataset.downloads else 'No'} |"
         )
     return "\n".join(rows)
 

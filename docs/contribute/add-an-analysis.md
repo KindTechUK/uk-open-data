@@ -75,7 +75,7 @@ source](add-a-data-source.md) first.
 5. Add a section for it to `docs/api/analyses.md`, in the same shape as the
    five there.
 6. Add its id to `used_by` of each dataset it cites, in `DATASETS` in
-   `src/uk_open_data/analyses/sources.py`, and update the table on the
+   `src/uk_open_data/analyses/datasets.py`, and update the table on the
    [Datasets](../api/datasets.md) page. A test fails until each is done, and
    prints what to change.
 7. Run [the checks](index.md#the-checks), then open a pull request.

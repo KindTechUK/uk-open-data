@@ -30,6 +30,7 @@ from uk_open_data.analyses import (
     Privacy,
     Table,
     describe_analysis,
+    download_datasets,
     list_analyses,
     record_run,
     run_analysis,
@@ -51,7 +52,7 @@ EXIT_MAP_NOT_DRAWN = 3
 SPREADSHEET_SUFFIXES = (".xlsx", ".ods")
 KEPT_FIGURES = (
     "An analysis can run without the network when the public figures it uses are "
-    "kept on this machine: see the page for the analysis in the documentation."
+    "kept on this machine: run 'uk-open-data datasets download' once while online."
 )
 MAP_NOT_DRAWN = (
     "The map was not drawn, because the outlines of its areas could not be "
@@ -64,6 +65,8 @@ MAP_BEING_FETCHED = (
     "This usually takes a few seconds. At times it takes a minute or two."
 )
 OUTLINES_LOGGER = "uk_open_data.geo"
+# Says which dataset is being fetched, so a wait of minutes is not a blank screen.
+DATASETS_LOGGER = "uk_open_data.analyses.datasets"
 # Said when no postcode table is installed, before how to get one, because
 # it is what a person running an analysis needs to know.
 NO_TABLE_IS_FINE = (
@@ -111,7 +114,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     except FileNotFoundError as error:
         return _fail(f"The file '{error.filename}' was not found.")
     except requests.RequestException as error:
-        return _fail(_source_problem(error))
+        problem = _source_problem(error)
+        advice = getattr(args, "network_advice", None)
+        return _fail(f"{problem} {advice}" if advice else problem)
     except (OSError, ValueError) as error:
         return _fail(str(error))
     _emit(text, getattr(args, "output", None))
@@ -173,8 +178,10 @@ def _build_parser() -> argparse.ArgumentParser:
         metavar="LAYER",
         help="What the map is coloured by. The first layer is used by default.",
     )
-    run.set_defaults(handler=_handle_run)
+    # Only a run is helped by keeping the datasets, so only a run says how.
+    run.set_defaults(handler=_handle_run, network_advice=KEPT_FIGURES)
     _add_postcode_commands(commands)
+    _add_dataset_commands(commands)
 
     # Listed here for the help text. main() hands its arguments on unread.
     commands.add_parser(
@@ -211,6 +218,25 @@ def _add_postcode_commands(commands: Any) -> None:
     build.add_argument("table", type=Path, help="Where to write the .gz table.")
     build.add_argument("--edition", required=True, help="For example 'May 2026'.")
     build.set_defaults(handler=_handle_postcodes_build)
+
+
+def _add_dataset_commands(commands: Any) -> None:
+    """Add the command that keeps public datasets on this machine."""
+    datasets = commands.add_parser(
+        "datasets", help="Keep public datasets on this machine."
+    )
+    dataset_commands = datasets.add_subparsers(title="datasets commands")
+    download = dataset_commands.add_parser(
+        "download",
+        help="Fetch datasets and keep them, so analyses run without the network.",
+    )
+    download.add_argument(
+        "ids",
+        nargs="*",
+        metavar="ID",
+        help="Datasets to keep, by id. By default, every one an analysis uses.",
+    )
+    download.set_defaults(handler=_handle_datasets_download)
 
 
 # --- handlers --------------------------------------------------------------
@@ -316,6 +342,26 @@ def _handle_postcodes_download(args: argparse.Namespace) -> str:
     """Fetch and install the postcode table."""
     path = download_postcode_table(url=args.url, sha256=args.sha256, force=args.force)
     return f"The postcode table is installed at {path}\n{_table_text()}"
+
+
+def _handle_datasets_download(args: argparse.Namespace) -> str:
+    """Fetch datasets, keep them on this machine and say where each file went."""
+    progress = logging.StreamHandler(sys.stderr)
+    progress.setFormatter(logging.Formatter("%(message)s"))
+    log = logging.getLogger(DATASETS_LOGGER)
+    level = log.level
+    log.addHandler(progress)
+    log.setLevel(logging.INFO)
+    try:
+        kept = download_datasets(args.ids or None)
+    finally:
+        log.removeHandler(progress)
+        log.setLevel(level)
+    return "\n".join(
+        f"Kept {dataset_id} in {path}"
+        for dataset_id, paths in kept.items()
+        for path in paths
+    )
 
 
 def _handle_postcodes_info(args: argparse.Namespace) -> str:
@@ -424,11 +470,11 @@ def _source_problem(error: requests.RequestException) -> str:
             f"A data source this command needs answered with an error{where}, "
             f"status {response.status_code}. Try again in a minute. If it "
             "keeps happening, the source may not hold what was asked for: "
-            f"check any table named in the options. {KEPT_FIGURES}"
+            "check any table named in the options."
         )
     return (
         f"A data source this command needs could not be reached{where}. Check "
-        f"the connection and try again. {KEPT_FIGURES}"
+        "the connection and try again."
     )
 
 

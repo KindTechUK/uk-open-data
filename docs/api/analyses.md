@@ -155,7 +155,9 @@ When a public data source the analysis needs cannot be reached, the
 that was asked for, which can hold a postcode, so show a message of your own
 rather than the text. The command line names the site alone, and says
 whether the source could not be reached or answered with an error. An analysis
-needs no network when the public figures it uses are kept on your machine.
+needs no network when the public figures it uses are kept on your machine:
+[`download_datasets()`](datasets.md#keeping-the-datasets-on-this-machine) keeps
+them all.
 
 ### `record_run(analysis_id, input_mode, door)`
 
@@ -649,6 +651,9 @@ keep_need_figures(
 
 A result that used a kept copy says so in its `sources` and its `working`,
 with the note the copy was kept with.
+[`download_datasets()`](datasets.md#keeping-the-datasets-on-this-machine) keeps
+every built-in need at once, with everything else the analyses use, and
+`clear_caches()` forgets what every dataset fetched.
 
 The area you serve should hold the places you do not reach yet as well. Name it with `catchment`: a
 list of local authorities, or a country. When you leave it out, the analysis

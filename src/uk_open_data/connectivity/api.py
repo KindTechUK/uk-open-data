@@ -25,7 +25,7 @@ from typing import Any
 
 import narwhals.stable.v2 as nw
 
-from uk_open_data import _http
+from uk_open_data import _caches, _http
 from uk_open_data._frames import (
     dicts_to_frame,
     get_native_namespace,
@@ -60,6 +60,12 @@ _SCORE = re.compile(r"(?P<purpose>.+?)\s*\((?P<mode>[^()]+)\)")
 # The scores read in this session, by where they came from. It holds one
 # table: reading from somewhere new replaces it.
 _CACHE: dict[str, nw.DataFrame] = {}
+
+
+@_caches.register
+def _clear_cache() -> None:
+    """Forget the scores read in this process, so they are read again."""
+    _CACHE.clear()
 
 
 def load_connectivity() -> Any:

@@ -24,6 +24,7 @@ from typing import Any
 
 import requests
 
+from uk_open_data import _caches
 from uk_open_data._mapping import geo_code_field
 from uk_open_data.analyses._model import AnalysisResult, MapLayer, MapSpec, Source
 from uk_open_data.analyses.sources import OUTLINES_MONTH
@@ -393,6 +394,7 @@ def _every_authority() -> list[dict[str, Any]]:
         return list(_kept_authorities)
 
 
+@_caches.register
 def clear_outline_cache() -> None:
     """Forget the outlines kept in memory, so the next map fetches them again."""
     with _kept_lock:

@@ -18,7 +18,7 @@ from typing import Any
 
 import requests
 
-from uk_open_data import _http
+from uk_open_data import _caches, _http
 from uk_open_data._kept import kept_file, read_kept, write_kept
 from uk_open_data._mapping import geo_code_field
 from uk_open_data.analyses._model import AnalysisInputError, Choice, Source, Step
@@ -496,6 +496,7 @@ def download_centres(level: str = LOCAL_AUTHORITY) -> Path:
     return keep_centres(rows, note, chosen.name)
 
 
+@_caches.register
 def clear_centres_cache() -> None:
     """Forget the centres fetched or read earlier in this process."""
     _fetch_centres.cache_clear()

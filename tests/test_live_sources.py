@@ -16,13 +16,12 @@ from typing import Any
 import narwhals as nw
 import pytest
 
-from uk_open_data.analyses import list_datasets
+from uk_open_data.analyses import clear_caches, list_datasets
 from uk_open_data.analyses.access_distance import download_centres
 from uk_open_data.analyses.need_reach import download_need_figures
 from uk_open_data.analyses.who_we_miss import download_residents
 from uk_open_data.areas import local_authorities
 from uk_open_data.areas._ingestion import code_history_answers, newest_council_codes
-from uk_open_data.connectivity import api as connectivity_api
 from uk_open_data.connectivity import download_connectivity, load_connectivity
 from uk_open_data.homelessness import api as homelessness_api
 from uk_open_data.imd import api as imd_api
@@ -141,15 +140,9 @@ PROBES: dict[str, Callable[[], Any]] = {
 @pytest.fixture(autouse=True)
 def nothing_held_from_another_check() -> Iterator[None]:
     """Fetch every source afresh, so one check never answers for another."""
-    imd_api._CACHE.clear()
-    imd_api._ROWS.clear()
-    connectivity_api._CACHE.clear()
-    homelessness_api.clear_cache()
+    clear_caches()
     yield
-    imd_api._CACHE.clear()
-    imd_api._ROWS.clear()
-    connectivity_api._CACHE.clear()
-    homelessness_api.clear_cache()
+    clear_caches()
 
 
 def test_every_listed_dataset_has_a_live_check() -> None:
