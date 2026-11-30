@@ -605,7 +605,7 @@ def test_a_list_of_sites_counts_each_site_as_one(nomis):
     assert result.checks[0].id == "sites_alike"
 
 
-def test_provision_given_by_a_councils_2024_code_is_counted():
+def test_provision_given_by_a_councils_2025_code_is_counted():
     # The census figures give Sheffield the code it had in 2023, E08000019.
     census = pd.DataFrame(
         {

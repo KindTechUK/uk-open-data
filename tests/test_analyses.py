@@ -584,7 +584,7 @@ def test_named_catchment_by_name_or_code(world):
 
 
 def test_a_council_given_by_its_2023_code_is_found_in_the_index(world):
-    # The 2025 index lists Sheffield by the code it took in April 2024. The
+    # The 2025 index lists Sheffield by the code it took in April 2025. The
     # other analyses give it the 2023 code the census uses.
     index = _index()
     sheffield = index["lad_code"] == "E06000001"
