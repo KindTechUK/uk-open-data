@@ -1772,7 +1772,10 @@ and distance analysis is one: it needs a row per site that says where the site
 is.</p>
 <h3 id="describe_place"><code>describe_place</code></h3>
 <p><code>place</code> is a local authority name or code, a 2021 LSOA code or a postcode
-district such as <code>SE13</code>.</p>
+district such as <code>SE13</code>. A local authority's code from any year finds it, and
+the answer gives today's code: <code>E08000019</code>, Sheffield's code until 31 March
+2025, is answered as Sheffield, <code>E08000039</code>, with a warning that says so. See
+<a href="../areas/">Council codes</a>.</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">uk_open_data.connector</span><span class="w"> </span><span class="kn">import</span> <span class="n">describe_place</span>
 
 <span class="n">answer</span> <span class="o">=</span> <span class="n">describe_place</span><span class="p">(</span><span class="s2">&quot;Lewisham&quot;</span><span class="p">)</span>

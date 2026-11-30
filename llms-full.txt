@@ -2575,7 +2575,10 @@ is.
 ### `describe_place`
 
 `place` is a local authority name or code, a 2021 LSOA code or a postcode
-district such as `SE13`.
+district such as `SE13`. A local authority's code from any year finds it, and
+the answer gives today's code: `E08000019`, Sheffield's code until 31 March
+2025, is answered as Sheffield, `E08000039`, with a warning that says so. See
+[Council codes](areas.md).
 
 ```python
 from uk_open_data.connector import describe_place
