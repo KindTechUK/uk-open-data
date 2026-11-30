@@ -1118,6 +1118,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#datasets-download-id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        datasets download [ID ...]
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#postcodes-download" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1635,6 +1646,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#datasets-download-id" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        datasets download [ID ...]
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#postcodes-download" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1811,6 +1833,15 @@ anything.</p>
 with the analysis, the input mode and the word <code>cli</code>. Nothing collects it on
 your machine and nothing is sent anywhere. See
 <a href="../analyses/#record_runanalysis_id-input_mode-door"><code>record_run</code></a>.</p>
+<h3 id="datasets-download-id"><code>datasets download [ID ...]</code></h3>
+<p>Fetches public datasets and keeps them on your machine, so analyses run without
+the network. With no ids it keeps every dataset an analysis uses; the ids are
+those on the <a href="../datasets/">Datasets</a> page. It says which dataset it is fetching
+as it goes, and prints each file it kept. Run it once, and again when new
+figures are published. A server runs it when its image is built.</p>
+<div class="highlight"><pre><span></span><code>uk-open-data<span class="w"> </span>datasets<span class="w"> </span>download
+uk-open-data<span class="w"> </span>datasets<span class="w"> </span>download<span class="w"> </span>dft-connectivity-2025
+</code></pre></div>
 <h3 id="postcodes-download"><code>postcodes download</code></h3>
 <p>Fetches the postcode table, a few megabytes, so that analyses look postcodes up on
 your machine and send none of them out. Run it once. <code>--force</code> fetches it

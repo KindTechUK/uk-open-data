@@ -611,6 +611,7 @@ for dataset in list_datasets():
 | `area` | The kind of area its figures are for, with its edition, such as "Lower layer Super Output Areas (2021)" |
 | `nations` | The nations the package reads it for: `E`, `W`, `S` and `N` |
 | `used_by` | The analyses that can cite it. It is empty for an index that only `load_imd` offers |
+| `downloads` | What `download_datasets()` calls to keep it on the machine, one call for each file. It is empty for a live service, a table that comes with the package, and data held in memory only |
 
 Every source an analysis result cites is in the list, and a test checks
 this. The list leaves out a Nomis table that you choose yourself as the need,

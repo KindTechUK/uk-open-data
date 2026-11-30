@@ -1209,7 +1209,9 @@ When a public data source the analysis needs cannot be reached, the
 that was asked for, which can hold a postcode, so show a message of your own
 rather than the text. The command line names the site alone, and says
 whether the source could not be reached or answered with an error. An analysis
-needs no network when the public figures it uses are kept on your machine.
+needs no network when the public figures it uses are kept on your machine:
+[`download_datasets()`](datasets.md#keeping-the-datasets-on-this-machine) keeps
+them all.
 
 ### `record_run(analysis_id, input_mode, door)`
 
@@ -1703,6 +1705,9 @@ keep_need_figures(
 
 A result that used a kept copy says so in its `sources` and its `working`,
 with the note the copy was kept with.
+[`download_datasets()`](datasets.md#keeping-the-datasets-on-this-machine) keeps
+every built-in need at once, with everything else the analyses use, and
+`clear_caches()` forgets what every dataset fetched.
 
 The area you serve should hold the places you do not reach yet as well. Name it with `catchment`: a
 list of local authorities, or a country. When you leave it out, the analysis
@@ -2366,6 +2371,19 @@ with the analysis, the input mode and the word `cli`. Nothing collects it on
 your machine and nothing is sent anywhere. See
 [`record_run`](analyses.md#record_runanalysis_id-input_mode-door).
 
+### `datasets download [ID ...]`
+
+Fetches public datasets and keeps them on your machine, so analyses run without
+the network. With no ids it keeps every dataset an analysis uses; the ids are
+those on the [Datasets](datasets.md) page. It says which dataset it is fetching
+as it goes, and prints each file it kept. Run it once, and again when new
+figures are published. A server runs it when its image is built.
+
+```bash
+uk-open-data datasets download
+uk-open-data datasets download dft-connectivity-2025
+```
+
 ### `postcodes download`
 
 Fetches the postcode table, a few megabytes, so that analyses look postcodes up on
@@ -2616,9 +2634,9 @@ Ireland gives `not_covered`.
 
 The deprivation index is read from a copy kept on this machine when there is
 one, and the source in the answer then says so. When you host the connector,
-keep both nations' indices when the image is built
-(`uk_open_data.imd.download_imd()` and `download_imd(2025, "Wales")`), so the
-first call does not wait on a download. A copy kept with `uk_open_data.imd.keep_imd`
+keep both nations' indices when the image is built, so the first call does not
+wait on a download. [`download_datasets()`](datasets.md#keeping-the-datasets-on-this-machine)
+keeps them, with everything the analyses use. A copy kept with `uk_open_data.imd.keep_imd`
 that leaves out the types of deprivation gives the same answer without that
 table, and says so in `warnings`. A copy that cannot be read gives the status
 `unavailable`.
@@ -2800,13 +2818,12 @@ answer["status"]       # "ok"
 
 An analysis that hides nothing, such as the provision gap analysis, never asks.
 
-When you host the connector, keep the public figures three of the analyses
-compare with on the server when the image is built, so a run does not wait on
-Nomis: `uk_open_data.analyses.need_reach.download_need_figures` for the need against
-reach analysis, the same function called with each built-in need for the provision
-gap analysis, which asks the person which need to use, and
-`uk_open_data.analyses.who_we_miss.download_residents` for the who we are missing
-analysis.
+When you host the connector, keep the public figures the analyses compare with
+on the server when the image is built, so a run does not wait on Nomis or MHCLG.
+`uk-open-data datasets download`, or
+[`download_datasets()`](datasets.md#keeping-the-datasets-on-this-machine) in
+Python, keeps every dataset an analysis uses: each built-in need, the residents
+by group, the centres, both nations' deprivation indices and the postcode table.
 
 The `"residents"` figures serve two analyses. Need against reach uses them too,
 to shade its map by people in need for each 1,000 residents. When the need
@@ -3470,6 +3487,7 @@ for dataset in list_datasets():
 | `area` | The kind of area its figures are for, with its edition, such as "Lower layer Super Output Areas (2021)" |
 | `nations` | The nations the package reads it for: `E`, `W`, `S` and `N` |
 | `used_by` | The analyses that can cite it. It is empty for an index that only `load_imd` offers |
+| `downloads` | What `download_datasets()` calls to keep it on the machine, one call for each file. It is empty for a live service, a table that comes with the package, and data held in memory only |
 
 Every source an analysis result cites is in the list, and a test checks
 this. The list leaves out a Nomis table that you choose yourself as the need,
@@ -3625,30 +3643,64 @@ table Nomis publishes, and [`load_geodata`](geo.md) any boundary set on the ONS
 Open Geography Portal.
 
 <!-- datasets:start -->
-| Dataset | Id | Publisher | Topic | Areas | Nations | Licence | Used by |
-|---|---|---|---|---|---|---|---|
-| [English Indices of Deprivation 2025 (File 7)](https://assets.publishing.service.gov.uk/media/691ded56d140bbbaa59a2a7d/File_7_IoD2025_All_Ranks_Scores_Deciles_Population_Denominators.csv) | `iod-2025` | Ministry of Housing, Communities and Local Government | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2021) | England | Open Government Licence v3.0 | `reach-deprivation` |
-| [Welsh Index of Multiple Deprivation (WIMD) 2025: index and domain ranks and groups, for Lower layer Super Output Areas](https://stats.gov.wales/en-GB/9706edd9-73ad-4902-bb12-7ccd7038626e) | `wimd-2025` | Welsh Government, through StatsWales | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2021) | Wales | Open Government Licence v3.0 | `reach-deprivation` |
-| [Population estimates - small area (2021 based) by single year of age - England and Wales (NM_2014_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2014_1.def.sdmx.json) | `nomis-nm_2014_1` | Office for National Statistics, through Nomis | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2021) | Wales | Open Government Licence v3.0 | `reach-deprivation` |
-| [RM024 - Economic activity status by sex by age (NM_2124_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2124_1.def.sdmx.json) | `nomis-nm_2124_1` | Office for National Statistics, through Nomis | [business-and-economy](https://www.data.gov.uk/collections/business-and-economy) | Local authority districts (2023) | England and Wales | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` |
-| [TS008 - Sex (NM_2028_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2028_1.def.sdmx.json) | `nomis-nm_2028_1` | Office for National Statistics, through Nomis | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2023) | England and Wales | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance`, `who-we-miss` |
-| [Statutory homelessness: detailed local authority-level tables](https://www.gov.uk/government/statistical-data-sets/live-tables-on-homelessness) | `mhclg-homelessness` | Ministry of Housing, Communities and Local Government | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2025) | England | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` |
-| [TS021 - Ethnic group (NM_2041_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2041_1.def.sdmx.json) | `nomis-nm_2041_1` | Office for National Statistics, through Nomis | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2023) | England and Wales | Open Government Licence v3.0 | `who-we-miss` |
-| [postcodes.io](https://postcodes.io) | `postcodes-io` | postcodes.io, built on the ONS Postcode Directory | [land-and-property](https://www.data.gov.uk/collections/land-and-property) | Postcodes | England, Wales, Scotland and Northern Ireland | Open Government Licence v3.0 | `reach-deprivation`, `who-we-miss`, `need-reach`, `provision-gap`, `access-distance` |
-| [Postcode to OA (2021) to LSOA to MSOA to LAD Best Fit Lookup in the UK](https://geoportal.statistics.gov.uk) | `ons-postcode-lookup` | Office for National Statistics | [land-and-property](https://www.data.gov.uk/collections/land-and-property) | Postcodes | England and Wales | Open Government Licence v3.0 | `reach-deprivation`, `who-we-miss`, `need-reach`, `provision-gap`, `access-distance` |
-| [Local Authority Districts (December 2025) Boundaries UK](https://geoportal.statistics.gov.uk/) | `ons-local-authority-centres` | Office for National Statistics, Open Geography Portal | [environment](https://www.data.gov.uk/collections/environment) | Local authority districts (2025) | England and Wales | Open Government Licence v3.0 | `access-distance` |
-| [Lower layer Super Output Areas (December 2021) Boundaries EW](https://geoportal.statistics.gov.uk/) | `ons-neighbourhood-centres-2021` | Office for National Statistics, Open Geography Portal | [environment](https://www.data.gov.uk/collections/environment) | Lower layer Super Output Areas (2021) | England and Wales | Open Government Licence v3.0 | `access-distance` |
-| [Composite UK Index of Multiple Deprivation](https://raw.githubusercontent.com/mysociety/composite_uk_imd/main/data/uk_index/UK_IMD_E.csv) | `mysociety-composite-uk-imd` | mySociety | [people](https://www.data.gov.uk/collections/people) | Neighbourhoods, data zones and super output areas | England, Wales, Scotland and Northern Ireland | Creative Commons Attribution 4.0 | Loader only |
-| [English Indices of Deprivation 2019 (File 7)](https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/845345/File_7_-_All_IoD2019_Scores__Ranks__Deciles_and_Population_Denominators_3.csv) | `iod-2019` | Ministry of Housing, Communities and Local Government | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2011) | England | Open Government Licence v3.0 | Loader only |
-| [Welsh Index of Multiple Deprivation 2019](https://www.gov.wales/sites/default/files/statistics-and-research/2022-02/welsh-index-multiple-deprivation-2019-index-and-domain-ranks-by-small-area.ods) | `wimd-2019` | Welsh Government | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2011) | Wales | Open Government Licence v3.0 | Loader only |
-| [Scottish Index of Multiple Deprivation 2020](https://www.gov.scot/binaries/content/documents/govscot/publications/statistics/2020/01/scottish-index-of-multiple-deprivation-2020-ranks-and-domain-ranks/documents/scottish-index-of-multiple-deprivation-2020-ranks-and-domain-ranks/scottish-index-of-multiple-deprivation-2020-ranks-and-domain-ranks/govscot%3Adocument/SIMD%2B2020v2%2B-%2Branks.xlsx) | `simd-2020` | Scottish Government | [people](https://www.data.gov.uk/collections/people) | Data zones (2011) | Scotland | Open Government Licence v3.0 | Loader only |
-| [Northern Ireland Multiple Deprivation Measure 2017](https://admin.opendatani.gov.uk/dataset/e202fde9-7f0b-4d88-8711-e18a8817cff8/resource/60f31f62-53e7-424c-8fb5-d3b1c66ea277/download/nimdm2017-soa.csv) | `nimdm-2017` | Northern Ireland Statistics and Research Agency | [people](https://www.data.gov.uk/collections/people) | Super output areas (2001) | Northern Ireland | Open Government Licence v3.0 | Loader only |
-| [Transport connectivity metric](https://www.gov.uk/government/publications/transport-connectivity-metric) | `dft-connectivity-2025` | Department for Transport | [transport](https://www.data.gov.uk/collections/transport) | Lower layer Super Output Areas (2021) | England and Wales | Open Government Licence v3.0 | Loader only |
-| [Code History Database, with local authority names and codes](https://geoportal.statistics.gov.uk/datasets/e0bc41722b1a4b76a6ecfff14f91cbb4) | `ons-code-history` | Office for National Statistics, Open Geography Portal | [government-and-parliament](https://www.data.gov.uk/collections/government-and-parliament) | Local authorities, by every year's codes | England, Wales, Scotland and Northern Ireland | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance`, `who-we-miss` |
+| Dataset | Id | Publisher | Topic | Areas | Nations | Licence | Used by | Can be kept |
+|---|---|---|---|---|---|---|---|---|
+| [English Indices of Deprivation 2025 (File 7)](https://assets.publishing.service.gov.uk/media/691ded56d140bbbaa59a2a7d/File_7_IoD2025_All_Ranks_Scores_Deciles_Population_Denominators.csv) | `iod-2025` | Ministry of Housing, Communities and Local Government | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2021) | England | Open Government Licence v3.0 | `reach-deprivation` | Yes |
+| [Welsh Index of Multiple Deprivation (WIMD) 2025: index and domain ranks and groups, for Lower layer Super Output Areas](https://stats.gov.wales/en-GB/9706edd9-73ad-4902-bb12-7ccd7038626e) | `wimd-2025` | Welsh Government, through StatsWales | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2021) | Wales | Open Government Licence v3.0 | `reach-deprivation` | Yes |
+| [Population estimates - small area (2021 based) by single year of age - England and Wales (NM_2014_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2014_1.def.sdmx.json) | `nomis-nm_2014_1` | Office for National Statistics, through Nomis | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2021) | Wales | Open Government Licence v3.0 | `reach-deprivation` | Yes |
+| [RM024 - Economic activity status by sex by age (NM_2124_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2124_1.def.sdmx.json) | `nomis-nm_2124_1` | Office for National Statistics, through Nomis | [business-and-economy](https://www.data.gov.uk/collections/business-and-economy) | Local authority districts (2023) | England and Wales | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | Yes |
+| [TS008 - Sex (NM_2028_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2028_1.def.sdmx.json) | `nomis-nm_2028_1` | Office for National Statistics, through Nomis | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2023) | England and Wales | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance`, `who-we-miss` | Yes |
+| [Statutory homelessness: detailed local authority-level tables](https://www.gov.uk/government/statistical-data-sets/live-tables-on-homelessness) | `mhclg-homelessness` | Ministry of Housing, Communities and Local Government | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2025) | England | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | Yes |
+| [TS021 - Ethnic group (NM_2041_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2041_1.def.sdmx.json) | `nomis-nm_2041_1` | Office for National Statistics, through Nomis | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2023) | England and Wales | Open Government Licence v3.0 | `who-we-miss` | Yes |
+| [postcodes.io](https://postcodes.io) | `postcodes-io` | postcodes.io, built on the ONS Postcode Directory | [land-and-property](https://www.data.gov.uk/collections/land-and-property) | Postcodes | England, Wales, Scotland and Northern Ireland | Open Government Licence v3.0 | `reach-deprivation`, `who-we-miss`, `need-reach`, `provision-gap`, `access-distance` | No |
+| [Postcode to OA (2021) to LSOA to MSOA to LAD Best Fit Lookup in the UK](https://geoportal.statistics.gov.uk) | `ons-postcode-lookup` | Office for National Statistics | [land-and-property](https://www.data.gov.uk/collections/land-and-property) | Postcodes | England and Wales | Open Government Licence v3.0 | `reach-deprivation`, `who-we-miss`, `need-reach`, `provision-gap`, `access-distance` | Yes |
+| [Local Authority Districts (December 2025) Boundaries UK](https://geoportal.statistics.gov.uk/) | `ons-local-authority-centres` | Office for National Statistics, Open Geography Portal | [environment](https://www.data.gov.uk/collections/environment) | Local authority districts (2025) | England and Wales | Open Government Licence v3.0 | `access-distance` | Yes |
+| [Lower layer Super Output Areas (December 2021) Boundaries EW](https://geoportal.statistics.gov.uk/) | `ons-neighbourhood-centres-2021` | Office for National Statistics, Open Geography Portal | [environment](https://www.data.gov.uk/collections/environment) | Lower layer Super Output Areas (2021) | England and Wales | Open Government Licence v3.0 | `access-distance` | Yes |
+| [Composite UK Index of Multiple Deprivation](https://raw.githubusercontent.com/mysociety/composite_uk_imd/main/data/uk_index/UK_IMD_E.csv) | `mysociety-composite-uk-imd` | mySociety | [people](https://www.data.gov.uk/collections/people) | Neighbourhoods, data zones and super output areas | England, Wales, Scotland and Northern Ireland | Creative Commons Attribution 4.0 | Loader only | No |
+| [English Indices of Deprivation 2019 (File 7)](https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/845345/File_7_-_All_IoD2019_Scores__Ranks__Deciles_and_Population_Denominators_3.csv) | `iod-2019` | Ministry of Housing, Communities and Local Government | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2011) | England | Open Government Licence v3.0 | Loader only | Yes |
+| [Welsh Index of Multiple Deprivation 2019](https://www.gov.wales/sites/default/files/statistics-and-research/2022-02/welsh-index-multiple-deprivation-2019-index-and-domain-ranks-by-small-area.ods) | `wimd-2019` | Welsh Government | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2011) | Wales | Open Government Licence v3.0 | Loader only | No |
+| [Scottish Index of Multiple Deprivation 2020](https://www.gov.scot/binaries/content/documents/govscot/publications/statistics/2020/01/scottish-index-of-multiple-deprivation-2020-ranks-and-domain-ranks/documents/scottish-index-of-multiple-deprivation-2020-ranks-and-domain-ranks/scottish-index-of-multiple-deprivation-2020-ranks-and-domain-ranks/govscot%3Adocument/SIMD%2B2020v2%2B-%2Branks.xlsx) | `simd-2020` | Scottish Government | [people](https://www.data.gov.uk/collections/people) | Data zones (2011) | Scotland | Open Government Licence v3.0 | Loader only | No |
+| [Northern Ireland Multiple Deprivation Measure 2017](https://admin.opendatani.gov.uk/dataset/e202fde9-7f0b-4d88-8711-e18a8817cff8/resource/60f31f62-53e7-424c-8fb5-d3b1c66ea277/download/nimdm2017-soa.csv) | `nimdm-2017` | Northern Ireland Statistics and Research Agency | [people](https://www.data.gov.uk/collections/people) | Super output areas (2001) | Northern Ireland | Open Government Licence v3.0 | Loader only | No |
+| [Transport connectivity metric](https://www.gov.uk/government/publications/transport-connectivity-metric) | `dft-connectivity-2025` | Department for Transport | [transport](https://www.data.gov.uk/collections/transport) | Lower layer Super Output Areas (2021) | England and Wales | Open Government Licence v3.0 | Loader only | Yes |
+| [Code History Database, with local authority names and codes](https://geoportal.statistics.gov.uk/datasets/e0bc41722b1a4b76a6ecfff14f91cbb4) | `ons-code-history` | Office for National Statistics, Open Geography Portal | [government-and-parliament](https://www.data.gov.uk/collections/government-and-parliament) | Local authorities, by every year's codes | England, Wales, Scotland and Northern Ireland | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance`, `who-we-miss` | No |
 <!-- datasets:end -->
 
 "Nations" are the nations the package reads a dataset for. "Loader only" means a
-loader offers it, but no analysis uses it yet.
+loader offers it, but no analysis uses it yet. "Can be kept" means a copy can be
+kept on your machine, so it is read from there instead of the network.
+
+## Keeping the datasets on this machine
+
+To run the analyses without the network, as a server does, keep the datasets
+they use. Do it once while online, and again when new figures are published:
+
+```python
+from uk_open_data.analyses import download_datasets
+
+download_datasets()                           # every dataset an analysis uses
+download_datasets(["dft-connectivity-2025"])  # or the ones you name, by id
+```
+
+Or on the [command line](cli.md#datasets-download-id):
+
+```bash
+uk-open-data datasets download
+```
+
+Only public figures are fetched. The copies go in the same data folder as the
+[postcode table](postcodes.md#looking-up-postcodes-on-this-machine), and a
+result that used one says so in its sources. A dataset's own page shows how to
+keep it with other choices, such as another year.
+
+Figures that are fetched are held in memory for as long as the program runs,
+so a second run does not ask again. `clear_caches()` forgets them all, and the
+next run fetches them afresh:
+
+```python
+from uk_open_data.analyses import clear_caches
+
+clear_caches()
+```
 
 In code, `list_datasets()` returns this list:
 [Data sources](data-sources.md#datasets-the-package-uses) explains each field
@@ -4604,9 +4656,13 @@ cannot be reused, and some are already planned.
    publisher, the licence and the words to use when you credit it. List the
    page under User Guide in `mkdocs.yml`.
 6. Add a `Dataset` for it to `DATASETS` in
-   `src/uk_open_data/analyses/sources.py`, which `list_datasets()` returns.
+   `src/uk_open_data/analyses/datasets.py`, which `list_datasets()` returns.
    [Data sources](../api/data-sources.md#datasets-the-package-uses) explains
-   its fields. Add a live check for it in `tests/test_live_sources.py`, and
+   its fields. If a copy can be kept on the machine, give the entry its
+   `downloads`. Then `download_datasets()`, and every server built with it,
+   keep the dataset with no other change. If the loader holds figures in
+   memory, mark the function that forgets them with `@_caches.register`, from
+   `uk_open_data._caches`, so `clear_caches()` forgets them too. Add a live check for it in `tests/test_live_sources.py`, and
    update the table on the [Datasets](../api/datasets.md) page. Tests fail until
    all three are done, and the page's test prints the whole table to paste.
 7. Run [the checks](index.md#the-checks), then open a pull request.
@@ -4625,6 +4681,8 @@ Copy this into your pull request and tick each line.
 - [ ] No data about a real person in code, tests or docs
 - [ ] A docs page is listed in `mkdocs.yml`
 - [ ] In `DATASETS`, with a live check and a row on the Datasets page
+- [ ] If it can be kept, its entry has `downloads`
+- [ ] Anything its loader holds in memory is forgotten by `clear_caches()`
 - [ ] Lint, format, types, tests and the docs build all pass
 - [ ] Commits are signed off (`git commit -s`)
 - [ ] The pull request says which tools helped, or "None"
@@ -4723,7 +4781,7 @@ source](add-a-data-source.md) first.
 5. Add a section for it to `docs/api/analyses.md`, in the same shape as the
    five there.
 6. Add its id to `used_by` of each dataset it cites, in `DATASETS` in
-   `src/uk_open_data/analyses/sources.py`, and update the table on the
+   `src/uk_open_data/analyses/datasets.py`, and update the table on the
    [Datasets](../api/datasets.md) page. A test fails until each is done, and
    prints what to change.
 7. Run [the checks](index.md#the-checks), then open a pull request.

@@ -1806,9 +1806,9 @@ figure is <code>england_share_residents_most_deprived_20</code> or
 Ireland gives <code>not_covered</code>.</p>
 <p>The deprivation index is read from a copy kept on this machine when there is
 one, and the source in the answer then says so. When you host the connector,
-keep both nations' indices when the image is built
-(<code>uk_open_data.imd.download_imd()</code> and <code>download_imd(2025, "Wales")</code>), so the
-first call does not wait on a download. A copy kept with <code>uk_open_data.imd.keep_imd</code>
+keep both nations' indices when the image is built, so the first call does not
+wait on a download. <a href="../datasets/#keeping-the-datasets-on-this-machine"><code>download_datasets()</code></a>
+keeps them, with everything the analyses use. A copy kept with <code>uk_open_data.imd.keep_imd</code>
 that leaves out the types of deprivation gives the same answer without that
 table, and says so in <code>warnings</code>. A copy that cannot be read gives the status
 <code>unavailable</code>.</p>
@@ -1982,13 +1982,12 @@ rows were combined. Or they can take the result with those counts hidden:</p>
 <span class="n">answer</span><span class="p">[</span><span class="s2">&quot;status&quot;</span><span class="p">]</span>       <span class="c1"># &quot;ok&quot;</span>
 </code></pre></div>
 <p>An analysis that hides nothing, such as the provision gap analysis, never asks.</p>
-<p>When you host the connector, keep the public figures three of the analyses
-compare with on the server when the image is built, so a run does not wait on
-Nomis: <code>uk_open_data.analyses.need_reach.download_need_figures</code> for the need against
-reach analysis, the same function called with each built-in need for the provision
-gap analysis, which asks the person which need to use, and
-<code>uk_open_data.analyses.who_we_miss.download_residents</code> for the who we are missing
-analysis.</p>
+<p>When you host the connector, keep the public figures the analyses compare with
+on the server when the image is built, so a run does not wait on Nomis or MHCLG.
+<code>uk-open-data datasets download</code>, or
+<a href="../datasets/#keeping-the-datasets-on-this-machine"><code>download_datasets()</code></a> in
+Python, keeps every dataset an analysis uses: each built-in need, the residents
+by group, the centres, both nations' deprivation indices and the postcode table.</p>
 <p>The <code>"residents"</code> figures serve two analyses. Need against reach uses them too,
 to shade its map by people in need for each 1,000 residents. When the need
 figures are kept and the residents are not, it does not fetch them: the map is
