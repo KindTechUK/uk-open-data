@@ -481,6 +481,94 @@ Development.
 
 ---
 
+## DfE statistics API
+
+The Department for Education serves the data sets behind
+[Explore education statistics](https://explore-education-statistics.service.gov.uk/)
+through a [statistics API](https://api.education.gov.uk/statistics/docs/) at
+`https://api.education.gov.uk/statistics/v1`. It needs no key, and publishes an
+[OpenAPI document](https://api.education.gov.uk/statistics/docs/openapi-v1.json).
+
+### Endpoints
+
+| Endpoint | What it gives | Page size |
+|---|---|---|
+| `GET /publications` | Each publication's `id`, `title`, `slug`, `summary` and `lastPublished` | 20 by default, at most 40 |
+| `GET /publications/{id}/data-sets` | Each data set's `id`, `title`, `summary`, `status`, and its `latestVersion`: version, time periods, levels, filters and indicators, by name | 10 by default, at most 20 |
+| `GET /data-sets/{id}` | One data set's entry, as in the listing, with its newest version's number | Not paged |
+| `GET /data-sets/{id}/meta` | What the data set holds: `geographicLevels`, `locations`, `filters`, `indicators` and `timePeriods`, each with its id and name | Not paged |
+| `GET /data-sets/{id}/query` | The figures, filtered | 1,000 by default, at most 10,000 |
+
+A paged answer is `{"paging": {"page", "pageSize", "totalResults",
+"totalPages"}, "results": [...]}`, and the next page is asked for with `page=`.
+A page size above the limit is refused with a 400 that names the limit.
+
+### Queries
+
+The loader asks for one level, one time period and the indicators it wants:
+
+```
+GET /data-sets/{id}/query?dataSetVersion=1.0&geographicLevels.eq=LA
+    &timePeriods.eq=2024/2025|AY&indicators=emgou&indicators=TuAuP
+    &page=1&pageSize=10000
+```
+
+- Each filter takes an operator: `geographicLevels.eq`, not `geographicLevels`,
+  which is refused as an unknown field.
+- A time period is `{period}|{code}`, such as `2024/2025|AY` for an academic
+  year or `2026|W45` for a week. The meta gives each period's `period`,
+  `code` and `label`, such as "2024/25". The loader takes the latest from
+  the data set's entry, `latestVersion.timePeriods.end`, which is a label,
+  and finds it among the meta's labels.
+- A `POST` to the same address takes the same query as JSON, and can combine
+  conditions with `and`, `or` and `not`. The loader needs none of that, so it
+  uses `GET`.
+
+Each result is all ids:
+
+```json
+{"timePeriod": {"code": "AY", "period": "2024/2025"}, "geographicLevel": "LA",
+ "locations": {"LA": "rQkNj", "NAT": "dP0Zw", "REG": "lZVcB"},
+ "filters": {"daL0Z": "qYfzj", "OS5CL": "X5Vmf"},
+ "values": {"emgou": "7226", "TuAuP": "17.92429"}}
+```
+
+The loader turns them into names and codes with the meta. An id is unique only
+within its level or filter: one data set uses `1Nei3` for both East Midlands
+and Tuesday. A local authority's option has an `id`, `label`, `code`, such as
+`E09000002`, and `oldCode`, DfE's older three-digit number, such as `301`. The
+options list every council the data set has ever had: 165 in the persistent
+absence data set, of which 153 have figures for 2024/25.
+
+Values are strings. A figure DfE does not give is a symbol, as its
+[guidance for statisticians](https://dfe-analytical-services.github.io/analysts-guide/statistics-production/ud.html)
+sets out: `z` not applicable, `x` (or the older `:`) not available, `c`
+confidential, `low` or `k` (or the older `~`) rounds to 0, and `u` low
+reliability. Some indicators hold text, such as a reference date.
+
+### Levels
+
+Levels have a code and a name: `NAT` National, `REG` Regional, `LA` Local
+authority, `LAD` Local authority district, `PCON` Parliamentary constituency,
+`WARD` Ward, and others. `SCH` School, `PROV` Provider, `INST` Institution,
+`MAT` and `SPON` Sponsor list organisations rather than areas, and the loader
+does not read them. The data set listing names levels; the query takes codes.
+
+### Versions and limits
+
+Each data set has numbered versions. A request that names no
+`dataSetVersion` gets the newest. The loader reads the newest version's number
+from `GET /data-sets/{id}` (`latestVersion.version`, such as `1.0`) and passes
+it as `dataSetVersion` to the meta and to every page of the query, so ids and
+names always come from the same version. A version that does not exist is a
+404. A new major version can remove filters or indicators. The docs give no rate limit; the API
+answers 429 when it is asked too often, and the package then waits and asks
+again, as it does for every source.
+
+**Licensing:** Open Government Licence v3.0, unless a data set says otherwise.
+
+---
+
 ## Dataset Aliases
 
 Instead of remembering NOMIS dataset IDs like `NM_2002_1`, you can use

@@ -24,6 +24,7 @@ from uk_open_data.analyses.sources import (
     CENSUS_SEX,
     CENSUS_UNEMPLOYMENT,
     DESNZ_FUEL_POVERTY,
+    DFE_EDUCATION_STATISTICS,
     DFT_CONNECTIVITY_2025,
     IOD_2019,
     IOD_2025,
@@ -354,5 +355,12 @@ DATASETS = (
         f"{_TODAYS_COUNCILS}, with their counties, community safety partnerships "
         "and police force areas",
         ENGLAND_AND_WALES,
+    ),
+    # A live service, so there is nothing to keep.
+    Dataset(
+        DFE_EDUCATION_STATISTICS,
+        "people",
+        "Local authorities (upper tier), and others",
+        ("E",),
     ),
 )

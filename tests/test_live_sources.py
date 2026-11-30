@@ -28,6 +28,7 @@ from uk_open_data.areas._ingestion import (
 )
 from uk_open_data.connectivity import download_connectivity, load_connectivity
 from uk_open_data.fuel_poverty import api as fuel_poverty_api
+from uk_open_data.education import list_publications, load_education
 from uk_open_data.homelessness import api as homelessness_api
 from uk_open_data.imd import api as imd_api
 from uk_open_data.imd import download_imd, load_imd
@@ -40,6 +41,9 @@ from uk_open_data.postcodes import (
 
 # A public building's postcode, so nothing about a person is sent.
 PUBLIC_POSTCODE = "SW1A 1AA"
+# DfE's "Absence for persistent and severe absentees", in "Pupil absence in
+# schools in England".
+PERSISTENT_ABSENCE = "019d209c-08dc-74b6-9edb-52d521406fcf"
 # Columns that must have a value in every row, where a source gives them.
 FILLED = (
     "geography_code",
@@ -93,6 +97,20 @@ def _fuel_poverty() -> list[int | None]:
     """How many councils have each figure, with None for a figure none of them has."""
     councils = nw.from_native(fuel_poverty_api.load_fuel_poverty(), eager_only=True)
     return [councils[column].count() or None for column in fuel_poverty_api.FIGURES]
+def _education() -> Any:
+    """List DfE's publications, then load two figures of a data set by council.
+
+    Two, so asking for more than one indicator in a query is checked too.
+    """
+    if len(list_publications()) == 0:
+        msg = "DfE's statistics API lists no publications."
+        raise AssertionError(msg)
+    indicators = ["Count of pupil enrolments", "Percentage of pupil enrolments"]
+    loaded = load_education(PERSISTENT_ABSENCE, indicators=indicators)
+    if not set(indicators) <= set(loaded.columns):
+        msg = f"DfE's statistics API did not give both {indicators}."
+        raise AssertionError(msg)
+    return loaded
 
 
 def _council_codes() -> list[str]:
@@ -165,6 +183,7 @@ PROBES: dict[str, Callable[[], Any]] = {
     "ons-code-history": _council_codes,
     "ons-local-authority-lookups": _area_lookups,
     "desnz-fuel-poverty": _fuel_poverty,
+    "dfe-education-statistics": _education,
 }
 
 

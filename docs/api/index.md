@@ -90,6 +90,19 @@ from uk_open_data.fuel_poverty import load_fuel_poverty
 councils = load_fuel_poverty()  # join on `geography_code`
 ```
 
+### [Education statistics](education.md) — `uk_open_data.education`
+
+Load the Department for Education's figures through its statistics API: pupil
+absence, attainment, special educational needs and more, for each council and
+other areas in England.
+
+```python
+from uk_open_data.education import list_publications, load_education
+
+list_publications()  # then list_data_sets(publication) to find a data set
+absence = load_education("019d209c-08dc-74b6-9edb-52d521406fcf")  # by council
+```
+
 ### [Council codes and areas](areas.md) — `uk_open_data.areas`
 
 Bring a council code from any year to today's, so figures from sources made in

@@ -17,6 +17,7 @@ from uk_open_data.areas.api import (
 )
 from uk_open_data.connectivity.api import CONNECTIVITY_PAGE
 from uk_open_data.fuel_poverty.api import RELEASE_PAGE as FUEL_POVERTY_PAGE
+from uk_open_data.education.api import API_DOCS
 from uk_open_data.homelessness.api import LIVE_TABLES_PAGE
 from uk_open_data.imd.api import (
     COMPOSITE_IMD_URL,
@@ -286,5 +287,18 @@ ONS_LOCAL_AUTHORITY_LOOKUPS = Source(
         "The county, community safety partnership and police force area each "
         "council is in, and how many of its residents live in each, to share "
         "figures published for those areas among councils."
+    ),
+)
+
+DFE_EDUCATION_STATISTICS = Source(
+    id="dfe-education-statistics",
+    name="Explore education statistics API",
+    publisher="Department for Education",
+    url=API_DOCS,
+    licence=OGL,
+    edition="Live service. The newest version of each data set on the day of the run",
+    used_for=(
+        "Figures on pupils, schools and children's services in each area of "
+        "England, such as absence, attainment and special educational needs."
     ),
 )

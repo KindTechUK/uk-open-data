@@ -102,6 +102,7 @@ nav:
     - Transport connectivity: api/connectivity.md
     - Homelessness: api/homelessness.md
     - Fuel poverty: api/fuel-poverty.md
+    - Education statistics: api/education.md
     - Council codes and areas: api/areas.md
     - Analyses: api/analyses.md
     - Command Line: api/cli.md
