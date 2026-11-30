@@ -110,6 +110,24 @@ class Level:
 
 NEIGHBOURHOOD = Level("LSOA", "neighbourhood", "neighbourhoods")
 LOCAL_AUTHORITY = Level("LAD", "local authority", "local authorities")
+# Councils whose code changed with their boundary in April 2024, with the code
+# they had in 2023. The census, the centres and the map outlines the analyses
+# use are for the local authorities of 2023.
+CODES_IN_2023 = {"E08000038": "E08000016", "E08000039": "E08000019"}
+
+
+def code_in_2023(code: str) -> str:
+    """The code a local authority had in 2023, for one whose code has changed."""
+    return CODES_IN_2023.get(code, code)
+
+
+def place_key(place: Any) -> str:
+    """What a local authority name or code given is matched on.
+
+    Case and spaces do not count, and a code that changed after 2023 stands
+    for the 2023 one, which the figures the analyses compare use.
+    """
+    return code_in_2023(str(place).strip().upper()).casefold()
 
 
 @dataclass
@@ -271,10 +289,9 @@ def named_areas(
         return tuple(codes), nations_label(whole)
     by_key = {code.casefold(): code for code in names}
     by_key.update({name.casefold(): code for code, name in names.items()})
+    keys = [place_key(item) for item in cleaned]
     unknown = [
-        position
-        for position, item in enumerate(cleaned, start=1)
-        if item.casefold() not in by_key
+        position for position, key in enumerate(keys, start=1) if key not in by_key
     ]
     if unknown:
         msg = (
@@ -283,7 +300,7 @@ def named_areas(
             f"{HOW_TO_NAME_A_PLACE}"
         )
         raise AnalysisInputError(msg, option="catchment")
-    chosen = sorted({by_key[item.casefold()] for item in cleaned})
+    chosen = sorted({by_key[key] for key in keys})
     return tuple(chosen), ", ".join(names[code] for code in chosen)
 
 
@@ -374,13 +391,20 @@ def find_postcodes(
         use_table: Look postcodes up on this machine when True, and with
             postcodes.io when False.
         trail: Where the sources, choices and what was sent are recorded.
-        level: The size of area to place postcodes in.
+        level: The size of area to place postcodes in. A local authority is
+        given by its 2023 code, which the figures the analyses compare use,
+        though the postcode lookups give today's.
     """
     tidy, blank, malformed = _tidy_postcode_column(values)
     usable = [postcode for postcode in tidy if postcode is not None]
     distinct = sorted(set(usable))
     lookup = _look_up_on_this_machine if use_table else _look_up_online
     found_for, where = lookup(distinct, trail, level)
+    if level == LOCAL_AUTHORITY:
+        found_for = {
+            postcode: code and code_in_2023(code)
+            for postcode, code in found_for.items()
+        }
     codes = [None if postcode is None else found_for[postcode] for postcode in tidy]
     found = sum(1 for code in codes if code is not None)
     return Placed(

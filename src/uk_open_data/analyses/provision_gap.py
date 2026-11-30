@@ -81,6 +81,7 @@ from uk_open_data.analyses._steps import (
     bad_counts,
     before_rounding,
     percent,
+    place_key,
     place_postcodes,
     plural,
     use_postcode_table,
@@ -426,7 +427,7 @@ def _volume_by_authority(
         if is_blank(place):
             blank += 1
             continue
-        code = by_key.get(str(place).strip().casefold())
+        code = by_key.get(place_key(place))
         if code is None:
             not_listed.append(row)
         totals[code or ""] += amount

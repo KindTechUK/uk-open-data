@@ -1042,6 +1042,77 @@ def test_postcodes_are_placed_in_local_authorities_online(nomis):
     assert result.checks[0].id == "one_row_one_person"
 
 
+def test_postcodes_in_councils_whose_code_changed_in_2024_are_counted():
+    # The census figures give Sheffield and Barnsley the codes they had in
+    # 2023. Postcode lookups give the codes they took in April 2024.
+    census = pd.DataFrame(
+        {
+            "geography_code": ["E08000019", "E08000016", "E08000035"],
+            "geography_name": ["Sheffield", "Barnsley", "Leeds"],
+            "obs_value": [9000.0, 4000.0, 12000.0],
+        }
+    )
+    placed = {"S1 1VC": "E08000039", "S70 1VC": "E08000038", "LS1 1VC": "E08000035"}
+    people = ["S1 1VC"] * 20 + ["S70 1VC"] * 10 + ["LS1 1VC"] * 10
+
+    def lookup(postcodes: list[str], level: str) -> pd.DataFrame:
+        return pd.DataFrame(
+            {
+                "postcode": postcodes,
+                "geography_code": [placed[postcode] for postcode in postcodes],
+                "geography_name": [None] * len(postcodes),
+            }
+        )
+
+    with (
+        mock.patch("uk_open_data.analyses._need.load_ons", return_value=census),
+        mock.patch(
+            "uk_open_data.analyses._steps.postcodes_to_geography", side_effect=lookup
+        ),
+    ):
+        result = _run(
+            [{"Home postcode": postcode} for postcode in people],
+            columns=POSTCODE_COLUMN,
+        )
+
+    rows = result.table("by_local_authority").rows
+    assert {row["geography_code"]: row["people"] for row in rows} == {
+        "E08000019": 20,
+        "E08000016": 10,
+        "E08000035": 10,
+    }
+
+
+def test_councils_given_by_their_2024_codes_are_counted():
+    # A charity's own records may use the codes Sheffield and Barnsley took
+    # in April 2024. The census figures have the codes of 2023.
+    census = pd.DataFrame(
+        {
+            "geography_code": ["E08000019", "E08000016", "E08000035"],
+            "geography_name": ["Sheffield", "Barnsley", "Leeds"],
+            "obs_value": [9000.0, 4000.0, 12000.0],
+        }
+    )
+    rows = [
+        {"Area": "E08000039", "Clients": 20},
+        {"Area": "e08000038", "Clients": 10},
+        {"Area": "Leeds", "Clients": 10},
+    ]
+
+    with mock.patch("uk_open_data.analyses._need.load_ons", return_value=census):
+        result = _run(
+            rows,
+            options={"catchment": ["E08000039", "E08000038", "Leeds"]},
+        )
+
+    by_code = result.table("by_local_authority").rows
+    assert {row["geography_code"]: row["people"] for row in by_code} == {
+        "E08000019": 20,
+        "E08000016": 10,
+        "E08000035": 10,
+    }
+
+
 def test_postcodes_stay_on_this_machine_when_a_table_is_installed(nomis, tmp_path):
     header = "pcd7,lsoa21cd,ladcd"
     lines = [
