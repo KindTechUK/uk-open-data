@@ -29,7 +29,6 @@ for cross-nation comparison:
 import csv
 import json
 import logging
-from collections.abc import Mapping
 from datetime import date
 from io import StringIO
 from pathlib import Path
@@ -45,7 +44,13 @@ from uk_open_data._frames import (
     get_native_namespace,
     read_spreadsheet_rows,
 )
-from uk_open_data._kept import kept_file, read_kept, write_kept
+from uk_open_data._kept import (
+    kept_file,
+    kept_key,
+    read_kept,
+    table_columns,
+    write_kept,
+)
 from uk_open_data._nations import ADJECTIVES, NATIONS
 from uk_open_data.ons.api import load_ons
 
@@ -644,7 +649,7 @@ def kept_imd_note(year: int = 2025, nation: str = "England") -> str | None:
     path = imd_path(year, nation)
     if path is None:
         return None
-    key = _kept_key(path)
+    key = kept_key(path)
     if key not in _NOTES:
         kept = read_kept(IMD_FOLDER, path.stem, IMD_FILE_FORMAT)
         if kept is None:
@@ -681,7 +686,7 @@ def keep_imd(table: Any, note: str, year: int = 2025, nation: str = "England") -
     """
     code = _kept_nation(nation, year)
     columns = _kept_columns(code, year)
-    held = _as_columns(table)
+    held = table_columns(table)
     missing = [name for name in KEPT_IMD_REQUIRED if name not in held]
     if missing:
         msg = f"The table to keep needs these columns too: {', '.join(missing)}."
@@ -759,36 +764,6 @@ def _kept_columns(nation_code: str, year: int) -> list[str]:
     return [*_ENGLAND_2019_COLUMNS.values(), "nation"]
 
 
-def _as_columns(table: Any) -> dict[str, list[Any]]:
-    """Turn a DataFrame or a list of rows into plain lists, one per column."""
-    if isinstance(table, list):
-        names = list(table[0]) if table else []
-        if not all(isinstance(row, Mapping) for row in table):
-            msg = "A table given as a list must be a list of row dictionaries."
-            raise ValueError(msg)
-        held = {name: [row.get(name) for row in table] for name in names}
-    else:
-        frame = nw.from_native(table, eager_only=True)
-        held = {name: frame[name].to_list() for name in frame.columns}
-    return {
-        name: [_json_value(value) for value in values] for name, values in held.items()
-    }
-
-
-def _json_value(value: Any) -> Any:
-    """Return a cell as a value JSON can hold, with None for a missing number."""
-    if value is None or isinstance(value, str | bool | int):
-        return value
-    if value != value:  # NaN
-        return None
-    return float(value)
-
-
-def _kept_key(path: Path) -> str:
-    """Name a kept file as it is now, so a changed file is read again."""
-    return f"kept:{path}:{path.stat().st_mtime_ns}"
-
-
 def _read_kept_index(nation_code: str, year: int) -> Any:
     """Read the kept copy of a nation's index as a DataFrame, or None.
 
@@ -799,7 +774,7 @@ def _read_kept_index(nation_code: str, year: int) -> Any:
     path = imd_path(year, name)
     if path is None:
         return None
-    key = _kept_key(path)
+    key = kept_key(path)
     if key not in _CACHE:
         kept = read_kept(IMD_FOLDER, _kept_name(nation_code, year), IMD_FILE_FORMAT)
         columns = (kept or {}).get("columns")

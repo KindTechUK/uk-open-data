@@ -54,16 +54,22 @@ def csv_to_frame(text: str) -> Any:
 
 
 def read_spreadsheet_rows(
-    content: bytes, sheet_name: str, header_row: int = 0
+    content: bytes, sheet_name: str, header_row: int | str = 0
 ) -> list[dict[str, Any]]:
     """Read one sheet of an XLSX/ODS workbook into a list of row dicts.
 
     Uses ``python-calamine`` (one fast reader for both formats). ``header_row``
-    is the 0-based index of the header line; rows above it are ignored. Header
-    cells are stringified and stripped; fully empty rows are dropped.
+    is the 0-based index of the header line, or the text in the first cell of
+    the header line, for a sheet whose title runs to a varying number of lines;
+    rows above it are ignored. Header cells are stringified and stripped; fully
+    empty rows are dropped.
+
+    Raises:
+        ValueError: If the content is not a workbook, it has no such sheet, or
+            the sheet has no such header row.
     """
     try:
-        from python_calamine import CalamineWorkbook
+        from python_calamine import CalamineError, CalamineWorkbook
     except ImportError as exc:
         msg = (
             "Reading XLSX/ODS sources needs python-calamine. "
@@ -71,14 +77,36 @@ def read_spreadsheet_rows(
         )
         raise ImportError(msg) from exc
 
-    rows = (
-        CalamineWorkbook.from_filelike(BytesIO(content))
-        .get_sheet_by_name(sheet_name)
-        .to_python()
-    )
+    try:
+        rows = (
+            CalamineWorkbook.from_filelike(BytesIO(content))
+            .get_sheet_by_name(sheet_name)
+            .to_python()
+        )
+    except CalamineError as error:
+        msg = f"The file is not a workbook with a sheet called '{sheet_name}'."
+        raise ValueError(msg) from error
+    if isinstance(header_row, str):
+        header_row = _row_starting(rows, header_row, sheet_name)
+    if header_row >= len(rows):
+        msg = f"The sheet '{sheet_name}' has no row {header_row + 1}."
+        raise ValueError(msg)
     header = [str(cell).strip() for cell in rows[header_row]]
     return [
         dict(zip(header, row, strict=False))
         for row in rows[header_row + 1 :]
         if any(cell not in (None, "") for cell in row)
     ]
+
+
+def _row_starting(rows: list[list[Any]], first_cell: str, sheet_name: str) -> int:
+    """Return the index of the first row whose first cell is ``first_cell``.
+
+    Raises:
+        ValueError: If no row starts with it.
+    """
+    for index, row in enumerate(rows):
+        if row and str(row[0]).strip() == first_cell:
+            return index
+    msg = f"No row of the sheet '{sheet_name}' starts with '{first_cell}'."
+    raise ValueError(msg)
