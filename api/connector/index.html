@@ -1734,7 +1734,7 @@ changes the analysis options.</p>
 <tr>
 <td><code>provision-gap</code></td>
 <td><code>{"local_authority": "Lewisham", "volume": 1200}</code></td>
-<td>none</td>
+<td><code>need</code>, the people you are trying to reach</td>
 </tr>
 </tbody>
 </table>
@@ -1870,10 +1870,10 @@ rows were combined. Or they can take the result with those counts hidden:</p>
 <p>When you host the connector, keep the public figures three of the analyses
 compare with on the server when the image is built, so a run does not wait on
 Nomis: <code>uk_open_data.analyses.need_reach.download_need_figures</code> for the need against
-reach analysis, the same function called with <code>"residents"</code> for the provision gap
-analysis, which sets provision against everyone who lives in a place unless told
-otherwise, and <code>uk_open_data.analyses.who_we_miss.download_residents</code> for the who we
-are missing analysis.</p>
+reach analysis, the same function called with each built-in need for the provision
+gap analysis, which asks the person which need to use, and
+<code>uk_open_data.analyses.who_we_miss.download_residents</code> for the who we are missing
+analysis.</p>
 <p>The <code>"residents"</code> figures serve two analyses. Need against reach uses them too,
 to shade its map by people in need for each 1,000 residents. When the need
 figures are kept and the residents are not, it does not fetch them: the map is

@@ -890,10 +890,12 @@ people. A local authority is high need when its count is in the top quarter
 of the area you serve, as in the second analysis.
 
 The `need` option takes the same values as in the second analysis, and the same
-kept copies (`keep_need_figures`, `download_need_figures`) are used. The
-default here is `"residents"`, everyone who lives in the place, because
-provision is often for anyone. Choose a narrower need when what you provide is
-for a group Nomis counts.
+kept copies (`keep_need_figures`, `download_need_figures`) are used. It has
+no default. The places listed depend on it, so say who your provision is for.
+`"residents"`, everyone who lives in the place, fits provision that is for
+anyone, but the places listed are then the ones where most people live. Without
+a need the run stops with an `AnalysisInputError` whose `option` is `"need"`,
+and its message lists the needs to choose from.
 
 | Figure | Meaning |
 | --- | --- |
@@ -911,7 +913,8 @@ for a group Nomis counts.
 
 The charts `need_in_priority_areas` and `provision_in_priority_areas` show
 people in need and provision per 1,000 in need for the places in
-`priority_areas`. The map has two layers, `need` and `provision`.
+`priority_areas`. The map has two layers, `provision` and `need`, and opens
+on provision.
 
 | Table | Rows |
 | --- | --- |
@@ -921,7 +924,7 @@ people in need and provision per 1,000 in need for the places in
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `postcode_lookup` | `"auto"` | As for the first analysis |
-| `need` | `"residents"` | The people to set your provision against |
+| `need` | none, must be given | The people to set your provision against |
 | `catchment` | England and Wales | A local authority name or code, a list of them, or `"England"`, `"Wales"` or `"England and Wales"` |
 | `top` | `10` | How many places to list, from 1 to 50 |
 
@@ -930,7 +933,7 @@ result = run_analysis(
     "provision-gap",
     sites,
     columns={"postcode": "Site postcode", "volume": "Sessions a year"},
-    options={"catchment": "Wales"},
+    options={"need": "residents", "catchment": "Wales"},
 )
 
 result.table("priority_areas").to_frame()

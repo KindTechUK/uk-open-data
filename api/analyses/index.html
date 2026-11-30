@@ -2938,10 +2938,12 @@ the high-need local authorities with the least provision per 1,000
 people. A local authority is high need when its count is in the top quarter
 of the area you serve, as in the second analysis.</p>
 <p>The <code>need</code> option takes the same values as in the second analysis, and the same
-kept copies (<code>keep_need_figures</code>, <code>download_need_figures</code>) are used. The
-default here is <code>"residents"</code>, everyone who lives in the place, because
-provision is often for anyone. Choose a narrower need when what you provide is
-for a group Nomis counts.</p>
+kept copies (<code>keep_need_figures</code>, <code>download_need_figures</code>) are used. It has
+no default. The places listed depend on it, so say who your provision is for.
+<code>"residents"</code>, everyone who lives in the place, fits provision that is for
+anyone, but the places listed are then the ones where most people live. Without
+a need the run stops with an <code>AnalysisInputError</code> whose <code>option</code> is <code>"need"</code>,
+and its message lists the needs to choose from.</p>
 <table>
 <thead>
 <tr>
@@ -2998,7 +3000,8 @@ for a group Nomis counts.</p>
 </table>
 <p>The charts <code>need_in_priority_areas</code> and <code>provision_in_priority_areas</code> show
 people in need and provision per 1,000 in need for the places in
-<code>priority_areas</code>. The map has two layers, <code>need</code> and <code>provision</code>.</p>
+<code>priority_areas</code>. The map has two layers, <code>provision</code> and <code>need</code>, and opens
+on provision.</p>
 <table>
 <thead>
 <tr>
@@ -3033,7 +3036,7 @@ people in need and provision per 1,000 in need for the places in
 </tr>
 <tr>
 <td><code>need</code></td>
-<td><code>"residents"</code></td>
+<td>none, must be given</td>
 <td>The people to set your provision against</td>
 </tr>
 <tr>
@@ -3052,7 +3055,7 @@ people in need and provision per 1,000 in need for the places in
     <span class="s2">&quot;provision-gap&quot;</span><span class="p">,</span>
     <span class="n">sites</span><span class="p">,</span>
     <span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;postcode&quot;</span><span class="p">:</span> <span class="s2">&quot;Site postcode&quot;</span><span class="p">,</span> <span class="s2">&quot;volume&quot;</span><span class="p">:</span> <span class="s2">&quot;Sessions a year&quot;</span><span class="p">},</span>
-    <span class="n">options</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;catchment&quot;</span><span class="p">:</span> <span class="s2">&quot;Wales&quot;</span><span class="p">},</span>
+    <span class="n">options</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;need&quot;</span><span class="p">:</span> <span class="s2">&quot;residents&quot;</span><span class="p">,</span> <span class="s2">&quot;catchment&quot;</span><span class="p">:</span> <span class="s2">&quot;Wales&quot;</span><span class="p">},</span>
 <span class="p">)</span>
 
 <span class="n">result</span><span class="o">.</span><span class="n">table</span><span class="p">(</span><span class="s2">&quot;priority_areas&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">to_frame</span><span class="p">()</span>
