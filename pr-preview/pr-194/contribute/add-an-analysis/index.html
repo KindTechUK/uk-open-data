@@ -756,6 +756,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../api/datasets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../api/geo/" class="md-nav__link">
         
   
@@ -1673,6 +1701,10 @@ source</a> first.</p>
    <code>tests/working_checks.py</code> on a result.</li>
 <li>Add a section for it to <code>docs/api/analyses.md</code>, in the same shape as the
    five there.</li>
+<li>Add its id to <code>used_by</code> of each dataset it cites, in <code>DATASETS</code> in
+   <code>src/uk_open_data/analyses/sources.py</code>, and update the table on the
+   <a href="../../api/datasets/">Datasets</a> page. A test fails until each is done, and
+   prints what to change.</li>
 <li>Run <a href="../#the-checks">the checks</a>, then open a pull request.</li>
 </ol>
 <h2 id="checklist">Checklist</h2>
@@ -1688,6 +1720,7 @@ source</a> first.</p>
 <span class="k">- [ ]</span> The map shades areas, never people
 <span class="k">- [ ]</span> Tests use invented data and no network, and <span class="sb">`check_working`</span> passes
 <span class="k">- [ ]</span> <span class="sb">`docs/api/analyses.md`</span> has a section for it
+<span class="k">- [ ]</span> Each dataset it cites names it in <span class="sb">`used_by`</span>, and the Datasets page matches
 <span class="k">- [ ]</span> Lint, format, types, tests and the docs build all pass
 <span class="k">- [ ]</span> Commits are signed off (<span class="sb">`git commit -s`</span>)
 <span class="k">- [ ]</span> The pull request says which tools helped, or &quot;None&quot;
