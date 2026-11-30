@@ -90,6 +90,33 @@ HOUSEHOLDS_IN_NEED = NeedWords(
         ),
     ),
 )
+# A need counted in children, from DWP's children in low income families. It is
+# never called "children in need": that is the DfE's term for children's social
+# care.
+CHILDREN_IN_LOW_INCOME_FAMILIES = NeedWords(
+    "the children in low income families",
+    "children in low income families",
+    "high need",
+    noun="children in low income families",
+    counted="Children in low income families",
+    unit="children",
+    one="child",
+    column_headings=(
+        ("people_in_need", "Children in low income families"),
+        (
+            "people_per_100_in_need",
+            "Your people per 100 children in low income families",
+        ),
+        (
+            "volume_per_1000_in_need",
+            "Provision per 1,000 children in low income families",
+        ),
+        (
+            "people_in_need_per_1000_residents",
+            "Children in low income families per 1,000 residents",
+        ),
+    ),
+)
 
 
 def sentence_case(text: str) -> str:

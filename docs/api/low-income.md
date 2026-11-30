@@ -44,7 +44,11 @@ the next release.
 
 Councils have the codes of April 2023, as DWP gives them. Since then, Barnsley
 and Sheffield have new codes. To join the figures to today's councils, bring
-them forward with [`uk_open_data.areas`](areas.md).
+them forward with [`uk_open_data.areas`](areas.md). The
+[analyses](analyses.md#need-against-reach) take these counts as the needs
+`children_in_low_income_families` and
+`children_in_low_income_families_after_housing_costs`, for England and Wales,
+and bring the codes forward for you.
 
 A figure DWP marks as not available is missing (null), never zero. In the
 release for 2022 to 2025, every council had every figure.

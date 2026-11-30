@@ -275,7 +275,14 @@ DATASETS = (
         downloads=_kept_for_analyses(DESNZ_FUEL_POVERTY),
     ),
     # The loader reads every nation. The analyses compare England and Wales.
-    Dataset(DWP_CHILDREN_LOW_INCOME, "people", _LOCAL_AUTHORITIES, _EVERY_NATION),
+    Dataset(
+        DWP_CHILDREN_LOW_INCOME,
+        "people",
+        _LOCAL_AUTHORITIES,
+        _EVERY_NATION,
+        _NEED,
+        downloads=_kept_for_analyses(DWP_CHILDREN_LOW_INCOME),
+    ),
     Dataset(
         _BY_ETHNIC_GROUP,
         "people",

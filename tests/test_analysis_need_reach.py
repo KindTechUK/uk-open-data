@@ -479,6 +479,14 @@ def test_built_in_needs_can_be_picked_from_a_list():
         ),
         ("in_temporary_accommodation", "Households in temporary accommodation"),
         ("households_in_fuel_poverty", "Households in fuel poverty"),
+        (
+            "children_in_low_income_families",
+            "Children under 16 in low income families, before housing costs",
+        ),
+        (
+            "children_in_low_income_families_after_housing_costs",
+            "Children under 16 in low income families, after housing costs",
+        ),
     ]
 
 
