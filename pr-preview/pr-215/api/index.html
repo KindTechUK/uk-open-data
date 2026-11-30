@@ -871,6 +871,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#fuel-poverty-uk_open_datafuel_poverty" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fuel poverty — uk_open_data.fuel_poverty
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#education-statistics-uk_open_dataeducation" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1111,6 +1122,34 @@
     
   
     Homelessness
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="fuel-poverty/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fuel poverty
   
 
     
@@ -1718,6 +1757,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#fuel-poverty-uk_open_datafuel_poverty" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fuel poverty — uk_open_data.fuel_poverty
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#education-statistics-uk_open_dataeducation" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1838,6 +1888,14 @@ in temporary accommodation.</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">uk_open_data.homelessness</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_homelessness</span>
 
 <span class="n">councils</span> <span class="o">=</span> <span class="n">load_homelessness</span><span class="p">()</span>  <span class="c1"># join on `geography_code`</span>
+</code></pre></div>
+<h3 id="fuel-poverty-uk_open_datafuel_poverty"><a href="fuel-poverty/">Fuel poverty</a> — <code>uk_open_data.fuel_poverty</code></h3>
+<p>Load DESNZ's estimates of the households in fuel poverty in every council in
+England: modelled figures for one year, published as Official Statistics in
+Development.</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">uk_open_data.fuel_poverty</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_fuel_poverty</span>
+
+<span class="n">councils</span> <span class="o">=</span> <span class="n">load_fuel_poverty</span><span class="p">()</span>  <span class="c1"># join on `geography_code`</span>
 </code></pre></div>
 <h3 id="education-statistics-uk_open_dataeducation"><a href="education/">Education statistics</a> — <code>uk_open_data.education</code></h3>
 <p>Load the Department for Education's figures through its statistics API: pupil

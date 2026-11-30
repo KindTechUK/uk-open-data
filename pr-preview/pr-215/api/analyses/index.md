@@ -581,7 +581,8 @@ part-counted. When the figures compared move, the working says which and the res
 ONS's Code History Database.
 
 The analysis loads a count of **people in need** in every local authority, from
-[Nomis](ons.md) or from [MHCLG's homelessness tables](homelessness.md), divides
+[Nomis](ons.md), from [MHCLG's homelessness tables](homelessness.md) or from
+[DESNZ's fuel poverty statistics](fuel-poverty.md), divides
 the people you helped in each one by it, and lists
 the high-need local authorities where you reach the fewest people per 100 in
 need. A local authority is high need when its count is in the top quarter of
@@ -598,6 +599,7 @@ Choose the need with the `need` option:
 | `"residents"` | Everyone who lives there, of every age, Census 2021. Use it when what you offer is for anyone |
 | `"owed_a_homelessness_duty"` | Households a council assessed as owed a homelessness prevention or relief duty in the latest quarter, England only, from MHCLG |
 | `"in_temporary_accommodation"` | Households in temporary accommodation on the last day of the latest quarter, England only, from MHCLG. A household placed in another council's area is counted by the council that placed it |
+| `"households_in_fuel_poverty"` | Households in fuel poverty in one year, England only, from DESNZ. Modelled estimates, published as Official Statistics in Development |
 | `{"dataset": ..., "label": ..., "filters": {...}}` | Any table Nomis publishes by local authority. The filters are the category codes to add up. Counts are asked for (`measures` 20100) unless the filters name another measure |
 
 The three unemployment needs count the census group "Economically active
@@ -627,6 +629,12 @@ sent MHCLG no figures for the quarter, or whose figure MHCLG held back, is left
 out of the comparison, never counted as none, and the result names those
 councils in a warning. Naming one in `catchment` is an input problem that says
 so.
+
+The fuel poverty need counts **households** too, in the same way. Its figures
+are DESNZ's modelled estimates for one year, by the Low Income Low Energy
+Efficiency measure, and the result cites the year. DESNZ publishes them as
+Official Statistics in Development, for general patterns and to find places of
+particularly high or low fuel poverty, and the result's caveats say so.
 
 The need figures are public. They are fetched once for each need and then kept
 in memory for as long as the program runs;
@@ -663,7 +671,7 @@ every local authority the need figures cover is compared.
 
 Each need says which nations its figures cover. The census needs, and any
 Nomis table you give, are read for England and Wales. A need that covers only
-England, such as the homelessness ones, leaves out the people placed in Wales and names the whole area
+England, such as the homelessness and fuel poverty ones, leaves out the people placed in Wales and names the whole area
 "England". Naming `"Wales"` or `"England and Wales"` as the area for it is an
 input problem.
 
@@ -914,7 +922,8 @@ the postcode table is installed, and with postcodes.io otherwise. Councils are
 compared in today's codes, as in [need against reach](#need-against-reach).
 
 The analysis loads a count of people in every local authority from
-[Nomis](ons.md), or of households from [MHCLG](homelessness.md), divides the
+[Nomis](ons.md), or of households from [MHCLG](homelessness.md) or
+[DESNZ](fuel-poverty.md), divides the
 provision in each one by it, and lists the high-need local authorities with the
 least provision per 1,000 people or households. A local authority is high need when its count is in the top quarter
 of the area you serve, as in the second analysis.
