@@ -2697,8 +2697,10 @@ from "my account" &gt; "web services".</p>
 <div class="admonition note">
 <p class="admonition-title">Cell limit</p>
 <p>A cell is one figure, which is one row of the CSV that <code>load_ons</code> reads.
-When a request without a UID gets a full 25,000 rows, <code>load_ons</code> asks
-for the next rows (<code>recordoffset</code>) until it has the whole table.</p>
+Each row says how many rows the query has (<code>RECORD_COUNT</code>). Without a
+UID, <code>load_ons</code> asks for the next 25,000 (<code>recordoffset</code>) until it has
+them all. A query that sets <code>recordlimit</code>, or a negative <code>recordoffset</code>,
+is sent once, as it is.</p>
 </div>
 <h3 id="source-annotations-in-the-bulk-listing">Source annotations in the bulk listing</h3>
 <p>The bulk listing (<code>dataset/def.sdmx.json</code>) includes source annotations

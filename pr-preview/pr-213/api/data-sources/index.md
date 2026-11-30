@@ -193,8 +193,10 @@ from "my account" > "web services".
 
 !!! note "Cell limit"
     A cell is one figure, which is one row of the CSV that `load_ons` reads.
-    When a request without a UID gets a full 25,000 rows, `load_ons` asks
-    for the next rows (`recordoffset`) until it has the whole table.
+    Each row says how many rows the query has (`RECORD_COUNT`). Without a
+    UID, `load_ons` asks for the next 25,000 (`recordoffset`) until it has
+    them all. A query that sets `recordlimit`, or a negative `recordoffset`,
+    is sent once, as it is.
 
 ### Source annotations in the bulk listing
 
