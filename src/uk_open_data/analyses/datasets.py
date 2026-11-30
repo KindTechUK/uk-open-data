@@ -265,6 +265,14 @@ DATASETS = (
         downloads=_kept_for_analyses(MHCLG_HOMELESSNESS),
     ),
     Dataset(
+        DESNZ_FUEL_POVERTY,
+        "people",
+        _TODAYS_COUNCILS,
+        ("E",),
+        _NEED,
+        downloads=_kept_for_analyses(DESNZ_FUEL_POVERTY),
+    ),
+    Dataset(
         _BY_ETHNIC_GROUP,
         "people",
         _LOCAL_AUTHORITIES,
@@ -346,13 +354,5 @@ DATASETS = (
         f"{_TODAYS_COUNCILS}, with their counties, community safety partnerships "
         "and police force areas",
         ENGLAND_AND_WALES,
-    ),
-    Dataset(
-        DESNZ_FUEL_POVERTY,
-        "people",
-        _TODAYS_COUNCILS,
-        ("E",),
-        _NEED,
-        downloads=_kept_for_analyses(DESNZ_FUEL_POVERTY),
     ),
 )

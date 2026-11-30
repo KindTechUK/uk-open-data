@@ -459,13 +459,13 @@ whose `details.attachments` hold each file's `title` and `url`.
 
 | Item | Value |
 |---|---|
-| File read | The release's `.xlsx` file. The `.ods` file holds the same tables |
+| File read | The first of the release's `.xlsx` files that holds `Table 2`. The `.ods` file holds the same tables |
 | Table read | `Table 2`, fuel poverty by local authority |
 | Header | The row whose first cell is "Local Authority code [Note 4]", below a title and a blank line |
 | Rows | England (`E92`), regions (`E12`), counties and similar (`E10`, `E11`, `E13`), then each council (`E06`, `E07`, `E08`, `E09`), followed by blank lines and "Back to contents" |
 | Names | A district's name is in "Local Authority District". A unitary authority's is in "County or Unitary Authority", with the district left blank. Some names end in a space |
-| Figures | Households, households in fuel poverty, and the share in fuel poverty as a percentage from 0 to 100 |
-| Codes | May 2026 codes, which are today's |
+| Figures | Households, households in fuel poverty, and the share in fuel poverty as a percentage from 0 to 100. A figure given as text, such as "12,345", is read as a number |
+| Codes | Today's council codes, the same the analyses compare in |
 | Tables left out | `Table 4`, by LSOA: DESNZ says to treat those estimates with caution, as they rest on very small samples |
 
 DESNZ's

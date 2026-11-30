@@ -701,7 +701,9 @@ def _fetch_fuel_poverty() -> Figures:
     called: see :func:`uk_open_data.fuel_poverty.load_fuel_poverty`.
     """
     loaded = fuel_poverty.load_fuel_poverty()
-    return _council_figures(loaded, "households_in_fuel_poverty", "year")
+    figures = _council_figures(loaded, "households_in_fuel_poverty", "year")
+    edition = f"{figures.edition} data. Official Statistics in Development"
+    return replace(figures, edition=edition)
 
 
 def _council_figures(loaded: Any, column: str, period: str) -> Figures:

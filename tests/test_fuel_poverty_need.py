@@ -142,7 +142,9 @@ def test_each_need_analysis_takes_fuel_poverty(
 ) -> None:
     result = run_analysis(analysis_id, rows, options={"need": NEED, **options})
 
-    assert _fuel_poverty(result).edition == "2024"
+    assert _fuel_poverty(result).edition == (
+        "2024 data. Official Statistics in Development"
+    )
     area = next(c.value for c in result.choices if c.id == "catchment")
     assert area == "England"
     counted = next(f for f in result.figures if f.id == "people_in_need")
