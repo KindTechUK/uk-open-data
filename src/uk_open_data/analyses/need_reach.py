@@ -101,6 +101,7 @@ from uk_open_data.analyses._steps import (
     find_postcodes,
     note_placed,
     percent,
+    place_key,
     plural,
     read_min_share,
     read_threshold,
@@ -441,7 +442,7 @@ def _read_by_authority(
             bad.append(row)
         else:
             supplied += count
-            code = by_key.get(str(place).strip().casefold())
+            code = by_key.get(place_key(place))
             if code is None:
                 not_listed.append(row)
             totals[code or UNLISTED] += count
