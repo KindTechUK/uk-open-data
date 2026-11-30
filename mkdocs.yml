@@ -94,6 +94,7 @@ nav:
     - Starlight Children's Foundation: case-studies/starlight-children-mapping.md
   - User Guide:
     - Overview: api/index.md
+    - Datasets: api/datasets.md
     - Geographic Data: api/geo.md
     - ONS Data: api/ons.md
     - Postcodes: api/postcodes.md
