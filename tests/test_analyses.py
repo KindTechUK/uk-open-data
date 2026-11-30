@@ -29,6 +29,7 @@ from uk_open_data.analyses import (
     register_analysis,
     run_analysis,
 )
+from uk_open_data.analyses._deprivation import ENGLAND
 from uk_open_data.analyses._inputs import (
     TabularData,
     resolve_columns,
@@ -113,7 +114,7 @@ class _World:
         """Run the analysis against the invented index and lookup."""
         with (
             mock.patch(
-                "uk_open_data.analyses.reach_deprivation.load_imd",
+                "uk_open_data.analyses._deprivation.load_imd",
                 return_value=_index(),
             ),
             mock.patch(
@@ -650,14 +651,15 @@ def test_codes_the_index_does_not_list_are_the_reason_given_not_too_few_people(
     assert "E01999999" not in message  # the code as typed is not repeated
 
 
-@pytest.mark.parametrize("code", ["W01000001", "S01006506", "95AA01S1", "N21000001"])
+# Wales has its own test file: its people are measured against its own index.
+@pytest.mark.parametrize("code", ["S01006506", "95AA01S1", "N21000001"])
 def test_people_in_another_nation_are_told_the_analysis_covers_england(world, code):
     rows = [{"lsoa_code": code, "count": 120}, {"lsoa_code": "E01999999", "count": 2}]
     with pytest.raises(AnalysisInputError) as raised:
         world.run(rows, columns={"lsoa_code": "lsoa_code", "count": "count"})
     message = str(raised.value)
     assert message.startswith(
-        "120 people live in Wales, Scotland or Northern Ireland. This analysis "
+        "120 people live in Wales, Scotland or Northern Ireland. This result "
         "covers England only"
     )
     assert code not in message
@@ -785,7 +787,8 @@ def test_answer_when_the_area_has_no_deprived_neighbourhood():
         Figure("share_most_deprived_20", "", 0.0, "percent"),
         Figure("catchment_share_most_deprived_20", "", 0.0, "percent"),
     ]
-    assert reach_deprivation._answer(figures, whole_country=False) == (
+    answer = reach_deprivation._answer(figures, whole_country=False, index=ENGLAND)
+    assert answer == (
         "No neighbourhood in the area you serve is among the 20% most deprived "
         "in England, so none of your people there live in one."
     )
@@ -864,7 +867,7 @@ def test_an_index_kept_on_this_machine_that_cannot_be_read_is_an_input_error():
 def test_an_error_from_the_download_is_not_blamed_on_a_kept_copy():
     with (
         mock.patch(
-            "uk_open_data.analyses.reach_deprivation.load_imd",
+            "uk_open_data.analyses._deprivation.load_imd",
             side_effect=ValueError("the published file changed"),
         ),
         pytest.raises(ValueError, match="the published file changed") as raised,

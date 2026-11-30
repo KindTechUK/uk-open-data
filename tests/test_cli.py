@@ -57,7 +57,7 @@ def counts_file(tmp_path):
 def index():
     """Replace the deprivation index with the invented one."""
     with mock.patch(
-        "uk_open_data.analyses.reach_deprivation.load_imd", return_value=_index()
+        "uk_open_data.analyses._deprivation.load_imd", return_value=_index()
     ):
         yield
 
@@ -125,7 +125,7 @@ def test_source_line_for_a_kept_copy_has_one_full_stop(index, counts_file, capsy
     # The note on a kept copy ends in a full stop, and the line adds its own.
     note = "fetched from gov.uk on 2026-11-19."
     with mock.patch(
-        "uk_open_data.analyses.reach_deprivation.kept_imd_note", return_value=note
+        "uk_open_data.analyses._deprivation.kept_imd_note", return_value=note
     ):
         assert main(_run_args(counts_file)) == EXIT_OK
     out = capsys.readouterr().out

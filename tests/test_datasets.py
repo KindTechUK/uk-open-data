@@ -52,8 +52,10 @@ LEWISHAM = {"catchment": ["Lewisham"]}
 
 # Each analysis, in each way it can be run without the network: its id, the
 # rows, and the options.
+WELSH_COUNTS = [{"lsoa_code": "W01000240", "count": 20}]
 RUNS = [
     ("reach-deprivation", NEIGHBOURHOOD_COUNTS, {}),
+    ("reach-deprivation", WELSH_COUNTS, {}),
     ("reach-deprivation", POSTCODES, {"postcode_lookup": "online"}),
     ("reach-deprivation", POSTCODES, {"postcode_lookup": "offline"}),
     *[("need-reach", COUNCIL_COUNTS, {"need": need}) for need in MEASURES],

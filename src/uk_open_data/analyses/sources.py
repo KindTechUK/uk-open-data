@@ -16,8 +16,11 @@ from uk_open_data.imd.api import (
     ENGLAND_IMD_2019_URL,
     ENGLAND_IMD_2025_URL,
     NI_NIMDM_2017_URL,
+    POPULATION_YEAR,
     SCOTLAND_SIMD_2020_URL,
+    SMALL_AREA_POPULATION,
     WALES_WIMD_2019_URL,
+    WALES_WIMD_2025_PAGE,
 )
 from uk_open_data.ons._catalog import find_tables
 from uk_open_data.ons.api import NOMIS_BASE_URL
@@ -81,6 +84,19 @@ IOD_2019 = Source(
     used_for="Deprivation decile, local authority and residents of each area.",
 )
 
+WIMD_2025 = Source(
+    id="wimd-2025",
+    name=(
+        "Welsh Index of Multiple Deprivation (WIMD) 2025: index and domain "
+        "ranks and groups, for Lower layer Super Output Areas"
+    ),
+    publisher="Welsh Government, through StatsWales",
+    url=WALES_WIMD_2025_PAGE,
+    licence=OGL,
+    edition="2025, on 2021 neighbourhoods",
+    used_for="Deprivation decile and local authority of each area.",
+)
+
 POSTCODES_IO = Source(
     id="postcodes-io",
     name="postcodes.io",
@@ -124,6 +140,12 @@ def nomis_table(dataset_id: str, used_for: str) -> Source:
         ),
         used_for=used_for,
     )
+
+
+WALES_RESIDENTS = replace(
+    nomis_table(SMALL_AREA_POPULATION, "Residents of each area."),
+    edition=f"Mid-{POPULATION_YEAR} estimates, 2021-based",
+)
 
 
 LOCAL_AUTHORITY_CENTRES = Source(
@@ -236,6 +258,14 @@ _TABLE_CREDIT = tuple(
 
 DATASETS = (
     Dataset(IOD_2025, "people", _NEIGHBOURHOODS, ("E",), ("reach-deprivation",)),
+    Dataset(WIMD_2025, "people", _NEIGHBOURHOODS, ("W",), ("reach-deprivation",)),
+    Dataset(
+        WALES_RESIDENTS,
+        "people",
+        _NEIGHBOURHOODS,
+        _ENGLAND_AND_WALES,
+        ("reach-deprivation",),
+    ),
     Dataset(
         nomis_table(CENSUS_UNEMPLOYMENT, "Unemployed people in each local authority."),
         "business-and-economy",

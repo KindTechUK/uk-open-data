@@ -270,7 +270,7 @@ def _run(options=None):
     """Run the analysis with the index replaced and the online lookup watched."""
     with (
         mock.patch(
-            "uk_open_data.analyses.reach_deprivation.load_imd", return_value=_index()
+            "uk_open_data.analyses._deprivation.load_imd", return_value=_index()
         ),
         mock.patch("uk_open_data.analyses._steps.postcodes_to_geography") as online,
     ):
@@ -332,7 +332,7 @@ def test_analysis_rejects_an_unknown_lookup():
 def test_not_found_warning_names_the_table_coverage(installed):
     rows = [*ROWS, {"postcode": "EH1 1VC"}]
     with mock.patch(
-        "uk_open_data.analyses.reach_deprivation.load_imd", return_value=_index()
+        "uk_open_data.analyses._deprivation.load_imd", return_value=_index()
     ):
         result = run_analysis("reach-deprivation", rows)
     assert any("outside England and Wales" in w for w in result.warnings)
