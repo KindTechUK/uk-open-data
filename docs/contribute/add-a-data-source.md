@@ -63,7 +63,13 @@ cannot be reused, and some are already planned.
 5. Add a page to `docs/api/` that shows how to load the data, with the
    publisher, the licence and the words to use when you credit it. List the
    page under User Guide in `mkdocs.yml`.
-6. Run [the checks](index.md#the-checks), then open a pull request.
+6. Add a `Dataset` for it to `DATASETS` in
+   `src/uk_open_data/analyses/sources.py`, which `list_datasets()` returns.
+   [Data sources](../api/data-sources.md#datasets-the-package-uses) explains
+   its fields. Add a live check for it in `tests/test_live_sources.py`, and
+   update the table on the [Datasets](../api/datasets.md) page. Tests fail until
+   all three are done, and the page's test prints the whole table to paste.
+7. Run [the checks](index.md#the-checks), then open a pull request.
 
 ## Checklist
 
@@ -78,6 +84,7 @@ Copy this into your pull request and tick each line.
 - [ ] Tests use saved rows and no network
 - [ ] No data about a real person in code, tests or docs
 - [ ] A docs page is listed in `mkdocs.yml`
+- [ ] In `DATASETS`, with a live check and a row on the Datasets page
 - [ ] Lint, format, types, tests and the docs build all pass
 - [ ] Commits are signed off (`git commit -s`)
 - [ ] The pull request says which tools helped, or "None"
