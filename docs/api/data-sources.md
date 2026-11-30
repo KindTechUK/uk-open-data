@@ -191,10 +191,12 @@ standard SDMX-JSON from SDMX 2.1
 Authentication is free — create an account on nomisweb.co.uk and get a UID
 from "my account" > "web services".
 
-!!! warning "Cell limit"
-    The limit is 25,000 **cells** (not rows). If your result has exactly
-    25,000 rows, it's likely truncated. Pass a NOMIS UID to retrieve the
-    full table.
+!!! note "Cell limit"
+    A cell is one figure, which is one row of the CSV that `load_ons` reads.
+    Each row says how many rows the query has (`RECORD_COUNT`). Without a
+    UID, `load_ons` asks for the next 25,000 (`recordoffset`) until it has
+    them all. A query that sets `recordlimit`, or a negative `recordoffset`,
+    is sent once, as it is.
 
 ### Source annotations in the bulk listing
 

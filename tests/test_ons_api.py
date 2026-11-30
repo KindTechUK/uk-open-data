@@ -6,6 +6,7 @@ The catalog (CSV-based) is not mocked — it loads real dataset metadata.
 """
 
 import unittest.mock as mock
+import warnings
 
 import pandas as pd
 import pytest
@@ -189,33 +190,82 @@ def test_list_tables_filter_by_name():
     assert all("population" in row.lower() for row in result["name"])
 
 
+def _nomis_page(value: str, rows: range, total: int) -> mock.MagicMock:
+    """An answer from Nomis: some rows of a query, each saying where it is."""
+    lines = "".join(f"{value},{row},{total}\n" for row in rows)
+    return mock.MagicMock(text=f"OBS_VALUE,RECORD_OFFSET,RECORD_COUNT\n{lines}")
+
+
 @mock.patch("uk_open_data._http.requests.get")
-def test_load_ons_truncation_warning(mock_get, caplog):
-    """Test that a warning is logged when exactly 25,000 rows are returned."""
-    # Build a CSV with exactly 25,000 data rows using a fixed-width
-    # row to avoid slow f-string interpolation for each row.
-    row = "1,v\n"
-    rows = row * 25000
-    header = "A,B\n"
-    mock_response = mock.MagicMock()
-    mock_response.text = header + rows
-    mock_response.raise_for_status = mock.MagicMock()
-    mock_get.return_value = mock_response
+def test_load_ons_reads_every_page(mock_get: mock.Mock) -> None:
+    """A table longer than Nomis sends at once comes back whole."""
+    full_page = _nomis_page("1", range(25000), 25003)
+    last_page = _nomis_page("2", range(25000, 25003), 25003)
+    mock_get.side_effect = [full_page, last_page]
 
-    import logging
-    import warnings
-
-    with (
-        caplog.at_level(logging.WARNING, logger="uk_open_data.ons.api"),
-        warnings.catch_warnings(record=True) as w,
-    ):
+    with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         result = load_ons("NM_1_1")
 
+    assert len(result) == 25003
+    assert "recordoffset=25000" in mock_get.call_args_list[1][0][0]
+    assert not caught
+
+
+@mock.patch("uk_open_data._http.requests.get")
+def test_load_ons_refuses_a_page_sent_again(mock_get: mock.Mock) -> None:
+    """Nomis sending the same full page again is refused, not read for ever."""
+    mock_get.return_value = _nomis_page("1", range(25000), 50000)
+
+    with pytest.raises(ValueError, match="same rows"):
+        load_ons("NM_1_1")
+
+
+@mock.patch("uk_open_data._http.requests.get")
+def test_load_ons_sends_a_query_with_recordlimit_once(mock_get: mock.Mock) -> None:
+    """A query that asks for a slice of a table gets the slice, not the table."""
+    mock_get.return_value = _nomis_page("1", range(25000), 80000)
+
+    result = load_ons("NM_1_1", recordlimit=25000)
+
     assert len(result) == 25000
-    assert "truncated" in caplog.text.lower()
-    # Also check warnings.warn was triggered
-    assert any("truncated" in str(warning.message) for warning in w)
+    mock_get.assert_called_once()
+
+
+@mock.patch("uk_open_data._http.requests.get")
+def test_load_ons_sends_a_query_with_a_uid_once(mock_get: mock.Mock) -> None:
+    """Nomis sets a query with a UID no limit, so it is asked once."""
+    mock_get.return_value = _nomis_page("1", range(25000), 25000)
+
+    result = load_ons("NM_1_1", uid="0x1")
+
+    assert len(result) == 25000
+    mock_get.assert_called_once()
+
+
+@mock.patch("uk_open_data._http.requests.get")
+def test_load_ons_reads_exactly_25000_rows_in_one_request(mock_get: mock.Mock) -> None:
+    """A table of one full page needs no request past its last row."""
+    mock_get.return_value = _nomis_page("1", range(25000), 25000)
+
+    result = load_ons("NM_1_1")
+
+    assert len(result) == 25000
+    mock_get.assert_called_once()
+
+
+@mock.patch("uk_open_data._http.requests.get")
+def test_load_ons_counts_a_row_with_a_line_break_as_one(mock_get: mock.Mock) -> None:
+    """A quoted line break in a row doesn't make a full page look short."""
+    full_page = _nomis_page("1", range(25000), 25002)
+    full_page.text = full_page.text.replace("1,0,25002", '"two\nlines",0,25002', 1)
+    last_page = _nomis_page("2", range(25000, 25002), 25002)
+    mock_get.side_effect = [full_page, last_page]
+
+    result = load_ons("NM_1_1")
+
+    assert len(result) == 25002
+    assert mock_get.call_count == 2
 
 
 @mock.patch("uk_open_data._http.requests.get")
