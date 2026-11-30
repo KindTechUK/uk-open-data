@@ -23,6 +23,7 @@ from uk_open_data.analyses.sources import (
     CENSUS_ETHNIC_GROUP,
     CENSUS_SEX,
     CENSUS_UNEMPLOYMENT,
+    DESNZ_FUEL_POVERTY,
     DFT_CONNECTIVITY_2025,
     IOD_2019,
     IOD_2025,
@@ -262,6 +263,14 @@ DATASETS = (
         ("E",),
         _NEED,
         downloads=_kept_for_analyses(MHCLG_HOMELESSNESS),
+    ),
+    Dataset(
+        DESNZ_FUEL_POVERTY,
+        "people",
+        _TODAYS_COUNCILS,
+        ("E",),
+        _NEED,
+        downloads=_kept_for_analyses(DESNZ_FUEL_POVERTY),
     ),
     Dataset(
         _BY_ETHNIC_GROUP,

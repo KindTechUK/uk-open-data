@@ -5,18 +5,13 @@ from unittest import mock
 
 import pytest
 import requests
+from need_fakes import COUNCIL_COUNTS, RUNS, keep_places, serve_gov_uk
 from spreadsheets import ods
 
 from uk_open_data.analyses import AnalysisInputError, AnalysisResult, run_analysis
-from uk_open_data.analyses.access_distance import keep_centres
-from uk_open_data.analyses.need_reach import (
-    clear_need_cache,
-    download_need_figures,
-    keep_need_figures,
-)
+from uk_open_data.analyses.need_reach import clear_need_cache, download_need_figures
 from uk_open_data.homelessness import api
 
-NOTE = "invented for a test."
 QUARTER_FILE = "https://assets.publishing.service.gov.uk/media/q/Detailed_LA_202606.ods"
 PAGE = {
     "details": {
@@ -50,58 +45,17 @@ TA1 = [
     ["E06000014", "York", "[c]"],
     ["E08000039", "Sheffield", 595.0],
 ]
-RESIDENTS = (
-    ("E07000066", "Basildon", 190000),
-    ("E09000023", "Lewisham", 300000),
-    ("E09000011", "Greenwich", 290000),
-    ("E08000003", "Manchester", 550000),
-    ("E06000014", "York", 200000),
-    # The census has Sheffield under its code before April 2025.
-    ("E08000019", "Sheffield", 556000),
-)
-CENTRES = (
-    ("E07000066", 51.58, 0.45),
-    ("E09000023", 51.45, -0.02),
-    ("E09000011", 51.47, 0.05),
-    ("E08000003", 53.48, -2.24),
-    ("E06000014", 53.96, -1.08),
-    # The centres are of today's councils, as the boundary service has them.
-    ("E08000039", 53.38, -1.47),
-)
-COUNCIL_COUNTS = [
-    {"local_authority": "Lewisham", "count": 120},
-    {"local_authority": "Greenwich", "count": 40},
-]
-VOLUMES = [
-    {"local_authority": "Lewisham", "volume": 1200},
-    {"local_authority": "Greenwich", "volume": 300},
-]
-SITES = [{"latitude": 51.4613, "longitude": -0.0117}]
-RUNS = [
-    ("need-reach", COUNCIL_COUNTS, {"catchment_min_share": 1}),
-    ("provision-gap", VOLUMES, {}),
-    ("access-distance", SITES, {}),
-]
 NEEDS = ["owed_a_homelessness_duty", "in_temporary_accommodation"]
-
-
-def _get(url: str, **kwargs: Any) -> mock.MagicMock:
-    """Answer as gov.uk would, for the page and for the quarter's file."""
-    if url == api.CONTENT_API_URL:
-        return mock.MagicMock(status_code=200, json=mock.MagicMock(return_value=PAGE))
-    if url == QUARTER_FILE:
-        workbook = ods({"A1": [["Table A1"], A1[0], *A1[1:]], "TA1": TA1})
-        return mock.MagicMock(status_code=200, content=workbook)
-    raise requests.ConnectionError(f"not asked in this test: {url}")
 
 
 @pytest.fixture(autouse=True)
 def gov_uk(monkeypatch: pytest.MonkeyPatch) -> mock.MagicMock:
     """Serve MHCLG's tables, and keep the residents and centres the runs need."""
-    answer = mock.MagicMock(side_effect=_get)
-    monkeypatch.setattr("uk_open_data._http.requests.get", answer)
-    keep_need_figures("residents", RESIDENTS, NOTE)
-    keep_centres(CENTRES, NOTE)
+    workbook = ods({"A1": [["Table A1"], A1[0], *A1[1:]], "TA1": TA1})
+    answer = serve_gov_uk(
+        monkeypatch, {api.CONTENT_API_URL: PAGE}, {QUARTER_FILE: workbook}
+    )
+    keep_places()
     return answer
 
 

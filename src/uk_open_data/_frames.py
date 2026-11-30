@@ -48,6 +48,17 @@ def dicts_to_frame(rows: list[dict]) -> Any:
     return native_ns.DataFrame(columns)
 
 
+def number_or_none(value: Any) -> float | None:
+    """A spreadsheet cell as a number, or None when it holds no number.
+
+    A cell of text, such as a mark for a figure held back, or one that is
+    empty, is None, never zero. A true or false cell is not a number.
+    """
+    if isinstance(value, int | float) and not isinstance(value, bool):
+        return float(value)
+    return None
+
+
 def csv_to_frame(text: str) -> Any:
     """Parse CSV text into a native DataFrame using the available backend."""
     return get_native_namespace().read_csv(StringIO(text))

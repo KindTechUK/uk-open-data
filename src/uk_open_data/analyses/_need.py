@@ -1,11 +1,11 @@
 """People in need by local authority, shared by the analyses that compare places.
 
 A need measure says where its figures come from, which nations they cover and
-what they count. The built-in measures come from Nomis and from MHCLG's
-homelessness tables. Figures are held in memory once fetched, and can be kept
-as a file on this machine. The helpers here also
-choose the local authorities an analysis compares and put them in bands by
-need.
+what they count. The built-in measures come from Nomis, from MHCLG's
+homelessness tables and from DESNZ's fuel poverty statistics. Figures are held
+in memory once fetched, and can be kept as a file on this machine. The helpers
+here also choose the local authorities an analysis compares and put them in
+bands by need.
 """
 
 from __future__ import annotations
@@ -46,6 +46,7 @@ from uk_open_data.analyses._steps import (
 from uk_open_data.analyses.sources import (
     CENSUS_SEX,
     CENSUS_UNEMPLOYMENT,
+    DESNZ_FUEL_POVERTY,
     KEPT_COPY_USED,
     MHCLG_HOMELESSNESS,
     kept_copy,
@@ -57,6 +58,7 @@ from uk_open_data.areas import (
     retired,
     todays_codes,
 )
+from uk_open_data.fuel_poverty import api as fuel_poverty
 from uk_open_data.homelessness import api as homelessness
 from uk_open_data.ons import load_ons
 
@@ -122,6 +124,9 @@ class Measure:
         advice: What to check when the figures cannot be loaded.
         words: The words a result uses for what is counted: people in need,
             residents or households in need.
+        edition: How a result cites the period the figures are for: a format
+            with one ``{}`` for the period, such as ``"{} data. Official
+            Statistics in Development"``.
     """
 
     id: str
@@ -134,6 +139,7 @@ class Measure:
     caveat: str
     advice: str = ""
     words: NeedWords = IN_NEED
+    edition: str = "{}"
 
     def __post_init__(self) -> None:
         if not self.nations or not set(self.nations) <= set(COUNTRIES.values()):
@@ -211,28 +217,56 @@ def _unemployed(measure_id: str, label: str, sexes: tuple[int, ...]) -> Measure:
     )
 
 
-def mhclg_measure(
-    measure_id: str, label: str, column: str, reason: str, caveat: str
+def council_measure(
+    measure_id: str,
+    label: str,
+    source: Source,
+    load: Callable[[], Any],
+    column: str,
+    period: str,
+    origin: str,
+    nations: tuple[str, ...],
+    reason: str,
+    caveat: str,
+    advice: str,
+    words: NeedWords = HOUSEHOLDS_IN_NEED,
+    edition: str = "{}",
 ) -> Measure:
-    """Describe a count of households from MHCLG's homelessness tables as a need.
+    """Describe a count from a loader's table of councils as a need.
 
-    The figures are the latest quarter's, for England. A council that sent no
-    figures for the quarter is listed as missing, never counted as none.
+    The loader is called only when the figures are fetched, and holds what it
+    fetched until :func:`clear_need_cache` is called, so measures read from
+    one table share one download. A council the table gives no count for is
+    listed as missing, never counted as none.
+
+    Args:
+        measure_id: The name the need option takes.
+        label: What is counted, in a few words.
+        source: The published source to cite.
+        load: The loader, which returns a table with one row per council and
+            ``geography_code`` and ``geography_name`` columns.
+        column: The column of the loader's table that holds the count.
+        period: The column that holds the period the figures are for.
+        origin: Who the figures are fetched from, such as "MHCLG".
+        nations: The nations the figures cover, as letters.
+        reason: Why the measure is a fair one to use.
+        caveat: What to bear in mind about the figures.
+        advice: What to check when the figures cannot be loaded.
+        words: The words a result uses for what is counted.
+        edition: How a result cites the period, as for :class:`Measure`.
     """
     return Measure(
         id=measure_id,
         label=label,
-        source=replace(MHCLG_HOMELESSNESS, used_for=f"{LABELS['need']}: {label}."),
-        fetch=lambda: _fetch_homelessness(column),
-        origin="MHCLG",
-        nations=("E",),
+        source=replace(source, used_for=f"{LABELS['need']}: {label}."),
+        fetch=lambda: _council_figures(load(), column, period),
+        origin=origin,
+        nations=nations,
         reason=reason,
         caveat=caveat,
-        advice=(
-            "MHCLG's tables may have moved or changed. They are listed at "
-            f"{homelessness.LIVE_TABLES_PAGE}."
-        ),
-        words=HOUSEHOLDS_IN_NEED,
+        advice=advice,
+        words=words,
+        edition=edition,
     )
 
 
@@ -251,10 +285,16 @@ RESIDENTS = replace(
     ),
     words=ALL_RESIDENTS,
 )
-_HOUSEHOLDS_NOT_PEOPLE = (
+_AGAINST_HOUSEHOLDS = (
     "Setting the people you help, or what you provide, against households "
-    "shows where you do more or less between places, not a share of them. "
-    "Councils that sent no figures for the quarter are left out."
+    "shows where you do more or less between places, not a share of them."
+)
+_HOUSEHOLDS_NOT_PEOPLE = (
+    f"{_AGAINST_HOUSEHOLDS} Councils that sent no figures for the quarter are left out."
+)
+_MHCLG_ADVICE = (
+    "MHCLG's tables may have moved or changed. They are listed at "
+    f"{homelessness.LIVE_TABLES_PAGE}."
 )
 
 MEASURES = {
@@ -264,10 +304,15 @@ MEASURES = {
         _unemployed("unemployed_women", "Unemployed women aged 16 to 64", (1,)),
         _unemployed("unemployed_men", "Unemployed men aged 16 to 64", (2,)),
         RESIDENTS,
-        mhclg_measure(
+        council_measure(
             measure_id="owed_a_homelessness_duty",
             label="Households owed a homelessness prevention or relief duty",
+            source=MHCLG_HOMELESSNESS,
+            load=homelessness.load_homelessness,
             column="households_owed_a_duty",
+            period="quarter",
+            origin="MHCLG",
+            nations=("E",),
             reason="Councils report the households they assess to MHCLG each quarter.",
             caveat=(
                 "The figures count households, not people: those a council "
@@ -275,11 +320,17 @@ MEASURES = {
                 "household that asked for help in an earlier quarter is not "
                 f"counted again. {_HOUSEHOLDS_NOT_PEOPLE}"
             ),
+            advice=_MHCLG_ADVICE,
         ),
-        mhclg_measure(
+        council_measure(
             measure_id="in_temporary_accommodation",
             label="Households in temporary accommodation",
+            source=MHCLG_HOMELESSNESS,
+            load=homelessness.load_homelessness,
             column="households_in_temporary_accommodation",
+            period="quarter",
+            origin="MHCLG",
+            nations=("E",),
             reason="Councils report the households they place to MHCLG each quarter.",
             caveat=(
                 "The figures count households, not people, in temporary "
@@ -287,6 +338,31 @@ MEASURES = {
                 "placed in another council's area is counted by the council "
                 f"that placed it. {_HOUSEHOLDS_NOT_PEOPLE}"
             ),
+            advice=_MHCLG_ADVICE,
+        ),
+        council_measure(
+            measure_id="households_in_fuel_poverty",
+            label="Households in fuel poverty",
+            source=DESNZ_FUEL_POVERTY,
+            load=fuel_poverty.load_fuel_poverty,
+            column="households_in_fuel_poverty",
+            period="year",
+            origin="DESNZ",
+            nations=("E",),
+            reason="DESNZ estimates fuel poverty for every council in England.",
+            caveat=(
+                "The figures count households, not people: those in fuel poverty "
+                "in one year, by the Low Income Low Energy Efficiency measure. "
+                "They are modelled estimates, published as Official Statistics "
+                "in Development: DESNZ says to use them for general patterns, "
+                "and to find places of particularly high or low fuel poverty. "
+                f"{_AGAINST_HOUSEHOLDS}"
+            ),
+            advice=(
+                "DESNZ's tables may have moved or changed. The edition read is "
+                f"at {fuel_poverty.RELEASE_PAGE}."
+            ),
+            edition="{} data. Official Statistics in Development",
         ),
     )
 }
@@ -576,7 +652,7 @@ def _kept_or_fetched(
     """
     if kept is not None:
         figures, note = kept
-        cited = kept_copy(_with_edition(source, figures), note)
+        cited = kept_copy(_with_edition(source, figures, measure), note)
         return _in_nations(figures, measure), cited, KEPT_COPY_USED
     try:
         figures = _in_nations(measure.fetch(), measure)
@@ -587,13 +663,15 @@ def _kept_or_fetched(
         if measure.advice:
             msg = f"{msg} {measure.advice}"
         raise AnalysisInputError(msg, option="need") from error
-    cited = _with_edition(source, figures)
+    cited = _with_edition(source, figures, measure)
     return figures, cited, f"Fetched from {measure.origin}."
 
 
-def _with_edition(source: Source, figures: Figures) -> Source:
-    """Cite the period the figures are for, when they name one."""
-    return replace(source, edition=figures.edition) if figures.edition else source
+def _with_edition(source: Source, figures: Figures, measure: Measure) -> Source:
+    """Cite the period the figures are for, when they name one, as the measure says."""
+    if not figures.edition:
+        return source
+    return replace(source, edition=measure.edition.format(figures.edition))
 
 
 def _in_nations(figures: Figures, measure: Measure) -> Figures:
@@ -655,14 +733,15 @@ def _read_kept(need: str) -> tuple[Figures, str] | None:
         raise AnalysisInputError(msg) from error
 
 
-def _fetch_homelessness(column: str) -> Figures:
-    """Read one count from MHCLG's latest quarter, setting apart councils with none.
+def _council_figures(loaded: Any, column: str, period: str) -> Figures:
+    """Read one count for each council, setting apart councils with none.
 
-    The quarter is held once fetched, so both counts come from one download
-    until :func:`clear_need_cache` is called: see
-    :func:`uk_open_data.homelessness.load_homelessness`.
+    Args:
+        loaded: A loader's table, with one row per council.
+        column: The column that holds the count.
+        period: The column that holds the period the figures are for.
     """
-    councils = nw.from_native(homelessness.load_homelessness(), eager_only=True)
+    councils = nw.from_native(loaded, eager_only=True)
     named = ("geography_code", "geography_name", column)
     rows: list[tuple[str, str, float]] = []
     missing: list[tuple[str, str]] = []
@@ -672,8 +751,8 @@ def _fetch_homelessness(column: str) -> Figures:
             missing.append((code, str(name)))
         else:
             rows.append((code, str(name), float(count)))
-    quarters = councils["quarter"].to_list()
-    return Figures(tuple(rows), str(quarters[0]) if quarters else "", tuple(missing))
+    periods = councils[period].to_list()
+    return Figures(tuple(rows), str(periods[0]) if periods else "", tuple(missing))
 
 
 @lru_cache(maxsize=32)
@@ -786,8 +865,9 @@ def download_need_figures(need: str = "unemployed") -> Path:
     """Fetch a need's figures and keep them on this machine.
 
     The figures come from where the need says: Nomis for the census needs,
-    MHCLG for the homelessness ones. Run this once when a server is built, and
-    again when new figures are published. Only public figures are fetched.
+    MHCLG for the homelessness ones and DESNZ for fuel poverty. Run this once
+    when a server is built, and again when new figures are published. Only
+    public figures are fetched.
 
     Args:
         need: One of the needs the analysis has built in, such as ``unemployed``.
@@ -821,6 +901,7 @@ def clear_need_cache() -> None:
     """
     _fetch_need.cache_clear()
     homelessness.clear_cache()
+    fuel_poverty.clear_cache()
 
 
 # --- the area compared -----------------------------------------------------
