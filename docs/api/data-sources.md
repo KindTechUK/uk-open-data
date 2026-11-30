@@ -447,6 +447,40 @@ revised file for it, and reads only `.ods` and `.xlsx` files.
 
 ---
 
+## DESNZ sub-regional fuel poverty statistics
+
+DESNZ publishes each year's
+[sub-regional fuel poverty statistics](https://www.gov.uk/government/statistics/sub-regional-fuel-poverty-data-2026-2024-data)
+on a release page of their own, as XLSX and ODS files, with no API. The page's
+files are listed by the gov.uk content API:
+`https://www.gov.uk/api/content/government/statistics/sub-regional-fuel-poverty-data-2026-2024-data`
+returns JSON whose `title` names the year of data, such as "(2024 data)", and
+whose `details.attachments` hold each file's `title` and `url`.
+
+| Item | Value |
+|---|---|
+| File read | The release's `.xlsx` file. The `.ods` file holds the same tables |
+| Table read | `Table 2`, fuel poverty by local authority |
+| Header | The row whose first cell is "Local Authority code [Note 4]", below a title and a blank line |
+| Rows | England (`E92`), regions (`E12`), counties and similar (`E10`, `E11`, `E13`), then each council (`E06`, `E07`, `E08`, `E09`), followed by blank lines and "Back to contents" |
+| Names | A district's name is in "Local Authority District". A unitary authority's is in "County or Unitary Authority", with the district left blank. Some names end in a space |
+| Figures | Households, households in fuel poverty, and the share in fuel poverty as a percentage from 0 to 100 |
+| Codes | May 2026 codes, which are today's |
+| Tables left out | `Table 4`, by LSOA: DESNZ says to treat those estimates with caution, as they rest on very small samples |
+
+DESNZ's
+[collection of fuel poverty statistics](https://www.gov.uk/government/collections/fuel-poverty-statistics)
+does not list the 2026 release, and gov.uk search does not find it reliably, so
+the loader cannot follow a "latest" link. It reads the one release page in
+`RELEASE_PAGE`, in `fuel_poverty/api.py`, and a new edition, each May, means
+changing that address.
+
+**Licensing:** Open Government Licence v3.0, as for all gov.uk content. The
+figures are modelled estimates, published as Official Statistics in
+Development.
+
+---
+
 ## Dataset Aliases
 
 Instead of remembering NOMIS dataset IDs like `NM_2002_1`, you can use

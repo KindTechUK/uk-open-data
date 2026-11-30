@@ -78,6 +78,18 @@ from uk_open_data.homelessness import load_homelessness
 councils = load_homelessness()  # join on `geography_code`
 ```
 
+### [Fuel poverty](fuel-poverty.md) — `uk_open_data.fuel_poverty`
+
+Load DESNZ's estimates of the households in fuel poverty in every council in
+England: modelled figures for one year, published as Official Statistics in
+Development.
+
+```python
+from uk_open_data.fuel_poverty import load_fuel_poverty
+
+councils = load_fuel_poverty()  # join on `geography_code`
+```
+
 ### [Council codes and areas](areas.md) — `uk_open_data.areas`
 
 Bring a council code from any year to today's, so figures from sources made in
