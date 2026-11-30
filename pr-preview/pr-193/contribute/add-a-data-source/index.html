@@ -756,6 +756,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../api/datasets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../api/geo/" class="md-nav__link">
         
   
@@ -1638,6 +1666,12 @@ cannot be reused, and some are already planned.</p>
 <li>Add a page to <code>docs/api/</code> that shows how to load the data, with the
    publisher, the licence and the words to use when you credit it. List the
    page under User Guide in <code>mkdocs.yml</code>.</li>
+<li>Add a <code>Dataset</code> for it to <code>DATASETS</code> in
+   <code>src/uk_open_data/analyses/sources.py</code>, which <code>list_datasets()</code> returns.
+   <a href="../../api/data-sources/#datasets-the-package-uses">Data sources</a> explains
+   its fields. Add a live check for it in <code>tests/test_live_sources.py</code>, and
+   update the table on the <a href="../../api/datasets/">Datasets</a> page. Tests fail until
+   all three are done, and the page's test prints the whole table to paste.</li>
 <li>Run <a href="../#the-checks">the checks</a>, then open a pull request.</li>
 </ol>
 <h2 id="checklist">Checklist</h2>
@@ -1650,6 +1684,7 @@ cannot be reused, and some are already planned.</p>
 <span class="k">- [ ]</span> Tests use saved rows and no network
 <span class="k">- [ ]</span> No data about a real person in code, tests or docs
 <span class="k">- [ ]</span> A docs page is listed in <span class="sb">`mkdocs.yml`</span>
+<span class="k">- [ ]</span> In <span class="sb">`DATASETS`</span>, with a live check and a row on the Datasets page
 <span class="k">- [ ]</span> Lint, format, types, tests and the docs build all pass
 <span class="k">- [ ]</span> Commits are signed off (<span class="sb">`git commit -s`</span>)
 <span class="k">- [ ]</span> The pull request says which tools helped, or &quot;None&quot;

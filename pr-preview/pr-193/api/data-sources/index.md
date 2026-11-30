@@ -591,7 +591,8 @@ geo_name_field("LAD", 2024)  # "LAD24NM"
 ## Datasets the package uses
 
 `list_datasets()` lists every published dataset the package loads, each
-described once:
+described once. The [Datasets](datasets.md) page shows the same list as a
+table. In code:
 
 ```python
 from uk_open_data.analyses import list_datasets
