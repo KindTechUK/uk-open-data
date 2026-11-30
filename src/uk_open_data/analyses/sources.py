@@ -16,8 +16,8 @@ from uk_open_data.areas.api import (
     SOURCE_PAGE,
 )
 from uk_open_data.connectivity.api import CONNECTIVITY_PAGE
-from uk_open_data.fuel_poverty.api import RELEASE_PAGE as FUEL_POVERTY_PAGE
 from uk_open_data.education.api import API_DOCS
+from uk_open_data.fuel_poverty.api import RELEASE_PAGE as FUEL_POVERTY_PAGE
 from uk_open_data.homelessness.api import LIVE_TABLES_PAGE
 from uk_open_data.imd.api import (
     COMPOSITE_IMD_URL,

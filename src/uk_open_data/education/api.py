@@ -24,7 +24,8 @@ https://explore-education-statistics.service.gov.uk/
 """
 
 import logging
-from collections.abc import Iterable
+from collections.abc import Callable, Generator, Iterable
+from contextlib import contextmanager
 from typing import Any
 
 from uk_open_data import _http
@@ -46,6 +47,9 @@ SYMBOLS = frozenset({"z", "x", ":", "c", "low", "k", "~", "u"})
 # providers, institutions, multi-academy trusts and sponsors.
 ORGANISATIONS = frozenset({"SCH", "PROV", "INST", "MAT", "SPON"})
 
+# The names an option of each kind answers to, the first shown first.
+_Names = Callable[[dict[str, Any]], tuple[str, ...]]
+
 
 def list_publications() -> Any:
     """List the publications whose data sets the statistics API offers.
@@ -57,21 +61,23 @@ def list_publications() -> Any:
         such as "2026-10-15T08:30:05+00:00".
 
     Raises:
+        ValueError: If the API's answer no longer has what this reads.
         requests.RequestException: If the API cannot be reached or answers
             with an error.
     """
-    publications = _every_page(f"{API_URL}/publications", {}, PUBLICATIONS_PAGE_SIZE)
-    return dicts_to_frame(
-        [
-            {
-                "id": publication["id"],
-                "title": publication["title"],
-                "summary": publication["summary"],
-                "last_published": publication["lastPublished"],
-            }
-            for publication in publications
-        ]
-    )
+    with _reading("publications"):
+        publications = _every_page(f"{API_URL}/publications", PUBLICATIONS_PAGE_SIZE)
+        return dicts_to_frame(
+            [
+                {
+                    "id": publication["id"],
+                    "title": publication["title"],
+                    "summary": publication["summary"],
+                    "last_published": publication["lastPublished"],
+                }
+                for publication in publications
+            ]
+        )
 
 
 def list_data_sets(publication: str) -> Any:
@@ -90,13 +96,14 @@ def list_data_sets(publication: str) -> Any:
         are named as :func:`load_education` takes them, such as "2024/25".
 
     Raises:
+        ValueError: If the API's answer no longer has what this reads.
         requests.RequestException: If the API cannot be reached or answers
             with an error, as it does for a publication it does not have.
     """
     url = f"{API_URL}/publications/{publication}/data-sets"
-    return dicts_to_frame(
-        [_data_set(data_set) for data_set in _every_page(url, {}, DATA_SETS_PAGE_SIZE)]
-    )
+    with _reading(f"publication {publication}"):
+        data_sets = _every_page(url, DATA_SETS_PAGE_SIZE)
+        return dicts_to_frame([_data_set(data_set) for data_set in data_sets])
 
 
 def load_education(
@@ -120,62 +127,83 @@ def load_education(
             it, such as "2024/25" or "2026 Week 45", or as period|code, such
             as "2024/2025|AY". By default, the latest, which DfE names as the
             last period of the newest version.
-        indicators: The indicators to load, by name or id. By default, every
-            one the data set has.
+        indicators: The indicators to load, by name, id or column name. By
+            default, every one the data set has.
 
     Returns:
         A pandas or polars DataFrame, whichever is installed, with one row per
         area and combination of filters: ``geography_code`` and
         ``geography_name``, as DfE gives them; ``level``, the level's code;
-        ``time_period``; one column per filter, named by the filter and
-        holding its options' names; then one column per indicator, named by
-        the indicator and holding numbers. A column whose name is taken has
-        the id after it, such as "Pupils (emgou)". A figure DfE marks with a
-        symbol, because it holds it back or it does not apply, is missing
-        (null), never zero; so is any other value that is not a number, which
-        is logged. An indicator none of whose values is a number, such as a
-        date, keeps its text.
+        ``time_period``; one column per filter, holding its options' names;
+        then one column per indicator, holding numbers. Filters and
+        indicators have DfE's own column names, such as ``absence_type`` and
+        ``enrolment_count``. A figure DfE marks with a symbol, because it
+        holds it back or it does not apply, is missing (null), never zero; so
+        is any other value that is not a number, which is logged. An
+        indicator none of whose values is a number, such as a date, keeps its
+        text.
 
     Raises:
-        ValueError: If the data set has no published version; if it does not
-            offer the level, the time period or an indicator asked for, or no
+        ValueError: Naming DfE and the data set: if it has no published
+            version; if it does not offer the level, the time period or an
+            indicator asked for, if a name fits more than one, or if no
             indicator is asked for, when the message says what it offers; if
-            a time period's name fits periods of more than one kind; or if the
-            level's rows are schools or other organisations, which this does
-            not read yet.
+            the level's rows are schools or other organisations, which this
+            does not read yet; or if the API's answers no longer have what
+            this reads.
         requests.RequestException: If the API cannot be reached or answers
             with an error, as it does for a data set it does not have.
     """
     url = f"{API_URL}/data-sets/{data_set}"
-    latest = _latest_version(data_set, _http.get(url).json())
-    # The newest version, named in every request, so the meta that turns ids
-    # into names is the meta of the figures, even if a new version comes out.
-    version = {"dataSetVersion": latest["version"]}
-    meta = _http.get(f"{url}/meta", params=version).json()
-    chosen_level = _level(meta["geographicLevels"], level)
-    period = _period(
-        meta["timePeriods"],
-        latest["timePeriods"]["end"] if time_period is None else time_period,
-    )
-    chosen = _indicators(meta["indicators"], indicators)
-    query = {
-        **version,
-        "geographicLevels.eq": chosen_level["code"],
-        "timePeriods.eq": f"{period['period']}|{period['code']}",
-        "indicators": [indicator["id"] for indicator in chosen],
-    }
-    results = _every_page(f"{url}/query", query, QUERY_PAGE_SIZE)
-    return _table(meta, chosen_level["code"], period["label"], chosen, results)
+    with _reading(f"data set {data_set}"):
+        latest = _latest_version(data_set, _http.get(url).json())
+        # The newest version, named in every request, so the meta that turns
+        # ids into names is the meta of the figures, even if a new version
+        # comes out.
+        version = {"dataSetVersion": latest["version"]}
+        meta = _http.get(f"{url}/meta", params=version).json()
+        chosen_level = _level(data_set, meta["geographicLevels"], level)
+        period = _choose(
+            "time period",
+            latest["timePeriods"]["end"] if time_period is None else time_period,
+            meta["timePeriods"],
+            lambda option: (option["label"], f"{option['period']}|{option['code']}"),
+            data_set,
+        )
+        chosen = _indicators(data_set, meta["indicators"], indicators)
+        query = {
+            **version,
+            "geographicLevels.eq": chosen_level["code"],
+            "timePeriods.eq": f"{period['period']}|{period['code']}",
+            "indicators": [indicator["id"] for indicator in chosen],
+        }
+        results = _every_page(f"{url}/query", QUERY_PAGE_SIZE, query)
+        return _table(meta, chosen_level["code"], period["label"], chosen, results)
+
+
+def _problem(source: str, what: str) -> str:
+    """Name the source at DfE that a problem is with, and say what it is."""
+    return f"DfE's {source} {what}"
+
+
+@contextmanager
+def _reading(source: str) -> Generator[None, None, None]:
+    """Say which source has changed when an answer lacks something this reads."""
+    try:
+        yield
+    except KeyError as error:
+        what = f"could not be read, as the statistics API's answer changed: {error!r}."
+        raise ValueError(_problem(source, what)) from error
 
 
 def _every_page(
-    url: str, query: dict[str, Any], page_size: int
+    url: str, page_size: int, query: dict[str, Any] | None = None
 ) -> list[dict[str, Any]]:
     """Ask for every page of a listing or query, and return all their results."""
     results: list[dict[str, Any]] = []
     page = pages = 1
     while page <= pages:
-        params = {**query, "page": page, "pageSize": page_size}
+        params = {**(query or {}), "page": page, "pageSize": page_size}
         answer = _http.get(url, params=params).json()
         results.extend(answer["results"])
         pages = answer["paging"]["totalPages"]
@@ -206,84 +234,38 @@ def _latest_version(data_set: str, entry: dict[str, Any]) -> dict[str, Any]:
     """
     latest = entry.get("latestVersion")
     if not latest:
-        msg = (
-            f"DfE's data set {data_set} ({entry.get('title')}) has no published "
-            "version to load."
-        )
-        raise ValueError(msg)
+        what = f"({entry.get('title')}) has no published version to load."
+        raise ValueError(_problem(f"data set {data_set}", what))
     return latest
 
 
-def _level(offered: list[dict[str, Any]], wanted: str) -> dict[str, Any]:
+def _level(data_set: str, offered: list[dict[str, Any]], wanted: str) -> dict[str, Any]:
     """The level asked for, by its code or name.
 
     Raises:
         ValueError: If the data set does not offer it, or its rows are schools
             or other organisations rather than areas.
     """
-    level = _choose("level", wanted, offered, ("code", "label"))
+    level = _choose(
+        "level",
+        wanted,
+        offered,
+        lambda option: (option["code"], option["label"]),
+        data_set,
+    )
     if level["code"] in ORGANISATIONS:
-        msg = (
-            f"The level {wanted!r} lists schools or other organisations, not "
-            "areas, and load_education does not read it yet."
+        what = (
+            f"lists schools or other organisations at the level {wanted!r}, not "
+            "areas, and load_education does not read them yet."
         )
-        raise ValueError(msg)
+        raise ValueError(_problem(f"data set {data_set}", what))
     return level
 
 
-def _period(offered: list[dict[str, Any]], wanted: str) -> dict[str, Any]:
-    """The time period named by its label, such as "2024/25", or as period|code.
-
-    Raises:
-        ValueError: If no time period has the name, or the label names time
-            periods of more than one kind, such as an academic and a financial
-            year. The message names what the data set offers.
-    """
-    found = [
-        period
-        for period in offered
-        if wanted in (period["label"], f"{period['period']}|{period['code']}")
-    ]
-    if len(found) == 1:
-        return found[0]
-    if found:
-        named = ", ".join(f"{period['period']} ({period['code']})" for period in found)
-        msg = (
-            f"The time period {wanted!r} could be {named}. Choose one as "
-            f"period|code, such as '{found[0]['period']}|{found[0]['code']}'."
-        )
-        raise ValueError(msg)
-    named = ", ".join(period["label"] for period in offered)
-    msg = f"The data set offers no time period {wanted!r}. It offers {named}."
-    raise ValueError(msg)
-
-
-def _choose(
-    kind: str, wanted: str, offered: list[dict[str, Any]], keys: tuple[str, ...]
-) -> dict[str, Any]:
-    """Find the option whose value for one of ``keys`` is ``wanted``.
-
-    Raises:
-        ValueError: If no option has it. The message names every option.
-    """
-    for option in offered:
-        if any(option.get(key) == wanted for key in keys):
-            return option
-    named = ", ".join(_name(option, keys) for option in offered)
-    msg = f"The data set offers no {kind} {wanted!r}. It offers {named}."
-    raise ValueError(msg)
-
-
-def _name(option: dict[str, Any], keys: tuple[str, ...]) -> str:
-    """Name an option by its first key, with the others in brackets."""
-    first, *others = (str(option.get(key)) for key in keys)
-    return f"{first} ({', '.join(others)})" if others else first
-
-
 def _indicators(
-    offered: list[dict[str, Any]], wanted: str | Iterable[str] | None
+    data_set: str, offered: list[dict[str, Any]], wanted: str | Iterable[str] | None
 ) -> list[dict[str, Any]]:
-    """The indicators asked for, by name or id, or every one when none is.
+    """The indicators asked for, or every one when none is.
 
     Raises:
         ValueError: If one is not offered, or an empty list is given. The
@@ -293,10 +275,53 @@ def _indicators(
         return offered
     names = [wanted] if isinstance(wanted, str) else list(wanted)
     if not names:
-        named = ", ".join(_name(option, ("label", "id")) for option in offered)
-        msg = f"Ask for at least one indicator, or None for every one: {named}."
-        raise ValueError(msg)
-    return [_choose("indicator", name, offered, ("label", "id")) for name in names]
+        what = (
+            "needs at least one indicator, or None for every one. It offers "
+            f"{_listing(offered, _indicator_names)}."
+        )
+        raise ValueError(_problem(f"data set {data_set}", what))
+    return [
+        _choose("indicator", name, offered, _indicator_names, data_set)
+        for name in names
+    ]
+
+
+def _indicator_names(indicator: dict[str, Any]) -> tuple[str, ...]:
+    """The names an indicator answers to: its label, id and column name."""
+    return indicator["label"], indicator["id"], indicator["column"]
+
+
+def _choose(
+    kind: str,
+    wanted: str,
+    offered: list[dict[str, Any]],
+    names: _Names,
+    data_set: str,
+) -> dict[str, Any]:
+    """Find the one option that answers to ``wanted`` by one of its ``names``.
+
+    Raises:
+        ValueError: If no option or more than one does. The message lists
+            every option the data set offers, by its names.
+    """
+    found = [option for option in offered if wanted in names(option)]
+    if len(found) == 1:
+        return found[0]
+    trouble = (
+        f"has more than one {kind} called {wanted!r}; name one another way"
+        if found
+        else f"offers no {kind} {wanted!r}"
+    )
+    what = f"{trouble}. It offers {_listing(offered, names)}."
+    raise ValueError(_problem(f"data set {data_set}", what))
+
+
+def _listing(offered: list[dict[str, Any]], names: _Names) -> str:
+    """List options by their first name, with their other names in brackets."""
+    return ", ".join(
+        f"{first} ({', '.join(others)})" if others else first
+        for first, *others in map(names, offered)
+    )
 
 
 def _table(
@@ -323,24 +348,21 @@ def _table(
             len(codes),
             level,
         )
-    columns: dict[str, list[Any]] = {
+    columns = {
         "geography_code": codes,
         "geography_name": [place.get("label") for place in places],
         "level": [level] * len(results),
         "time_period": [period] * len(results),
+        **{facet["column"]: _options(facet, results) for facet in meta["filters"]},
+        **{
+            indicator["column"]: _figures(
+                indicator["column"],
+                [result["values"].get(indicator["id"]) for result in results],
+            )
+            for indicator in indicators
+        },
     }
-    for facet in meta["filters"]:
-        columns[_column(columns, facet)] = _options(facet, results)
-    for indicator in indicators:
-        values = [result["values"].get(indicator["id"]) for result in results]
-        columns[_column(columns, indicator)] = _figures(indicator["label"], values)
     return get_native_namespace().DataFrame(columns)
-
-
-def _column(columns: dict[str, list[Any]], item: dict[str, Any]) -> str:
-    """Name a filter's or indicator's column by its label, and its id if taken."""
-    label = item["label"]
-    return f"{label} ({item['id']})" if label in columns else label
 
 
 def _options(facet: dict[str, Any], results: list[dict[str, Any]]) -> list[Any]:

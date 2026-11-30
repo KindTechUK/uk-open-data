@@ -157,46 +157,31 @@ META = {
         {"code": "AY", "period": "2024/2025", "label": "2024/25"},
     ],
 }
-BARKING_PERSISTENT = {
-    "timePeriod": {"code": "AY", "period": "2024/2025"},
-    "geographicLevel": "LA",
-    "locations": {"LA": "rQkNj", "NAT": "dP0Zw", "REG": "lZVcB"},
-    "filters": {"OS5CL": "X5Vmf", "daL0Z": "qYfzj"},
-    "values": {"TuAuP": "17.92429", "emgou": "7226"},
-}
-BARKING_TOTAL = {
-    "timePeriod": {"code": "AY", "period": "2024/2025"},
-    "geographicLevel": "LA",
-    "locations": {"LA": "rQkNj", "NAT": "dP0Zw", "REG": "lZVcB"},
-    "filters": {"OS5CL": "X5Vmf", "daL0Z": "BSp07"},
-    "values": {"TuAuP": "z", "emgou": "40314"},
-}
-BARNET_PERSISTENT = {
-    "timePeriod": {"code": "AY", "period": "2024/2025"},
-    "geographicLevel": "LA",
-    "locations": {"LA": "GCsgr", "NAT": "dP0Zw", "REG": "lZVcB"},
-    "filters": {"OS5CL": "X5Vmf", "daL0Z": "qYfzj"},
-    "values": {"TuAuP": "15.59658", "emgou": "7992"},
-}
+
+
+def _result(area: str, absence_type: str, values: dict[str, str]) -> dict[str, Any]:
+    """One result of a query, all in ids, as the API gives it, for 2024/25."""
+    return {
+        "timePeriod": {"code": "AY", "period": "2024/2025"},
+        "geographicLevel": "LA",
+        "locations": {"LA": area, "NAT": "dP0Zw", "REG": "lZVcB"},
+        "filters": {"OS5CL": "X5Vmf", "daL0Z": absence_type},
+        "values": values,
+    }
+
+
+# Saved results for all school types: persistent absence and total pupils.
+BARKING_PERSISTENT = _result("rQkNj", "qYfzj", {"TuAuP": "17.92429", "emgou": "7226"})
+BARKING_TOTAL = _result("rQkNj", "BSp07", {"TuAuP": "z", "emgou": "40314"})
+BARNET_PERSISTENT = _result("GCsgr", "qYfzj", {"TuAuP": "15.59658", "emgou": "7992"})
 # The symbols DfE's guidance gives for a figure it does not give.
 SYMBOLS = ["z", "x", ":", "c", "low", "k", "~", "u"]
 
 
 def _query(*pages: list[dict[str, Any]]) -> tuple[dict[str, Any], ...]:
-    """The answer to a query, page by page, as the API gives it."""
-    total = sum(len(results) for results in pages)
+    """The answer to a query, page by page, with what the loader reads of it."""
     return tuple(
-        {
-            "paging": {
-                "page": number,
-                "pageSize": 10000,
-                "totalResults": total,
-                "totalPages": len(pages),
-            },
-            "warnings": [],
-            "results": results,
-        }
-        for number, results in enumerate(pages, 1)
+        {"paging": {"totalPages": len(pages)}, "results": results} for results in pages
     )
 
 
@@ -264,10 +249,7 @@ def test_a_publications_data_sets_are_listed_with_their_levels(
 
     data_sets = nw.from_native(list_data_sets(ABSENCE), eager_only=True)
 
-    assert get.call_args.args[0] == (
-        "https://api.education.gov.uk/statistics/v1/publications/"
-        "cbbd299f-8297-44bc-92ac-558bcf51f8ad/data-sets"
-    )
+    assert get.call_args.args[0] == f"{API}/publications/{ABSENCE}/data-sets"
     assert data_sets.columns == [
         "id",
         "title",
@@ -311,12 +293,12 @@ def test_a_data_set_loads_with_codes_and_labels_not_ids(
         "geography_name",
         "level",
         "time_period",
-        "Absence type",
-        "School type",
-        "Count of pupil enrolments",
-        "Percentage of pupil enrolments",
+        "absence_type",
+        "phase_type_grouping",
+        "enrolment_count",
+        "enrolment_percent",
     ]
-    persistent = absence.filter(nw.col("Absence type") == "Persistent absence")
+    persistent = absence.filter(nw.col("absence_type") == "Persistent absence")
     assert persistent.rows() == [
         (
             "E09000002",
@@ -339,7 +321,7 @@ def test_a_data_set_loads_with_codes_and_labels_not_ids(
             15.59658,
         ),
     ]
-    assert absence["Absence type"].to_list() == [
+    assert absence["absence_type"].to_list() == [
         "Persistent absence",
         "Total pupils",
         "Persistent absence",
@@ -350,18 +332,18 @@ def test_a_data_set_loads_with_codes_and_labels_not_ids(
 def test_held_back_figures_are_missing_not_zero(
     monkeypatch: pytest.MonkeyPatch, symbol: str
 ) -> None:
-    held_back = {**BARNET_PERSISTENT, "values": {"TuAuP": symbol, "emgou": symbol}}
+    held_back = _result("GCsgr", "qYfzj", {"TuAuP": symbol, "emgou": symbol})
     _serve(monkeypatch, _query([BARKING_PERSISTENT, held_back]))
 
     absence = nw.from_native(load_education(PERSISTENT_ABSENCE), eager_only=True)
 
     missing = absence.select(
         "geography_code",
-        nw.col("Count of pupil enrolments").is_null(),
-        nw.col("Percentage of pupil enrolments").is_null(),
+        nw.col("enrolment_count").is_null(),
+        nw.col("enrolment_percent").is_null(),
     )
     assert missing.rows() == [("E09000002", False, False), ("E09000003", True, True)]
-    assert absence["Count of pupil enrolments"].to_list()[0] == 7226.0
+    assert absence["enrolment_count"].to_list()[0] == 7226.0
 
 
 def test_every_page_is_read(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -402,7 +384,8 @@ def test_the_latest_time_period_is_the_default(
         ),
         pytest.param(
             {"indicators": ["Count of pupil enrolments", "Overall absence rate"]},
-            "Count of pupil enrolments (emgou), Percentage of pupil enrolments (TuAuP)",
+            "Count of pupil enrolments (emgou, enrolment_count), "
+            "Percentage of pupil enrolments (TuAuP, enrolment_percent)",
             id="indicator",
         ),
     ],

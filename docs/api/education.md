@@ -45,7 +45,7 @@ Both are pandas or polars tables, whichever you have.
 from uk_open_data.education import load_education
 
 absence = load_education("019d209c-08dc-74b6-9edb-52d521406fcf")
-absence[["geography_name", "Absence type", "Percentage of pupil enrolments"]]
+absence[["geography_name", "absence_type", "enrolment_percent"]]
 ```
 
 It loads one time period of a data set, for every area at one level. It returns
@@ -60,9 +60,10 @@ one row per area and combination of filters:
 | One column per filter | The filter's option for the row, by name, such as "Persistent absence" |
 | One column per indicator | The figure, as a number |
 
-Filters and indicators are named as DfE names them. If two would have the same
-name, or one would take the name of a column above, the later one has its id
-after it, such as "Pupils (emgou)", so nothing is overwritten.
+Filters and indicators have DfE's own column names, the headers of its CSV
+files, such as `absence_type` and `enrolment_percent`. `list_data_sets` shows
+their longer names, such as "Absence type" and "Percentage of pupil
+enrolments".
 
 Choose what to load with:
 
@@ -75,11 +76,12 @@ Choose what to load with:
   `list_data_sets` shows. If a name fits periods of more than one kind, such
   as an academic and a financial year, choose one as period|code, such as
   `"2024/2025|AY"`; the error says which there are.
-- `indicators`: a name or id, or a list of them. The default is every one.
+- `indicators`: a name, id or column name, or a list of them, such as
+  `["enrolment_count", "enrolment_percent"]`. The default is every one.
 
 If the data set does not offer the level, time period or indicator you asked
-for, or you give an empty list of indicators, the loader fails with a
-`ValueError` that lists what it does offer.
+for, or a name fits more than one, or you give an empty list of indicators,
+the loader fails with a `ValueError` that lists what it does offer.
 
 Each call asks the API afresh, and reads every page of the answer. Nothing is
 held in memory. A row whose area has no code in the data set's own description
@@ -142,6 +144,8 @@ text.
 | Licence | [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/), unless a data set says otherwise |
 | Credit | Source: Department for Education, Explore education statistics, <publication>. Contains public sector information licensed under the Open Government Licence v3.0. |
 
+The loader fails with a `ValueError` naming DfE and the data set if the API's
+answers lose a field it reads, or the data set has no published version.
 `list_datasets()` lists it as `dfe-education-statistics`, and a weekly check
 lists the publications and loads one data set to make sure the API still
 answers.

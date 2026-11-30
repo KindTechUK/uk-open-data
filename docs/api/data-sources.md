@@ -535,7 +535,9 @@ Each result is all ids:
 
 The loader turns them into names and codes with the meta. An id is unique only
 within its level or filter: one data set uses `1Nei3` for both East Midlands
-and Tuesday. A local authority's option has an `id`, `label`, `code`, such as
+and Tuesday. Each filter and indicator in the meta also has a `label`, such as
+"Absence type", and a `column`, the header of DfE's CSV file, such as
+`absence_type`; the loader names its columns by `column`. A local authority's option has an `id`, `label`, `code`, such as
 `E09000002`, and `oldCode`, DfE's older three-digit number, such as `301`. The
 options list every council the data set has ever had: 165 in the persistent
 absence data set, of which 153 have figures for 2024/25.
