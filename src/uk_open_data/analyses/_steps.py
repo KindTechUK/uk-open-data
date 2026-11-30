@@ -27,7 +27,12 @@ from uk_open_data.analyses._model import (
     Step,
 )
 from uk_open_data.analyses._privacy import DEFAULT_SUPPRESS_BELOW, LeftOut, is_small
-from uk_open_data.analyses.sources import POSTCODES_IO, ons_postcode_lookup
+from uk_open_data.analyses.sources import (
+    ONS_CODE_HISTORY,
+    POSTCODES_IO,
+    ons_postcode_lookup,
+)
+from uk_open_data.areas import CODES_YEAR, code_changes, current_code
 from uk_open_data.postcodes import (
     PostcodeTableError,
     lookup_postcodes,
@@ -110,35 +115,70 @@ class Level:
 
 NEIGHBOURHOOD = Level("LSOA", "neighbourhood", "neighbourhoods")
 LOCAL_AUTHORITY = Level("LAD", "local authority", "local authorities")
-# Councils whose code changed with their boundary in April 2025, with the code
-# they had in 2023. The census, the centres and the map outlines the analyses
-# use are for the local authorities of 2023.
-CODES_IN_2023 = {"E08000038": "E08000016", "E08000039": "E08000019"}
-
-
-def code_in_2023(code: str) -> str:
-    """The code a local authority had in 2023, for one whose code has changed."""
-    return CODES_IN_2023.get(code, code)
 
 
 def place_key(place: Any) -> str:
     """What a local authority name or code given is matched on.
 
-    Case and runs of spaces do not count, and a code that changed after 2023
-    stands for the 2023 one, which the figures the analyses compare use.
+    Case and runs of spaces do not count, and a council code from any year
+    stands for today's, which the analyses compare places in.
     """
-    return code_in_2023(" ".join(str(place).split()).upper()).casefold()
+    return current_code(" ".join(str(place).split()).upper()).casefold()
 
 
-def places_by_key(names: Mapping[str, str]) -> dict[str, str]:
+def places_by_key(
+    names: Mapping[str, str], key: Callable[[str], str] = place_key
+) -> dict[str, str]:
     """Each local authority's code, by the keys its code and its name give.
+
+    A council's older codes and older names find it too, so Allerdale finds
+    Cumberland, which it became part of.
 
     Args:
         names: Code to name, for every local authority the figures list.
+        key: What a name or code is matched on.
     """
-    return {
-        place_key(key): code for code, name in names.items() for key in (code, name)
+    by_key = {
+        key(given): code for code, name in names.items() for given in (code, name)
     }
+    for change in code_changes():
+        today = current_code(change.old_code)
+        if today in names:
+            by_key.setdefault(key(change.old_name), today)
+    return by_key
+
+
+def note_moved_codes(trail: Trail, moved: int, what: str) -> None:
+    """Say that figures given by older council codes were moved to today's.
+
+    The result cites the council code history once, however many figures
+    moved.
+
+    Args:
+        trail: Where the step and the source are recorded.
+        moved: How many older council codes the figures gave.
+        what: What the figures are, such as "need figures".
+    """
+    if not moved:
+        return
+    if ONS_CODE_HISTORY.id not in {source.id for source in trail.sources}:
+        trail.sources.append(
+            replace(
+                ONS_CODE_HISTORY,
+                used_for="Moving figures given by older council codes to today's.",
+            )
+        )
+    councils = "1 local authority" if moved == 1 else f"{moved} local authorities"
+    trail.working.append(
+        Step(
+            title=f"Moved the {what} to today's council codes",
+            detail=(
+                f"The {what} gave {councils} by an older code. They are counted "
+                f"under the codes of {CODES_YEAR}, which are today's. Councils "
+                "that merged are added up."
+            ),
+        )
+    )
 
 
 @dataclass
@@ -402,8 +442,8 @@ def find_postcodes(
             postcodes.io when False.
         trail: Where the sources, choices and what was sent are recorded.
         level: The size of area to place postcodes in. A local authority is
-            given by its 2023 code, which the figures the analyses compare
-            use, whatever the edition of the postcode lookup.
+            given by today's code, which the analyses compare places in,
+            whatever the edition of the postcode lookup.
     """
     tidy, blank, malformed = _tidy_postcode_column(values)
     usable = [postcode for postcode in tidy if postcode is not None]
@@ -412,7 +452,7 @@ def find_postcodes(
     found_for, where = lookup(distinct, trail, level)
     if level == LOCAL_AUTHORITY:
         found_for = {
-            postcode: code and code_in_2023(code)
+            postcode: code and current_code(code)
             for postcode, code in found_for.items()
         }
     codes = [None if postcode is None else found_for[postcode] for postcode in tidy]

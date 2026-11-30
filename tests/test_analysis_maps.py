@@ -15,6 +15,7 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 import requests
+from connector_fakes import LAD_FIELD, LAD_NAME_FIELD
 
 from uk_open_data.analyses import load_map_boundaries, maps, render_map, run_analysis
 from uk_open_data.cli import EXIT_OK, main
@@ -114,7 +115,7 @@ def _place(code: str, name: str, west: float, south: float, size: float) -> dict
     ]
     return {
         "type": "Feature",
-        "properties": {"LAD23CD": code, "LAD23NM": name},
+        "properties": {LAD_FIELD: code, LAD_NAME_FIELD: name},
         "geometry": {"type": "Polygon", "coordinates": [ring]},
     }
 
@@ -525,12 +526,12 @@ class _Service:
             _place(HARTLEPOOL, "Hartlepool", 5.0, 54.0, 0.07),
             *(_place(*place) for place in self._more),
         ]
-        wanted = asked.get("LAD23CD")
+        wanted = asked.get(LAD_FIELD)
         if not self._authorities:
             raise requests.ConnectionError("the boundary service is down")
         if wanted is not None:
             comes = wanted if self._fine is None else self._fine
-            places = [p for p in places if p["properties"]["LAD23CD"] in comes]
+            places = [p for p in places if p["properties"][LAD_FIELD] in comes]
         for place in places:
             place["properties"]["detail"] = fine
         return {"type": "FeatureCollection", "features": places}
@@ -554,7 +555,7 @@ def _fetch(result, service, **changes):
 
 def _details(features) -> dict[str, object]:
     """How each local authority's outline was asked for, by its code."""
-    return {f["properties"]["LAD23CD"]: f["properties"]["detail"] for f in features}
+    return {f["properties"][LAD_FIELD]: f["properties"]["detail"] for f in features}
 
 
 def test_a_few_neighbourhoods_are_fetched_in_fine_detail(result):
@@ -611,14 +612,14 @@ def test_places_on_a_fine_map_come_in_fine_detail_and_stop_at_the_shore(result):
     boundaries = _fetch(result, service)
     everywhere, held, beside = [a for a in service.asked if a["type"] == "LAD"]
     assert everywhere["boundary_type"] == "BSC"
-    assert "LAD23CD" not in everywhere
+    assert LAD_FIELD not in everywhere
     # The authority that holds the map is asked for first: the picture is
     # framed on it, and that says which others the picture shows.
     assert (held["boundary_type"], held["simplify_m"]) == ("BFC", 20)
-    assert held["LAD23CD"] == [LEWISHAM]
+    assert held[LAD_FIELD] == [LEWISHAM]
     assert (beside["boundary_type"], beside["simplify_m"]) == ("BFC", 20)
     # Hartlepool is far from the map, so it is neither asked for nor kept.
-    assert beside["LAD23CD"] == [GREENWICH]
+    assert beside[LAD_FIELD] == [GREENWICH]
     assert _details(boundaries["surroundings"]) == {LEWISHAM: 20, GREENWICH: 20}
     # The authority the result counts as the area served holds the map, and
     # the neighbourhoods are drawn no further than its outline.
@@ -652,6 +653,18 @@ def test_a_place_the_picture_does_not_show_keeps_its_rough_outline(result):
         GREENWICH: 20,
         "E09000030": None,
     }
+
+
+def test_the_map_finds_sheffields_outline_by_todays_code():
+    # An index that lists Sheffield by the code it had before April 2025.
+    index = _index().assign(lad_code="E08000019", lad_name="Sheffield")
+    with mock.patch("uk_open_data.analyses._deprivation.load_imd", return_value=index):
+        result = run_analysis(ANALYSIS_ID, COUNTS)
+    service = _Service(more=[("E08000039", "Sheffield", -0.06, 51.39, 0.07)])
+
+    boundaries = _fetch(result, service)
+
+    assert boundaries["shore"] == ["E08000039"]
 
 
 def test_there_is_no_shore_when_its_fine_outline_does_not_come(result):
@@ -695,7 +708,7 @@ def test_every_authority_is_fetched_once_for_the_life_of_the_process(result):
     everywhere = [
         asked
         for asked in service.asked
-        if asked["type"] == "LAD" and "LAD23CD" not in asked
+        if asked["type"] == "LAD" and LAD_FIELD not in asked
     ]
     assert len(everywhere) == 1
     maps.clear_outline_cache()
@@ -716,7 +729,7 @@ def test_a_caller_that_cannot_wait_takes_the_quick_outlines(result):
     assert boundaries["focus"] == [LEWISHAM]
     assert boundaries["shore"] == []
     # Every authority at 200 metres, and the neighbourhoods: nothing by name.
-    assert not [a for a in service.asked if "LAD23CD" in a]
+    assert not [a for a in service.asked if LAD_FIELD in a]
 
 
 def test_two_maps_fetched_at_once_fetch_every_authority_once(result):
@@ -726,7 +739,7 @@ def test_two_maps_fetched_at_once_fetch_every_authority_once(result):
     go_on = threading.Event()
 
     def slow(geography_type, **asked):
-        if geography_type == "LAD" and "LAD23CD" not in asked:
+        if geography_type == "LAD" and LAD_FIELD not in asked:
             started.set()
             go_on.wait(timeout=5)
         return service.load(geography_type, **asked)
@@ -747,7 +760,7 @@ def test_two_maps_fetched_at_once_fetch_every_authority_once(result):
     everywhere = [
         asked
         for asked in service.asked
-        if asked["type"] == "LAD" and "LAD23CD" not in asked
+        if asked["type"] == "LAD" and LAD_FIELD not in asked
     ]
     assert len(everywhere) == 1
     assert [len(b["surroundings"]) for b in fetched] == [2, 2]

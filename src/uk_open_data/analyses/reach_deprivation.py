@@ -82,6 +82,7 @@ from uk_open_data.analyses._steps import (
     note_placed,
     percent,
     place_key,
+    places_by_key,
     read_min_share,
     read_neighbourhood_counts,
     read_threshold,
@@ -90,8 +91,9 @@ from uk_open_data.analyses._steps import (
 )
 
 ANALYSIS_ID = "reach-deprivation"
-# 0.2 reads Wales against its own index, so the same data can give another result.
-ANALYSIS_VERSION = "0.2"
+# 0.2 read Wales against its own index. 0.3 gives local authorities by today's
+# codes, so the same data can give another result.
+ANALYSIS_VERSION = "0.3"
 KEY_FIGURES = (
     "share_most_deprived_20",
     "catchment_share_most_deprived_20",
@@ -567,13 +569,9 @@ def _named_catchment(wanted: Any, areas: dict[str, Area], index: Index) -> _Catc
         )
     lad_names = _authority_names(areas)
     # Names are matched on the words that tell councils apart, so "Cardiff
-    # Council" finds Cardiff. The index lists Barnsley and Sheffield by their
-    # 2025 codes, and the key takes either year's code to the same one.
-    by_key = {
-        _catchment_key(key): code
-        for code, name in lad_names.items()
-        for key in (code, name)
-    }
+    # Council" finds Cardiff. Any year's code, and an older name such as
+    # Allerdale, finds the council it is today.
+    by_key = places_by_key(lad_names, key=_catchment_key)
     unknown = [
         position
         for position, item in enumerate(cleaned, start=1)

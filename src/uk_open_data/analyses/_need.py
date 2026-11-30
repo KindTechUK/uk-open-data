@@ -35,8 +35,8 @@ from uk_open_data.analyses._steps import (
     COUNTRIES,
     HOW_TO_NAME_A_PLACE,
     Trail,
-    code_in_2023,
     named_areas,
+    note_moved_codes,
     place_key,
     places_by_key,
     plural,
@@ -49,6 +49,12 @@ from uk_open_data.analyses.sources import (
     MHCLG_HOMELESSNESS,
     kept_copy,
     nomis_table,
+)
+from uk_open_data.areas import (
+    bring_forward,
+    local_authorities,
+    retired,
+    todays_codes,
 )
 from uk_open_data.homelessness import api as homelessness
 from uk_open_data.ons import load_ons
@@ -328,8 +334,8 @@ class Need:
         """The code of the local authority a name or code given stands for.
 
         A local authority listed with no figure has one too, so a place given
-        for it is not taken for a misspelt one. A code that changed after 2023
-        stands for the 2023 one.
+        for it is not taken for a misspelt one. A council's code or name from
+        any year stands for today's.
 
         Returns:
             The code, or None when no local authority listed has that name or
@@ -442,6 +448,7 @@ def load_need(measure: Measure, trail: Trail) -> Need:
     """
     kept = _read_kept(measure.id) if measure.id in MEASURES else None
     figures, source, where = _kept_or_fetched(measure, measure.source, kept)
+    figures, moved = _in_todays_codes(figures)
     rows = figures.rows
     if not rows:
         msg = (
@@ -460,6 +467,7 @@ def load_need(measure: Measure, trail: Trail) -> Need:
             ),
         )
     )
+    note_moved_codes(trail, moved, "need figures")
     gap = _no_figures(measure, figures) if figures.missing else ""
     if gap:
         trail.warnings.append(gap)
@@ -502,6 +510,7 @@ def load_residents(trail: Trail, fetch: bool) -> dict[str, float] | None:
         RESIDENTS.source, used_for="Residents, to set people in need against."
     )
     figures, source, where = _kept_or_fetched(RESIDENTS, source, kept)
+    figures, moved = _in_todays_codes(figures)
     rows = figures.rows
     trail.sources.append(source)
     trail.working.append(
@@ -514,7 +523,43 @@ def load_residents(trail: Trail, fetch: bool) -> dict[str, float] | None:
             ),
         )
     )
+    note_moved_codes(trail, moved, "residents")
     return {code: people for code, _, people in rows}
+
+
+def _in_todays_codes(figures: Figures) -> tuple[Figures, int]:
+    """Move figures given by older council codes to today's.
+
+    The figures of councils that merged are added up. A council with any
+    older part missing a figure is missing whole, so it is never part-counted.
+    Where the figures also list a council under today's code, that figure is
+    the one used, so nothing is counted twice.
+
+    Returns:
+        The figures under today's codes, and how many older codes they gave.
+    """
+    listed = {code: name for code, name, _ in figures.rows} | dict(figures.missing)
+    moved = sum(1 for code in listed if retired(code))
+    if not moved:
+        return figures, 0
+    plan = todays_codes(listed)
+    names = local_authorities()
+    named = {
+        today: listed.get(today) or names.get(today, listed[code])
+        for code, today in plan.items()
+    }
+    missing = {plan[code] for code, _ in figures.missing if code in plan}
+    totals = bring_forward(
+        {code: count for code, _, count in figures.rows if code in plan}
+    )
+    rows = tuple(
+        (code, named[code], count)
+        for code, count in totals.items()
+        if code not in missing
+    )
+    return replace(
+        figures, rows=rows, missing=tuple((code, named[code]) for code in missing)
+    ), moved
 
 
 def _kept_or_fetched(
@@ -614,15 +659,14 @@ def _fetch_homelessness(column: str) -> Figures:
 
     The quarter is held once fetched, so both counts come from one download
     until :func:`clear_need_cache` is called: see
-    :func:`uk_open_data.homelessness.load_homelessness`. Councils whose code
-    changed after 2023 take their 2023 code, as the other figures have it.
+    :func:`uk_open_data.homelessness.load_homelessness`.
     """
     councils = nw.from_native(homelessness.load_homelessness(), eager_only=True)
     named = ("geography_code", "geography_name", column)
     rows: list[tuple[str, str, float]] = []
     missing: list[tuple[str, str]] = []
     for given, name, count in zip(*(councils[n].to_list() for n in named), strict=True):
-        code = code_in_2023(str(given))
+        code = str(given)
         if is_blank(count):
             missing.append((code, str(name)))
         else:

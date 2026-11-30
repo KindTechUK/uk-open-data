@@ -30,14 +30,15 @@ from uk_open_data.analyses._steps import (
     warn_left_out,
 )
 from uk_open_data.analyses.sources import (
-    CENTRES_YEAR,
     KEPT_COPY_USED,
     LOCAL_AUTHORITY_CENTRES,
     NEIGHBOURHOOD_CENTRES,
     NEIGHBOURHOOD_YEAR,
+    OUTLINES_MONTH,
     kept_copy,
     ons_postcode_lookup,
 )
+from uk_open_data.areas import CODES_YEAR, todays_codes
 from uk_open_data.geo import load_geodata
 from uk_open_data.geo._catalog import find_services, get_service_url
 from uk_open_data.postcodes import (
@@ -64,6 +65,8 @@ class _Level:
     plural: str
     file_name: str
     source: Source
+    # Names an earlier version kept the same centres under, still read.
+    older_files: tuple[str, ...] = ()
 
 
 _LEVELS = {
@@ -72,8 +75,9 @@ _LEVELS = {
         _Level(
             name="local_authority",
             plural="local authorities",
-            file_name="local-authorities-2023",
+            file_name=f"local-authorities-{CODES_YEAR}",
             source=LOCAL_AUTHORITY_CENTRES,
+            older_files=("local-authorities-2023",),
         ),
         _Level(
             name="neighbourhood",
@@ -116,6 +120,7 @@ def load_centres(trail: Trail) -> dict[str, Position]:
     kept = _read_kept(level)
     if kept is not None:
         rows, note = kept
+        rows = _in_todays_codes(rows)
         source = kept_copy(source, note)
         where = KEPT_COPY_USED
     else:
@@ -240,8 +245,8 @@ def _read_kept(
     level: _Level,
 ) -> tuple[tuple[tuple[str, float, float], ...], str] | None:
     """Read the centres kept on this machine, with the note that goes with them."""
-    path = kept_file(CENTRES_FOLDER, level.file_name)
-    if not path.is_file():
+    path = _kept_path(level)
+    if path is None:
         return None
     try:
         return _read_kept_file(str(path), path.stat().st_mtime_ns)
@@ -281,15 +286,15 @@ def _fetch_centres() -> tuple[tuple[str, float, float], ...]:
     try:
         geojson = load_geodata(
             "LAD",
-            year=str(CENTRES_YEAR),
-            month="DEC",
+            year=str(CODES_YEAR),
+            month=OUTLINES_MONTH,
             coverage="UK",
             boundary_type="BUC",
         )
     except requests.RequestException as error:
         msg = "The boundary service could not be reached."
         raise ValueError(msg) from error
-    field = geo_code_field("LAD", CENTRES_YEAR)
+    field = geo_code_field("LAD", CODES_YEAR)
     rows = []
     for feature in geojson.get("features", []):
         centre = _centre_of(feature.get("properties") or {}, field)
@@ -393,8 +398,33 @@ def centres_path(level: str = LOCAL_AUTHORITY) -> Path | None:
     Args:
         level: ``"local_authority"`` or ``"neighbourhood"``.
     """
-    path = kept_file(CENTRES_FOLDER, _level(level).file_name)
-    return path if path.is_file() else None
+    return _kept_path(_level(level))
+
+
+def _kept_path(level: _Level) -> Path | None:
+    """The kept file of a level's centres, under its name or an earlier one."""
+    for name in (level.file_name, *level.older_files):
+        path = kept_file(CENTRES_FOLDER, name)
+        if path.is_file():
+            return path
+    return None
+
+
+def _in_todays_codes(
+    rows: tuple[tuple[str, float, float], ...],
+) -> tuple[tuple[str, float, float], ...]:
+    """Give kept centres today's council codes.
+
+    A council listed under today's code keeps that centre. A council that
+    merged has no centre from its parts, since none of them is its centre.
+    """
+    by_code = {code: (latitude, longitude) for code, latitude, longitude in rows}
+    parts: dict[str, list[str]] = {}
+    for code, today in todays_codes(by_code).items():
+        parts.setdefault(today, []).append(code)
+    return tuple(
+        (today, *by_code[codes[0]]) for today, codes in parts.items() if len(codes) == 1
+    )
 
 
 def keep_centres(

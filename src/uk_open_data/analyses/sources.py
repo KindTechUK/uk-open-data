@@ -39,10 +39,11 @@ from uk_open_data.postcodes.offline import (
 CENSUS_UNEMPLOYMENT = "NM_2124_1"  # RM024, economic activity status by sex by age
 CENSUS_SEX = "NM_2028_1"  # TS008, sex
 CENSUS_ETHNIC_GROUP = "NM_2041_1"  # TS021, ethnic group
-# The boundaries whose centres are measured from. The 2021 Census is
-# published for the local authorities of 2023.
-CENTRES_YEAR = 2023
+# The neighbourhoods whose centres place each site. The local authorities'
+# centres are those of today's council codes (CODES_YEAR).
 NEIGHBOURHOOD_YEAR = 2021
+# The month of the local authorities' outlines and centres: December.
+OUTLINES_MONTH = "DEC"
 OGL = "Open Government Licence v3.0"
 GEOPORTAL = "https://geoportal.statistics.gov.uk/"
 _BOUNDARY_ATTRIBUTION = (
@@ -152,14 +153,14 @@ WALES_RESIDENTS = replace(
 
 
 LOCAL_AUTHORITY_CENTRES = Source(
-    id="ons-local-authority-centres-2023",
-    name="Local Authority Districts (December 2023) Boundaries UK",
+    id="ons-local-authority-centres",
+    name=f"Local Authority Districts (December {CODES_YEAR}) Boundaries UK",
     publisher="Office for National Statistics, Open Geography Portal",
     url=GEOPORTAL,
     licence=OGL,
-    edition="December 2023",
+    edition=f"December {CODES_YEAR}",
     used_for="The centre of each local authority, to measure distance from.",
-    attribution=tuple(line.format(year=CENTRES_YEAR) for line in _BOUNDARY_ATTRIBUTION),
+    attribution=tuple(line.format(year=CODES_YEAR) for line in _BOUNDARY_ATTRIBUTION),
 )
 
 NEIGHBOURHOOD_CENTRES = Source(
@@ -288,7 +289,10 @@ class Dataset:
 
 _NEED = ("need-reach", "provision-gap", "access-distance")
 _EVERY_ANALYSIS = ("reach-deprivation", "who-we-miss", *_NEED)
+# The census tables are published for the local authorities of 2023. The
+# centres, and the figures that give today's codes, are for today's councils.
 _LOCAL_AUTHORITIES = "Local authority districts (2023)"
+_TODAYS_COUNCILS = f"Local authority districts ({CODES_YEAR})"
 _NEIGHBOURHOODS = "Lower layer Super Output Areas (2021)"
 _ENGLAND_AND_WALES = ("E", "W")
 _EVERY_NATION = tuple(NATIONS)
@@ -322,7 +326,7 @@ DATASETS = (
         _ENGLAND_AND_WALES,
         (*_NEED, "who-we-miss"),
     ),
-    Dataset(MHCLG_HOMELESSNESS, "people", _LOCAL_AUTHORITIES, ("E",), _NEED),
+    Dataset(MHCLG_HOMELESSNESS, "people", _TODAYS_COUNCILS, ("E",), _NEED),
     Dataset(
         nomis_table(
             CENSUS_ETHNIC_GROUP, "Residents of each local authority, by ethnic group."
@@ -349,7 +353,7 @@ DATASETS = (
     Dataset(
         LOCAL_AUTHORITY_CENTRES,
         "environment",
-        _LOCAL_AUTHORITIES,
+        _TODAYS_COUNCILS,
         _ENGLAND_AND_WALES,
         ("access-distance",),
     ),
@@ -376,6 +380,7 @@ DATASETS = (
         "government-and-parliament",
         "Local authorities, by every year's codes",
         _EVERY_NATION,
+        (*_NEED, "who-we-miss"),
     ),
 )
 

@@ -70,7 +70,9 @@ RUNS = [
 def kept_figures(postcode_table: None) -> None:
     """Keep invented public figures, so no analysis fetches anything."""
     for need in MEASURES:
-        keep_need_figures(need, fakes.NEED, NOTE)
+        # With Sheffield's code before April 2025, as census figures have it, so
+        # moving it to today's code, and citing how, is covered too.
+        keep_need_figures(need, (*fakes.NEED, ("E08000019", "Sheffield", 500)), NOTE)
     keep_residents("ethnic_group", fakes.RESIDENTS, NOTE)
     keep_residents("sex", SEX_RESIDENTS, NOTE)
     keep_centres(CENTRES, NOTE)

@@ -33,12 +33,10 @@ the home is in another council's area.
 
 The figures count households, not people.
 
-Councils have the codes MHCLG gives them, which are today's. Barnsley
-(`E08000038`) and Sheffield (`E08000039`) took new codes when their boundary
-changed in April 2025. The 2021 Census tables and the boundaries the analyses
-draw still use their 2023 codes (`E08000016` and `E08000019`), so join those two
-by name, or change their codes first. The analyses' homelessness needs change
-them for you.
+Councils have the codes MHCLG gives them, which are today's, the same codes the
+analyses compare in. To join them to figures in older codes, such as the 2021
+Census tables, bring those forward with
+[`uk_open_data.areas`](areas.md).
 
 ### Councils with no figures
 
