@@ -575,7 +575,7 @@ Sheffield's figures move to the codes they took on 1 April 2025 (`E08000038`
 and `E08000039`). A council you give by an older code or name, in your data
 or in the area you serve, is taken as today's: Allerdale counts as Cumberland.
 A council that any older part has no figure for is left out whole, never
-part-counted. When anything moves, the working says what moved and the result cites
+part-counted. When the figures compared move, the working says which and the result cites
 ONS's Code History Database.
 
 The analysis loads a count of **people in need** in every local authority, from
