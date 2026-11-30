@@ -11,6 +11,7 @@ from dataclasses import dataclass, replace
 
 from uk_open_data._nations import NATIONS
 from uk_open_data.analyses._model import Source
+from uk_open_data.areas.api import CODES_YEAR, SOURCE_EDITION, SOURCE_PAGE
 from uk_open_data.connectivity.api import CONNECTIVITY_PAGE
 from uk_open_data.homelessness.api import LIVE_TABLES_PAGE
 from uk_open_data.imd.api import (
@@ -241,6 +242,19 @@ MHCLG_HOMELESSNESS = Source(
 )
 
 
+ONS_CODE_HISTORY = Source(
+    id="ons-code-history",
+    name="Code History Database, with local authority names and codes",
+    publisher="Office for National Statistics, Open Geography Portal",
+    url=SOURCE_PAGE,
+    licence=OGL,
+    edition=SOURCE_EDITION,
+    used_for=(
+        f"The codes councils had before, to bring figures to the {CODES_YEAR} "
+        "codes, which are today's."
+    ),
+)
+
 # --- the list of datasets ---------------------------------------------------
 
 
@@ -357,6 +371,12 @@ DATASETS = (
     Dataset(SIMD_2020, "people", "Data zones (2011)", ("S",)),
     Dataset(NIMDM_2017, "people", "Super output areas (2001)", ("N",)),
     Dataset(DFT_CONNECTIVITY_2025, "transport", _NEIGHBOURHOODS, _ENGLAND_AND_WALES),
+    Dataset(
+        ONS_CODE_HISTORY,
+        "government-and-parliament",
+        "Local authorities, by every year's codes",
+        _EVERY_NATION,
+    ),
 )
 
 

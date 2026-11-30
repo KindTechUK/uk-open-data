@@ -20,6 +20,8 @@ from uk_open_data.analyses import list_datasets
 from uk_open_data.analyses.access_distance import download_centres
 from uk_open_data.analyses.need_reach import download_need_figures
 from uk_open_data.analyses.who_we_miss import download_residents
+from uk_open_data.areas import local_authorities
+from uk_open_data.areas._ingestion import code_history_answers, newest_council_codes
 from uk_open_data.connectivity import api as connectivity_api
 from uk_open_data.connectivity import download_connectivity, load_connectivity
 from uk_open_data.homelessness import api as homelessness_api
@@ -83,6 +85,25 @@ def _homelessness() -> list[int | None]:
     return [councils[column].count() or None for column in homelessness_api.COUNTS]
 
 
+def _council_codes() -> list[str]:
+    """ONS's newest council codes, which the shipped table must hold."""
+    if not code_history_answers():
+        msg = (
+            "The Code History Database is not where areas/_ingestion.py says. "
+            "Find the newest edition and change CHD_ITEM and CHD_EDITION there."
+        )
+        raise AssertionError(msg)
+    codes = newest_council_codes()
+    if codes != set(local_authorities()):
+        msg = (
+            "ONS lists council codes the package does not hold. Point "
+            "areas/_ingestion.py at the newest Code History Database, run "
+            "`uv run python -m uk_open_data.areas._ingestion` and commit the table."
+        )
+        raise AssertionError(msg)
+    return sorted(codes)
+
+
 def _postcode_table() -> list[str | None]:
     """Download the postcode table and place a public postcode with it."""
     download_postcode_table()
@@ -113,6 +134,7 @@ PROBES: dict[str, Callable[[], Any]] = {
     "nimdm-2017": lambda: load_imd(nation="Northern Ireland"),
     "dft-connectivity-2025": _connectivity,
     "mhclg-homelessness": _homelessness,
+    "ons-code-history": _council_codes,
 }
 
 

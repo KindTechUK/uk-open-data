@@ -15,6 +15,7 @@
 - [ONS data](https://kindtechuk.github.io/uk-open-data/api/ons/index.md): statistics from the Nomis API, with dataset aliases
 - [Postcodes](https://kindtechuk.github.io/uk-open-data/api/postcodes/index.md): postcodes and outcodes to geography codes, through postcodes.io
 - [Deprivation (IMD)](https://kindtechuk.github.io/uk-open-data/api/imd/index.md): each nation's official index, and a composite to compare across nations
+- [Council codes](https://kindtechuk.github.io/uk-open-data/api/areas/index.md): bring a council code from any year to today's, so figures from different years line up
 - [Analyses](https://kindtechuk.github.io/uk-open-data/api/analyses/index.md): questions a charity asks of its own data, answered with totals, working and sources
 - [Command line](https://kindtechuk.github.io/uk-open-data/api/cli/index.md): `uk-open-data analysis run` on a file, without writing Python
 - [Connector for chat assistants](https://kindtechuk.github.io/uk-open-data/api/connector/index.md): the MCP server, its tools, and the rule that the assistant sees totals, never rows
