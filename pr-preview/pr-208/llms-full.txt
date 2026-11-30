@@ -3488,7 +3488,6 @@ for dataset in list_datasets():
 | `nations` | The nations the package reads it for: `E`, `W`, `S` and `N` |
 | `used_by` | The analyses that can cite it. It is empty for an index that only `load_imd` offers |
 | `downloads` | What `download_datasets()` calls to keep it on the machine, one call for each file. It is empty for a live service, a table that comes with the package, and data held in memory only |
-| `clear` | What `clear_caches()` calls to forget what was fetched from it |
 
 Every source an analysis result cites is in the list, and a test checks
 this. The list leaves out a Nomis table that you choose yourself as the need,
@@ -3648,7 +3647,7 @@ Open Geography Portal.
 |---|---|---|---|---|---|---|---|---|
 | [English Indices of Deprivation 2025 (File 7)](https://assets.publishing.service.gov.uk/media/691ded56d140bbbaa59a2a7d/File_7_IoD2025_All_Ranks_Scores_Deciles_Population_Denominators.csv) | `iod-2025` | Ministry of Housing, Communities and Local Government | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2021) | England | Open Government Licence v3.0 | `reach-deprivation` | Yes |
 | [Welsh Index of Multiple Deprivation (WIMD) 2025: index and domain ranks and groups, for Lower layer Super Output Areas](https://stats.gov.wales/en-GB/9706edd9-73ad-4902-bb12-7ccd7038626e) | `wimd-2025` | Welsh Government, through StatsWales | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2021) | Wales | Open Government Licence v3.0 | `reach-deprivation` | Yes |
-| [Population estimates - small area (2021 based) by single year of age - England and Wales (NM_2014_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2014_1.def.sdmx.json) | `nomis-nm_2014_1` | Office for National Statistics, through Nomis | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2021) | Wales | Open Government Licence v3.0 | `reach-deprivation` | No |
+| [Population estimates - small area (2021 based) by single year of age - England and Wales (NM_2014_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2014_1.def.sdmx.json) | `nomis-nm_2014_1` | Office for National Statistics, through Nomis | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2021) | Wales | Open Government Licence v3.0 | `reach-deprivation` | Yes |
 | [RM024 - Economic activity status by sex by age (NM_2124_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2124_1.def.sdmx.json) | `nomis-nm_2124_1` | Office for National Statistics, through Nomis | [business-and-economy](https://www.data.gov.uk/collections/business-and-economy) | Local authority districts (2023) | England and Wales | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | Yes |
 | [TS008 - Sex (NM_2028_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2028_1.def.sdmx.json) | `nomis-nm_2028_1` | Office for National Statistics, through Nomis | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2023) | England and Wales | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance`, `who-we-miss` | Yes |
 | [Statutory homelessness: detailed local authority-level tables](https://www.gov.uk/government/statistical-data-sets/live-tables-on-homelessness) | `mhclg-homelessness` | Ministry of Housing, Communities and Local Government | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2025) | England | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | Yes |
@@ -4660,9 +4659,10 @@ cannot be reused, and some are already planned.
    `src/uk_open_data/analyses/datasets.py`, which `list_datasets()` returns.
    [Data sources](../api/data-sources.md#datasets-the-package-uses) explains
    its fields. If a copy can be kept on the machine, give the entry its
-   `downloads`, and a `clear` for anything the loader holds in memory. Then
-   `download_datasets()`, and every server built with it, keep the dataset
-   with no other change. Add a live check for it in `tests/test_live_sources.py`, and
+   `downloads`. Then `download_datasets()`, and every server built with it,
+   keep the dataset with no other change. If the loader holds figures in
+   memory, mark the function that forgets them with `@_caches.register`, from
+   `uk_open_data._caches`, so `clear_caches()` forgets them too. Add a live check for it in `tests/test_live_sources.py`, and
    update the table on the [Datasets](../api/datasets.md) page. Tests fail until
    all three are done, and the page's test prints the whole table to paste.
 7. Run [the checks](index.md#the-checks), then open a pull request.
@@ -4681,7 +4681,8 @@ Copy this into your pull request and tick each line.
 - [ ] No data about a real person in code, tests or docs
 - [ ] A docs page is listed in `mkdocs.yml`
 - [ ] In `DATASETS`, with a live check and a row on the Datasets page
-- [ ] If it can be kept, its entry has `downloads`, and a `clear` for any memory
+- [ ] If it can be kept, its entry has `downloads`
+- [ ] Anything its loader holds in memory is forgotten by `clear_caches()`
 - [ ] Lint, format, types, tests and the docs build all pass
 - [ ] Commits are signed off (`git commit -s`)
 - [ ] The pull request says which tools helped, or "None"
