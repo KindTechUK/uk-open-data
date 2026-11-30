@@ -1,7 +1,8 @@
 # API Reference
 
 KindTech provides four modules for accessing UK public data, and analyses that
-put them to work on your own data:
+put them to work on your own data. [Datasets](datasets.md) lists every published
+dataset they load.
 
 ## Modules
 
