@@ -472,6 +472,11 @@ def test_built_in_needs_can_be_picked_from_a_list():
             "Unemployed men aged 16 to 64, not counting full-time students",
         ),
         ("residents", "Residents of every age"),
+        (
+            "owed_a_homelessness_duty",
+            "Households owed a homelessness prevention or relief duty",
+        ),
+        ("in_temporary_accommodation", "Households in temporary accommodation"),
     ]
 
 

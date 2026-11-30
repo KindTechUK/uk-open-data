@@ -37,7 +37,8 @@ Councils have the codes MHCLG gives them, which are today's. Barnsley
 (`E08000038`) and Sheffield (`E08000039`) took new codes when their boundary
 changed in April 2024. The 2021 Census tables and the boundaries the analyses
 draw still use their 2023 codes (`E08000016` and `E08000019`), so join those two
-by name, or change their codes first.
+by name, or change their codes first. The analyses' homelessness needs change
+them for you.
 
 ### Councils with no figures
 

@@ -576,8 +576,9 @@ code (`E08000016` and `E08000019`), and a 2024 code you give for a local
 authority, or in the area you serve, is taken as the 2023 one. Results show the
 2023 codes.
 
-The analysis loads a count of **people in need** in every local authority from
-[Nomis](ons.md), divides the people you helped in each one by it, and lists
+The analysis loads a count of **people in need** in every local authority, from
+[Nomis](ons.md) or from [MHCLG's homelessness tables](homelessness.md), divides
+the people you helped in each one by it, and lists
 the high-need local authorities where you reach the fewest people per 100 in
 need. A local authority is high need when its count is in the top quarter of
 the area you serve. With fewer than four places, the one with the largest count
@@ -591,6 +592,8 @@ Choose the need with the `need` option:
 | `"unemployed_women"` | Unemployed women aged 16 to 64, not counting full-time students, Census 2021 |
 | `"unemployed_men"` | Unemployed men aged 16 to 64, not counting full-time students, Census 2021 |
 | `"residents"` | Everyone who lives there, of every age, Census 2021. Use it when what you offer is for anyone |
+| `"owed_a_homelessness_duty"` | Households a council assessed as owed a homelessness prevention or relief duty in the latest quarter, England only, from MHCLG |
+| `"in_temporary_accommodation"` | Households in temporary accommodation on the last day of the latest quarter, England only, from MHCLG. A household placed in another council's area is counted by the council that placed it |
 | `{"dataset": ..., "label": ..., "filters": {...}}` | Any table Nomis publishes by local authority. The filters are the category codes to add up. Counts are asked for (`measures` 20100) unless the filters name another measure |
 
 The three unemployment needs count the census group "Economically active
@@ -612,8 +615,18 @@ options = {
 }
 ```
 
-The need figures are public. They are fetched from Nomis once for each need
-and then kept in memory for as long as the program runs;
+The two homelessness needs count **households**, not people, so the result says
+"households in need" and sets the people you helped per 100 households. Read
+that as more or less reach between places, not as a share. They are the latest
+quarter MHCLG has published, and the result cites the quarter. A council that
+sent MHCLG no figures for the quarter, or whose figure MHCLG held back, is left
+out of the comparison, never counted as none, and the result names those
+councils in a warning. Naming one in `catchment` is an input problem that says
+so. Barnsley and Sheffield, whose codes changed in 2024, take their 2023 codes,
+as the census figures and the maps have them.
+
+The need figures are public. They are fetched once for each need and then kept
+in memory for as long as the program runs;
 `clear_need_cache()` forgets them. To run with no request to Nomis at all,
 keep a copy on the machine, in the same data folder as the
 [postcode table](postcodes.md#looking-up-postcodes-on-this-machine):
@@ -623,6 +636,7 @@ from uk_open_data.analyses.need_reach import download_need_figures, keep_need_fi
 
 download_need_figures("unemployed")   # fetch once, when a server is built
 download_need_figures("residents")    # so the map can shade need by its rate
+download_need_figures("in_temporary_accommodation")  # keeps the quarter too
 
 # or keep figures of your own under a built-in need, for a demonstration
 keep_need_figures(
@@ -641,9 +655,9 @@ works the area out as the first analysis does: each local authority that holds
 at least 5% of the people located (`catchment_min_share`). When none does,
 every local authority the need figures cover is compared.
 
-Each need says which nations its figures cover. The built-in needs, and any
+Each need says which nations its figures cover. The census needs, and any
 Nomis table you give, are read for England and Wales. A need that covers only
-England leaves out the people placed in Wales and names the whole area
+England, such as the homelessness ones, leaves out the people placed in Wales and names the whole area
 "England". Naming `"Wales"` or `"England and Wales"` as the area for it is an
 input problem.
 
@@ -895,9 +909,9 @@ and Sheffield are counted under their 2023 codes, as in
 [need against reach](#need-against-reach).
 
 The analysis loads a count of people in every local authority from
-[Nomis](ons.md), divides the provision in each one by it, and lists
-the high-need local authorities with the least provision per 1,000
-people. A local authority is high need when its count is in the top quarter
+[Nomis](ons.md), or of households from [MHCLG](homelessness.md), divides the
+provision in each one by it, and lists the high-need local authorities with the
+least provision per 1,000 people or households. A local authority is high need when its count is in the top quarter
 of the area you serve, as in the second analysis.
 
 The `need` option takes the same values as in the second analysis, and the same

@@ -37,18 +37,18 @@ class NeedWords:
     topic: str = "need"
     # What the working says of a place in the top quarter.
     rule: str = "is high need"
+    # What a need is counted in, as the unit of a figure or a chart, and one
+    # of them: "people" and "person".
+    unit: str = "people"
+    one: str = "person"
+    # Whether the measure counts everyone, so it is not a need at all.
+    everyone: bool = False
+    # Headings for the columns about need, where the shared ones do not fit.
+    column_headings: tuple[tuple[str, str], ...] = ()
 
     def headings(self) -> dict[str, str]:
         """Headings for the columns about need, in the words that fit."""
-        if self.noun == IN_NEED.noun:
-            return {}
-        return {
-            "people_in_need": "Residents",
-            "people_per_100_in_need": "Your people per 100 residents",
-            "volume_per_1000_in_need": "Provision per 1,000 residents",
-            "high_need": "Among the most residents",
-            "need_band": "Residents, grouped",
-        }
+        return dict(self.column_headings)
 
 
 IN_NEED = NeedWords("the people in need", "in need", "high need")
@@ -62,17 +62,39 @@ ALL_RESIDENTS = NeedWords(
     counted="People",
     topic="residents",
     rule="is among those with the most residents",
+    everyone=True,
+    column_headings=(
+        ("people_in_need", "Residents"),
+        ("people_per_100_in_need", "Your people per 100 residents"),
+        ("volume_per_1000_in_need", "Provision per 1,000 residents"),
+        ("high_need", "Among the most residents"),
+        ("need_band", "Residents, grouped"),
+    ),
+)
+# A need counted in households, such as those owed a homelessness duty.
+HOUSEHOLDS_IN_NEED = NeedWords(
+    "the households in need",
+    "households in need",
+    "high need",
+    noun="households in need",
+    counted="Households in need",
+    unit="households",
+    one="household",
+    column_headings=(
+        ("people_in_need", "Households in need"),
+        ("people_per_100_in_need", "Your people per 100 households in need"),
+        ("volume_per_1000_in_need", "Provision per 1,000 households in need"),
+        (
+            "people_in_need_per_1000_residents",
+            "Households in need per 1,000 residents",
+        ),
+    ),
 )
 
 
 def sentence_case(text: str) -> str:
     """Start a label with a capital letter and leave the rest as it is."""
     return text[:1].upper() + text[1:]
-
-
-def need_words(residents: bool) -> NeedWords:
-    """Pick the words for a measure of need, or for a count of every resident."""
-    return ALL_RESIDENTS if residents else IN_NEED
 
 
 def shown_first(figures: Sequence[Figure], wanted: Sequence[str]) -> tuple[str, ...]:

@@ -1,8 +1,9 @@
 """People in need by local authority, shared by the analyses that compare places.
 
-A need measure says where its figures come from and which nations they cover.
-The built-in measures come from Nomis. Figures are held in memory once
-fetched, and can be kept as a file on this machine. The helpers here also
+A need measure says where its figures come from, which nations they cover and
+what they count. The built-in measures come from Nomis and from MHCLG's
+homelessness tables. Figures are held in memory once fetched, and can be kept
+as a file on this machine. The helpers here also
 choose the local authorities an analysis compares and put them in bands by
 need.
 """
@@ -13,7 +14,7 @@ import json
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +22,12 @@ import narwhals as nw
 
 from uk_open_data._kept import kept_file, read_kept, write_kept
 from uk_open_data._nations import nations_label
+from uk_open_data.analyses._answers import (
+    ALL_RESIDENTS,
+    HOUSEHOLDS_IN_NEED,
+    IN_NEED,
+    NeedWords,
+)
 from uk_open_data.analyses._inputs import is_blank
 from uk_open_data.analyses._labels import LABELS, said
 from uk_open_data.analyses._model import AnalysisInputError, Source, Step
@@ -28,7 +35,10 @@ from uk_open_data.analyses._steps import (
     COUNTRIES,
     HOW_TO_NAME_A_PLACE,
     Trail,
+    code_in_2023,
     named_areas,
+    place_key,
+    places_by_key,
     plural,
     where_rows,
 )
@@ -36,9 +46,11 @@ from uk_open_data.analyses.sources import (
     CENSUS_SEX,
     CENSUS_UNEMPLOYMENT,
     KEPT_COPY_USED,
+    MHCLG_HOMELESSNESS,
     kept_copy,
     nomis_table,
 )
+from uk_open_data.homelessness import api as homelessness
 from uk_open_data.ons import load_ons
 
 DEFAULT_TOP = 10
@@ -65,6 +77,24 @@ _Rows = tuple[tuple[str, str, float], ...]
 
 
 @dataclass(frozen=True)
+class Figures:
+    """Need figures as fetched: a count for each local authority that has one.
+
+    Attributes:
+        rows: Local authority code, name and count, one per local authority.
+        edition: The period the figures are for, such as "April to June
+            2026", when the source publishes more than one. Empty when the
+            source's own edition says it.
+        missing: The code and name of each local authority the source lists
+            with no figure, such as a council that sent none for the quarter.
+    """
+
+    rows: _Rows
+    edition: str = ""
+    missing: tuple[tuple[str, str], ...] = ()
+
+
+@dataclass(frozen=True)
 class Measure:
     """A count of people in need by local authority, and where it comes from.
 
@@ -72,9 +102,9 @@ class Measure:
         id: The name the need option takes, or ``custom``.
         label: What is counted, in a few words.
         source: The published source to cite.
-        fetch: Fetches the figures afresh: local authority code, name and
-            count, one per local authority. It raises ValueError when what it
-            fetched cannot be used.
+        fetch: Fetches the figures afresh, with the period they are for and
+            any local authority listed with no figure. It raises ValueError
+            when what it fetched cannot be used.
         origin: Where the figures are fetched from, such as "Nomis", for the
             working and for the note of a kept copy.
         nations: The nations the figures cover, as letters: "E", "W" or both,
@@ -83,17 +113,20 @@ class Measure:
         reason: Why the measure is a fair one to use.
         caveat: What to bear in mind about the figures.
         advice: What to check when the figures cannot be loaded.
+        words: The words a result uses for what is counted: people in need,
+            residents or households in need.
     """
 
     id: str
     label: str
     source: Source
-    fetch: Callable[[], _Rows]
+    fetch: Callable[[], Figures]
     origin: str
     nations: tuple[str, ...]
     reason: str
     caveat: str
     advice: str = ""
+    words: NeedWords = IN_NEED
 
     def __post_init__(self) -> None:
         if not self.nations or not set(self.nations) <= set(COUNTRIES.values()):
@@ -131,7 +164,7 @@ def nomis_measure(
         id=measure_id,
         label=label,
         source=nomis_table(dataset, f"{LABELS['need']}: {label}."),
-        fetch=lambda: _fetch_need(dataset, json.dumps(asked, sort_keys=True)),
+        fetch=lambda: Figures(_fetch_need(dataset, json.dumps(asked, sort_keys=True))),
         origin="Nomis",
         nations=nations,
         reason=reason,
@@ -171,17 +204,50 @@ def _unemployed(measure_id: str, label: str, sexes: tuple[int, ...]) -> Measure:
     )
 
 
+def mhclg_measure(
+    measure_id: str, label: str, column: str, reason: str, caveat: str
+) -> Measure:
+    """Describe a count of households from MHCLG's homelessness tables as a need.
+
+    The figures are the latest quarter's, for England. A council that sent no
+    figures for the quarter is listed as missing, never counted as none.
+    """
+    return Measure(
+        id=measure_id,
+        label=label,
+        source=replace(MHCLG_HOMELESSNESS, used_for=f"{LABELS['need']}: {label}."),
+        fetch=lambda: _fetch_homelessness(column),
+        origin="MHCLG",
+        nations=("E",),
+        reason=reason,
+        caveat=caveat,
+        advice=(
+            "MHCLG's tables may have moved or changed. They are listed at "
+            f"{homelessness.LIVE_TABLES_PAGE}."
+        ),
+        words=HOUSEHOLDS_IN_NEED,
+    )
+
+
 # Census 2021 table TS008, sex. Sex 0 is everyone.
-RESIDENTS = nomis_measure(
-    measure_id="residents",
-    label="Residents of every age",
-    dataset=CENSUS_SEX,
-    filters={"c_sex": 0},
-    reason="The census counts every local authority, with nothing hidden.",
-    caveat=(
-        "The residents are everyone counted on census day, 21 March 2021, of "
-        "every age. Not all of them need what you offer."
+RESIDENTS = replace(
+    nomis_measure(
+        measure_id="residents",
+        label="Residents of every age",
+        dataset=CENSUS_SEX,
+        filters={"c_sex": 0},
+        reason="The census counts every local authority, with nothing hidden.",
+        caveat=(
+            "The residents are everyone counted on census day, 21 March 2021, "
+            "of every age. Not all of them need what you offer."
+        ),
     ),
+    words=ALL_RESIDENTS,
+)
+_HOUSEHOLDS_NOT_PEOPLE = (
+    "Setting the people you help, or what you provide, against households "
+    "shows where you do more or less between places, not a share of them. "
+    "Councils that sent no figures for the quarter are left out."
 )
 
 MEASURES = {
@@ -191,6 +257,30 @@ MEASURES = {
         _unemployed("unemployed_women", "Unemployed women aged 16 to 64", (1,)),
         _unemployed("unemployed_men", "Unemployed men aged 16 to 64", (2,)),
         RESIDENTS,
+        mhclg_measure(
+            measure_id="owed_a_homelessness_duty",
+            label="Households owed a homelessness prevention or relief duty",
+            column="households_owed_a_duty",
+            reason="Councils report the households they assess to MHCLG each quarter.",
+            caveat=(
+                "The figures count households, not people: those a council "
+                "assessed as owed a prevention or relief duty in one quarter. A "
+                "household that asked for help in an earlier quarter is not "
+                f"counted again. {_HOUSEHOLDS_NOT_PEOPLE}"
+            ),
+        ),
+        mhclg_measure(
+            measure_id="in_temporary_accommodation",
+            label="Households in temporary accommodation",
+            column="households_in_temporary_accommodation",
+            reason="Councils report the households they place to MHCLG each quarter.",
+            caveat=(
+                "The figures count households, not people, in temporary "
+                "accommodation on the last day of one quarter. A household "
+                "placed in another council's area is counted by the council "
+                f"that placed it. {_HOUSEHOLDS_NOT_PEOPLE}"
+            ),
+        ),
     )
 }
 
@@ -207,6 +297,45 @@ class Authority:
 def names_of(authorities: Mapping[str, Authority]) -> dict[str, str]:
     """The name of each local authority, by its code."""
     return {code: area.name for code, area in authorities.items()}
+
+
+@dataclass(frozen=True)
+class Need:
+    """The need figures a run compares places by.
+
+    Attributes:
+        authorities: Each local authority with a figure, by code.
+        missing: Each local authority the figures list with no figure, such
+            as a council that sent none for the quarter: its name by its code.
+        gap: A sentence that names those, or empty when there are none.
+    """
+
+    authorities: dict[str, Authority]
+    missing: dict[str, str]
+    gap: str
+
+    @cached_property
+    def names(self) -> dict[str, str]:
+        """The name of every local authority listed, with a figure or without."""
+        return names_of(self.authorities) | self.missing
+
+    @cached_property
+    def _codes(self) -> dict[str, str]:
+        """Each code and name, as the shared matcher keys it, with its code."""
+        return places_by_key(self.names)
+
+    def code_for(self, place: Any) -> str | None:
+        """The code of the local authority a name or code given stands for.
+
+        A local authority listed with no figure has one too, so a place given
+        for it is not taken for a misspelt one. A code that changed after 2023
+        stands for the 2023 one.
+
+        Returns:
+            The code, or None when no local authority listed has that name or
+            code.
+        """
+        return self._codes.get(place_key(place))
 
 
 @dataclass(frozen=True)
@@ -304,14 +433,16 @@ def not_listed_rows(positions: list[int]) -> str:
 # --- need figures ----------------------------------------------------------
 
 
-def load_need(measure: Measure, trail: Trail) -> dict[str, Authority]:
+def load_need(measure: Measure, trail: Trail) -> Need:
     """Load people in need by local authority, in the nations the measure covers.
 
     A copy kept on this machine is used when there is one. Otherwise the
-    figures are fetched from where the measure says.
+    figures are fetched from where the measure says. A local authority the
+    figures list with no figure is named in a warning.
     """
     kept = _read_kept(measure.id) if measure.id in MEASURES else None
-    rows, source, where = _kept_or_fetched(measure, measure.source, kept)
+    figures, source, where = _kept_or_fetched(measure, measure.source, kept)
+    rows = figures.rows
     if not rows:
         msg = (
             "The need figures list no local authority in "
@@ -324,14 +455,34 @@ def load_need(measure: Measure, trail: Trail) -> dict[str, Authority]:
             title="Loaded the need figures",
             detail=(
                 f"{measure.label}: {round(sum(need for _, _, need in rows)):,} "
-                f"people in {len(rows)} local authorities in "
+                f"{measure.words.noun} in {len(rows)} local authorities in "
                 f"{measure.covers}. From {source.name}. {where}"
             ),
         )
     )
-    return {
-        code: Authority(code=code, name=name, need=need) for code, name, need in rows
-    }
+    gap = _no_figures(measure, figures) if figures.missing else ""
+    if gap:
+        trail.warnings.append(gap)
+    return Need(
+        authorities={
+            code: Authority(code=code, name=name, need=need)
+            for code, name, need in rows
+        },
+        missing=dict(figures.missing),
+        gap=gap,
+    )
+
+
+def _no_figures(measure: Measure, figures: Figures) -> str:
+    """Name the local authorities the need figures list with no figure."""
+    period = f" for {figures.edition}" if figures.edition else ""
+    count = len(figures.missing)
+    places = "1 local authority" if count == 1 else f"{count} local authorities"
+    named = "; ".join(sorted(name for _, name in figures.missing))
+    return (
+        f"{measure.origin} has no figures{period} from {places}: {named}. They "
+        "are left out of the comparison."
+    )
 
 
 def load_residents(trail: Trail, fetch: bool) -> dict[str, float] | None:
@@ -350,7 +501,8 @@ def load_residents(trail: Trail, fetch: bool) -> dict[str, float] | None:
     source = replace(
         RESIDENTS.source, used_for="Residents, to set people in need against."
     )
-    rows, source, where = _kept_or_fetched(RESIDENTS, source, kept)
+    figures, source, where = _kept_or_fetched(RESIDENTS, source, kept)
+    rows = figures.rows
     trail.sources.append(source)
     trail.working.append(
         Step(
@@ -366,21 +518,22 @@ def load_residents(trail: Trail, fetch: bool) -> dict[str, float] | None:
 
 
 def _kept_or_fetched(
-    measure: Measure, source: Source, kept: tuple[_Rows, str] | None
-) -> tuple[_Rows, Source, str]:
+    measure: Measure, source: Source, kept: tuple[Figures, str] | None
+) -> tuple[Figures, Source, str]:
     """Take the figures from a kept copy, or fetch them.
 
     Only local authorities in the nations the measure covers are kept.
 
     Returns:
-        The figures, the source as it should be cited, and a sentence that
-        says where the figures came from.
+        The figures, the source as it should be cited, with the period the
+        figures are for, and a sentence that says where they came from.
     """
     if kept is not None:
-        rows, note = kept
-        return _in_nations(rows, measure), kept_copy(source, note), KEPT_COPY_USED
+        figures, note = kept
+        cited = kept_copy(_with_edition(source, figures), note)
+        return _in_nations(figures, measure), cited, KEPT_COPY_USED
     try:
-        rows = _in_nations(measure.fetch(), measure)
+        figures = _in_nations(measure.fetch(), measure)
     except (TypeError, ValueError, KeyError) as error:
         # The error's own text can name the table a person gave, so it is
         # left out and the message says what to check instead.
@@ -388,12 +541,26 @@ def _kept_or_fetched(
         if measure.advice:
             msg = f"{msg} {measure.advice}"
         raise AnalysisInputError(msg, option="need") from error
-    return rows, source, f"Fetched from {measure.origin}."
+    cited = _with_edition(source, figures)
+    return figures, cited, f"Fetched from {measure.origin}."
 
 
-def _in_nations(rows: _Rows, measure: Measure) -> _Rows:
+def _with_edition(source: Source, figures: Figures) -> Source:
+    """Cite the period the figures are for, when they name one."""
+    return replace(source, edition=figures.edition) if figures.edition else source
+
+
+def _in_nations(figures: Figures, measure: Measure) -> Figures:
     """Keep the local authorities in the nations a measure covers."""
-    return tuple(row for row in rows if row[0][:1] in measure.nations)
+
+    def inside(code: str) -> bool:
+        return code[:1] in measure.nations
+
+    return replace(
+        figures,
+        rows=tuple(row for row in figures.rows if inside(row[0])),
+        missing=tuple(place for place in figures.missing if inside(place[0])),
+    )
 
 
 def need_per_1000(
@@ -412,8 +579,11 @@ def need_per_1000(
     return [round(1000 * authorities[code].need / residents[code], 1) for code in codes]
 
 
-def _read_kept(need: str) -> tuple[_Rows, str] | None:
+def _read_kept(need: str) -> tuple[Figures, str] | None:
     """Read the need figures kept on this machine, with the note that goes with them.
+
+    A file kept before figures named their period or their missing places
+    has neither.
 
     Returns:
         The figures and a note that says where they came from, or None when no
@@ -427,13 +597,38 @@ def _read_kept(need: str) -> tuple[_Rows, str] | None:
             (str(code), str(name), float(people))
             for code, name, people in kept["figures"]
         )
-        return rows, kept["note"]
+        missing = tuple(
+            (str(code), str(name)) for code, name in kept.get("missing", [])
+        )
+        return Figures(rows, str(kept.get("edition", "")), missing), kept["note"]
     except (KeyError, TypeError, ValueError) as error:
         msg = (
             "The need figures kept on this machine could not be read. Fetch "
             "them again with uk_open_data.analyses.need_reach.download_need_figures()."
         )
         raise AnalysisInputError(msg) from error
+
+
+def _fetch_homelessness(column: str) -> Figures:
+    """Read one count from MHCLG's latest quarter, setting apart councils with none.
+
+    The quarter is held once fetched, so both counts come from one download
+    until :func:`clear_need_cache` is called: see
+    :func:`uk_open_data.homelessness.load_homelessness`. Councils whose code
+    changed after 2023 take their 2023 code, as the other figures have it.
+    """
+    councils = nw.from_native(homelessness.load_homelessness(), eager_only=True)
+    named = ("geography_code", "geography_name", column)
+    rows: list[tuple[str, str, float]] = []
+    missing: list[tuple[str, str]] = []
+    for given, name, count in zip(*(councils[n].to_list() for n in named), strict=True):
+        code = code_in_2023(str(given))
+        if is_blank(count):
+            missing.append((code, str(name)))
+        else:
+            rows.append((code, str(name), float(count)))
+    quarters = councils["quarter"].to_list()
+    return Figures(tuple(rows), str(quarters[0]) if quarters else "", tuple(missing))
 
 
 @lru_cache(maxsize=32)
@@ -497,19 +692,26 @@ def keep_need_figures(
     need: str,
     figures: Iterable[tuple[str, str, float]],
     note: str,
+    *,
+    edition: str = "",
+    missing: Iterable[tuple[str, str]] = (),
 ) -> Path:
     """Keep a need's figures on this machine, so the analysis does not fetch them.
 
-    The analysis reads the copy instead of asking Nomis, so a server or a
-    demonstration works without the network. The copy lives in the data folder
-    (see :func:`uk_open_data.postcodes.offline.data_dir`).
+    The analysis reads the copy instead of asking Nomis or MHCLG, so a server
+    or a demonstration works without the network. The copy lives in the data
+    folder (see :func:`uk_open_data.postcodes.offline.data_dir`).
 
     Args:
         need: One of the needs the analysis has built in, such as ``unemployed``.
-        figures: Local authority code, name and people in need, one per local
+        figures: Local authority code, name and count of need, one per local
             authority.
         note: Where the figures came from, in a few words. It is shown with
             the source in every result that uses the copy.
+        edition: The period the figures are for, such as "April to June
+            2026", when the source publishes more than one.
+        missing: The code and name of each local authority the source lists
+            with no figure. A result that uses the copy names them.
 
     Returns:
         The path of the file written.
@@ -527,14 +729,20 @@ def keep_need_figures(
         "source": measure.source.id,
         "figures": [[code, name, people] for code, name, people in figures],
     }
+    if edition:
+        content["edition"] = edition
+    places = [[code, name] for code, name in missing]
+    if places:
+        content["missing"] = places
     return write_kept(NEED_FOLDER, need, NEED_FILE_FORMAT, note, content)
 
 
 def download_need_figures(need: str = "unemployed") -> Path:
-    """Fetch a need's figures from Nomis and keep them on this machine.
+    """Fetch a need's figures and keep them on this machine.
 
-    Run this once when a server is built, and again when Nomis publishes new
-    figures. Only public figures are fetched.
+    The figures come from where the need says: Nomis for the census needs,
+    MHCLG for the homelessness ones. Run this once when a server is built, and
+    again when new figures are published. Only public figures are fetched.
 
     Args:
         need: One of the needs the analysis has built in, such as ``unemployed``.
@@ -543,44 +751,49 @@ def download_need_figures(need: str = "unemployed") -> Path:
         The path of the file written.
 
     Raises:
-        ValueError: If the need is not one the analysis has built in, or Nomis
-            does not return a count for each local authority.
+        ValueError: If the need is not one the analysis has built in, or its
+            source does not return a count for each local authority.
     """
     if need not in MEASURES:
         msg = f"No need called '{need}'. Known needs: {', '.join(MEASURES)}."
         raise ValueError(msg)
     measure = MEASURES[need]
     clear_need_cache()
-    rows = _in_nations(measure.fetch(), measure)
+    figures = _in_nations(measure.fetch(), measure)
     note = f"fetched from {measure.origin} on {date.today().isoformat()}."
-    return keep_need_figures(need, rows, note)
+    return keep_need_figures(
+        need, figures.rows, note, edition=figures.edition, missing=figures.missing
+    )
 
 
 def clear_need_cache() -> None:
     """Forget the need figures fetched earlier in this process.
 
-    Need figures are fetched from Nomis once for each need and then kept in
-    memory, so a server answers later runs without the network. Call this to
-    fetch them again.
+    Need figures are fetched once for each need and then kept in memory, so a
+    server answers later runs without the network. Call this to fetch them
+    again.
     """
     _fetch_need.cache_clear()
+    homelessness.clear_cache()
 
 
 # --- the area compared -----------------------------------------------------
 
 
-def choose_compared(
-    wanted: Any, authorities: dict[str, Authority], measure: Measure
-) -> Compared:
+def choose_compared(wanted: Any, need: Need, measure: Measure) -> Compared:
     """Work out which local authorities to compare, from the area given.
 
     With no area given, every local authority is compared, and the area is
     named by the nations the need figures cover.
+
+    Raises:
+        AnalysisInputError: If the area is not one the figures can compare,
+            such as a council they have no figure for.
     """
     if wanted is None:
         everywhere = measure.covers
         return Compared(
-            codes=tuple(sorted(authorities)),
+            codes=tuple(sorted(need.authorities)),
             label=everywhere,
             reason=(
                 f"No area was given, so every local authority in {everywhere} "
@@ -588,9 +801,26 @@ def choose_compared(
             ),
             named=False,
         )
-    names = names_of(authorities)
-    codes, label = named_areas(wanted, names, "need figures", measure.nations)
+    names = names_of(need.authorities)
+    try:
+        codes, label = named_areas(wanted, names, "need figures", measure.nations)
+    except AnalysisInputError:
+        if not need.missing or not _known_with_no_figure(wanted, need, measure):
+            raise
+        msg = (
+            f"{need.gap} Leave them out of {said('catchment')}, or choose another need."
+        )
+        raise AnalysisInputError(msg, option="catchment") from None
     return Compared(codes=codes, label=label, reason="You gave the area.", named=True)
+
+
+def _known_with_no_figure(wanted: Any, need: Need, measure: Measure) -> bool:
+    """Whether the area would be known if the places with no figure counted."""
+    try:
+        named_areas(wanted, need.names, "need figures", measure.nations)
+    except AnalysisInputError:
+        return False
+    return True
 
 
 def guess_compared(

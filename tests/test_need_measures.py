@@ -64,7 +64,7 @@ def england_only_need(monkeypatch: pytest.MonkeyPatch) -> None:
         id=STAND_IN,
         label="Households owed a duty",
         source=SOURCE,
-        fetch=lambda: FIGURES,
+        fetch=lambda: _need.Figures(FIGURES),
         origin="an invented publisher",
         nations=("E",),
         reason="It counts the households the charity helps.",

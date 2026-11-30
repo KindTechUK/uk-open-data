@@ -308,6 +308,7 @@ DATASETS = (
         _ENGLAND_AND_WALES,
         (*_NEED, "who-we-miss"),
     ),
+    Dataset(MHCLG_HOMELESSNESS, "people", _LOCAL_AUTHORITIES, ("E",), _NEED),
     Dataset(
         nomis_table(
             CENSUS_ETHNIC_GROUP, "Residents of each local authority, by ethnic group."
@@ -356,7 +357,6 @@ DATASETS = (
     Dataset(SIMD_2020, "people", "Data zones (2011)", ("S",)),
     Dataset(NIMDM_2017, "people", "Super output areas (2001)", ("N",)),
     Dataset(DFT_CONNECTIVITY_2025, "transport", _NEIGHBOURHOODS, _ENGLAND_AND_WALES),
-    Dataset(MHCLG_HOMELESSNESS, "people", _LOCAL_AUTHORITIES, ("E",)),
 )
 
 
