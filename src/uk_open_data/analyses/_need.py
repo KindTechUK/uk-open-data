@@ -11,6 +11,7 @@ authorities an analysis compares and put them in bands by need.
 from __future__ import annotations
 
 import json
+from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
@@ -51,12 +52,16 @@ from uk_open_data.analyses.sources import (
     DWP_CHILDREN_LOW_INCOME,
     KEPT_COPY_USED,
     MHCLG_HOMELESSNESS,
+    ONS_LOCAL_AUTHORITY_LOOKUPS,
     kept_copy,
     nomis_table,
 )
 from uk_open_data.areas import (
+    AREA_KINDS,
+    CouncilPart,
     bring_forward,
     local_authorities,
+    local_authority_lookup,
     retired,
     todays_codes,
 )
@@ -67,6 +72,12 @@ from uk_open_data.ons import load_ons
 
 DEFAULT_TOP = 10
 MAX_TOP = 50
+# The kind of area most need figures are for. Figures for a bigger area are
+# shared out to the councils in it.
+COUNCIL = "council"
+# How a result names one area of a bigger kind, where its name says it badly.
+# Every other kind is named by its own words, such as "police force area".
+AREA_WORDS = {"county": "upper-tier council"}
 # When people live in fewer than one in this many of the areas compared, the
 # analysis suggests naming a smaller area.
 FEW_AREAS = 10
@@ -90,20 +101,28 @@ _Rows = tuple[tuple[str, str, float], ...]
 
 @dataclass(frozen=True)
 class Figures:
-    """Need figures as fetched: a count for each local authority that has one.
+    """Need figures as fetched: a count for each area that has one.
+
+    The areas are local authorities, or the bigger kind of area a measure's
+    figures are for (:attr:`Measure.area`), until they are shared out.
 
     Attributes:
-        rows: Local authority code, name and count, one per local authority.
+        rows: The code, name and count of each area.
         edition: The period the figures are for, such as "April to June
             2026", when the source publishes more than one. Empty when the
             source's own edition says it.
-        missing: The code and name of each local authority the source lists
-            with no figure, such as a council that sent none for the quarter.
+        missing: The code and name of each area the source lists with no
+            figure, such as a council that sent none for the quarter.
     """
 
     rows: _Rows
     edition: str = ""
     missing: tuple[tuple[str, str], ...] = ()
+
+    @property
+    def names(self) -> dict[str, str]:
+        """Every area listed, with a figure or without: code to name."""
+        return {code: name for code, name, _ in self.rows} | dict(self.missing)
 
 
 @dataclass(frozen=True)
@@ -130,6 +149,11 @@ class Measure:
         edition: How a result cites the period the figures are for: a format
             with one ``{}`` for the period, such as ``"{} data. Official
             Statistics in Development"``.
+        area: The kind of area the figures are for: ``"council"``, or a
+            bigger one a council lies in, ``"county"``,
+            ``"community_safety_partnership"`` or ``"police_force_area"``.
+            Figures for a bigger area are shared out to the councils in it,
+            by their residents.
     """
 
     id: str
@@ -143,10 +167,17 @@ class Measure:
     advice: str = ""
     words: NeedWords = IN_NEED
     edition: str = "{}"
+    area: str = COUNCIL
 
     def __post_init__(self) -> None:
         if not self.nations or not set(self.nations) <= set(COUNTRIES.values()):
             msg = "A need measure covers England, Wales or both, as 'E' and 'W'."
+            raise ValueError(msg)
+        if self.area != COUNCIL and self.area not in AREA_KINDS:
+            msg = (
+                f"A need measure's figures are for '{COUNCIL}' or one of "
+                f"{', '.join(AREA_KINDS)}, not '{self.area}'."
+            )
             raise ValueError(msg)
 
     @property
@@ -234,8 +265,12 @@ def council_measure(
     advice: str,
     words: NeedWords = HOUSEHOLDS_IN_NEED,
     edition: str = "{}",
+    area: str = COUNCIL,
 ) -> Measure:
     """Describe a count from a loader's table of councils as a need.
+
+    The table can be of a bigger kind of area, such as counties, whose figures
+    are shared out to the councils in them: see :attr:`Measure.area`.
 
     The loader is called only when the figures are fetched, and holds what it
     fetched until :func:`clear_need_cache` is called, so measures read from
@@ -257,6 +292,7 @@ def council_measure(
         advice: What to check when the figures cannot be loaded.
         words: The words a result uses for what is counted.
         edition: How a result cites the period, as for :class:`Measure`.
+        area: The kind of area the table is of, as for :class:`Measure`.
     """
     return Measure(
         id=measure_id,
@@ -270,6 +306,7 @@ def council_measure(
         advice=advice,
         words=words,
         edition=edition,
+        area=area,
     )
 
 
@@ -582,6 +619,9 @@ def load_need(measure: Measure, trail: Trail) -> Need:
     kept = _read_kept(measure.id) if measure.id in MEASURES else None
     figures, source, where = _kept_or_fetched(measure, measure.source, kept)
     figures, moved = _in_todays_codes(figures)
+    shared = None
+    if measure.area != COUNCIL:
+        figures, shared = _shared_to_councils(figures, measure)
     rows = figures.rows
     if not rows:
         msg = (
@@ -601,7 +641,10 @@ def load_need(measure: Measure, trail: Trail) -> Need:
         )
     )
     note_moved_codes(trail, moved, "need figures")
-    gap = _no_figures(measure, figures) if figures.missing else ""
+    if shared is not None:
+        _note_shared(trail, measure, shared)
+    no_figure = shared.no_figure if shared is not None else ()
+    gap = _no_figures(measure, figures, no_figure) if figures.missing else ""
     if gap:
         trail.warnings.append(gap)
     return Need(
@@ -614,12 +657,135 @@ def load_need(measure: Measure, trail: Trail) -> Need:
     )
 
 
-def _no_figures(measure: Measure, figures: Figures) -> str:
-    """Name the local authorities the need figures list with no figure."""
+@dataclass(frozen=True)
+class _Shared:
+    """How figures for bigger areas were shared out to councils.
+
+    Attributes:
+        areas: How many areas had a figure.
+        published: How many councils are made of whole areas, so took the
+            figures as published.
+        estimated: How many councils took a share of an area's figure.
+        no_figure: The names of areas that hold a council but have no figure.
+        unplaced: The names of areas the figures list that hold no council.
+    """
+
+    areas: int
+    published: int
+    estimated: int
+    no_figure: tuple[str, ...]
+    unplaced: tuple[str, ...]
+
+
+def _shared_to_councils(figures: Figures, measure: Measure) -> tuple[Figures, _Shared]:
+    """Share figures for bigger areas out to the councils in them, by residents.
+
+    Each council takes the figure of each area it lies in, times its share of
+    that area's residents at the 2021 Census, in whole people. A council made
+    of whole areas takes their figures as published. A council with any part
+    in an area with no figure is missing whole, so it is never part-counted.
+
+    Returns:
+        The figures by council, and how they were shared.
+    """
+    counts = {code: count for code, _, count in figures.rows}
+    parts: dict[str, list[CouncilPart]] = defaultdict(list)
+    for part in local_authority_lookup(measure.area):
+        if part.lad_code[:1] in measure.nations:
+            parts[part.lad_code].append(part)
+    rows: list[tuple[str, str, float]] = []
+    missing: list[tuple[str, str]] = []
+    no_figure: dict[str, str] = {}
+    published = 0
+    for code, council in parts.items():
+        name = council[0].lad_name
+        lacking = {
+            p.area_code: p.area_name for p in council if p.area_code not in counts
+        }
+        if lacking:
+            missing.append((code, name))
+            no_figure |= lacking
+            continue
+        share = sum(counts[part.area_code] * part.share_of_area for part in council)
+        rows.append((code, name, float(round(share))))
+        published += all(part.share_of_area == 1 for part in council)
+    held = {part.area_code for council in parts.values() for part in council}
+    listed = figures.names
+    shared = _Shared(
+        areas=len(counts.keys() & held),
+        published=published,
+        estimated=len(rows) - published,
+        no_figure=tuple(sorted(no_figure.values())),
+        unplaced=tuple(
+            sorted(name for code, name in listed.items() if code not in held)
+        ),
+    )
+    return replace(figures, rows=tuple(rows), missing=tuple(missing)), shared
+
+
+def _note_shared(trail: Trail, measure: Measure, shared: _Shared) -> None:
+    """Say how figures for bigger areas were shared out, and cite the lookup."""
+    one = _area_word(measure.area)
+    trail.sources.append(
+        replace(
+            ONS_LOCAL_AUTHORITY_LOOKUPS,
+            used_for=f"Sharing need figures for {one}s out to councils, by residents.",
+        )
+    )
+    published = (
+        f" The figures of {plural(shared.published, 'council')} are as "
+        f"published, because each is made of whole {one}s."
+        if shared.published
+        else ""
+    )
+    estimated = (
+        f" The figures of {plural(shared.estimated, 'council')} are estimates."
+        if shared.estimated
+        else ""
+    )
+    trail.working.append(
+        Step(
+            title="Shared the figures out to councils",
+            detail=(
+                f"The need figures are for {plural(shared.areas, one)}. Each "
+                f"council took its share of the figure for each {one} it lies "
+                f"in, by its share of that {one}'s residents at the 2021 "
+                f"Census, in whole people.{published}{estimated}"
+            ),
+        )
+    )
+    if shared.unplaced:
+        trail.warnings.append(
+            f"These areas in {measure.origin}'s figures are not among today's "
+            f"{one}s, so they are left out of the comparison: "
+            f"{'; '.join(shared.unplaced)}."
+        )
+
+
+def _area_word(area: str) -> str:
+    """How a result names one area of a bigger kind, such as "police force area"."""
+    return AREA_WORDS.get(area, area.replace("_", " "))
+
+
+def _no_figures(
+    measure: Measure, figures: Figures, no_figure: tuple[str, ...] = ()
+) -> str:
+    """Name the local authorities the need figures have no figure for.
+
+    For figures shared out from bigger areas, also name the areas with no
+    figure, given in ``no_figure``, so a person knows which to look for.
+    """
     period = f" for {figures.edition}" if figures.edition else ""
+    named = "; ".join(sorted(name for _, name in figures.missing))
+    if no_figure:
+        areas = plural(len(no_figure), _area_word(measure.area))
+        return (
+            f"{measure.origin} has no figures{period} for {areas}: "
+            f"{'; '.join(no_figure)}. So these local authorities are left "
+            f"out of the comparison: {named}."
+        )
     count = len(figures.missing)
     places = "1 local authority" if count == 1 else f"{count} local authorities"
-    named = "; ".join(sorted(name for _, name in figures.missing))
     return (
         f"{measure.origin} has no figures{period} from {places}: {named}. They "
         "are left out of the comparison."
@@ -671,7 +837,7 @@ def _in_todays_codes(figures: Figures) -> tuple[Figures, int]:
     Returns:
         The figures under today's codes, and how many older codes they gave.
     """
-    listed = {code: name for code, name, _ in figures.rows} | dict(figures.missing)
+    listed = figures.names
     moved = sum(1 for code in listed if retired(code))
     if not moved:
         return figures, 0
@@ -885,13 +1051,15 @@ def keep_need_figures(
     Args:
         need: One of the needs the analysis has built in, such as ``unemployed``.
         figures: Local authority code, name and count of need, one per local
-            authority.
+            authority. For a need whose figures are for a bigger kind of area,
+            such as counties, the code, name and count of each such area.
         note: Where the figures came from, in a few words. It is shown with
             the source in every result that uses the copy.
         edition: The period the figures are for, such as "April to June
             2026", when the source publishes more than one.
-        missing: The code and name of each local authority the source lists
-            with no figure. A result that uses the copy names them.
+        missing: The code and name of each local authority, or bigger area,
+            the source lists with no figure. A result that uses the copy names
+            them.
 
     Returns:
         The path of the file written.
@@ -1119,9 +1287,17 @@ def equal_parts(values: list[float], parts: int) -> dict[int, int]:
 
 
 def band_by_need(need: list[float]) -> list[str]:
-    """Put each local authority in a fifth of the area by people in need."""
+    """Put each local authority in a fifth of the area by people in need.
+
+    Places with the same need are in one band, that of the first of them, so
+    councils that share their county's figure are never told apart by their
+    order.
+    """
     part = equal_parts(need, len(NEED_BANDS))
-    return [NEED_BANDS[part[i]] for i in range(len(need))]
+    band: dict[float, int] = {}
+    for i, amount in enumerate(need):
+        band.setdefault(amount, part[i])
+    return [NEED_BANDS[band[amount]] for amount in need]
 
 
 def few_in_need_bands(places: int) -> str:

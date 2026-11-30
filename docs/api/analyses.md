@@ -649,6 +649,34 @@ the latest financial year DWP has published, and the result cites it, such as
 "FYE 2025". DWP gives councils their codes of April 2023, and Barnsley's and
 Sheffield's figures move to today's codes.
 
+**Need figures for bigger areas.** Some figures are published for areas bigger
+than a council: upper-tier councils (counties), community safety partnerships
+or police force areas. A need from one of these is shared out to the councils
+in it, so the analyses still compare councils. This was decided in
+[#210](https://github.com/KindTechUK/uk-open-data/issues/210), which also says
+what it costs and when to think again.
+
+- Each council takes its share of the area's count by its share of the area's
+  residents at the 2021 Census, in whole people, from
+  [`local_authority_lookup`](areas.md#a-councils-county-partnership-and-police-force-area).
+- A council made of whole areas takes their figures as published. A unitary
+  council is a whole upper-tier council, and Buckinghamshire is four whole
+  partnerships.
+- The others' figures are estimates. They take the count to be spread like the
+  residents, so councils in one county differ only by how many people live
+  in them.
+- A council with any part in an area the figures have no figure for is left
+  out, never part-counted. The warning names the area and the council.
+- The working says how many areas the figures were for and how they were
+  shared, and the result cites the lookup.
+
+Only counts are shared. A rate, such as the share of children vaccinated, is
+turned into a count first where its source gives the number it is a share of:
+children not vaccinated are the children less those vaccinated. A rate without
+that number isn't supported yet. None of the built-in needs is published for
+bigger areas yet. A need defined in code says which kind of area its figures
+are for with `Measure.area`.
+
 The need figures are public. They are fetched once for each need and then kept
 in memory for as long as the program runs;
 `clear_need_cache()` forgets them. To run with no request to Nomis at all,
