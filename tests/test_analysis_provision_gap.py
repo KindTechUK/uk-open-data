@@ -602,6 +602,27 @@ def test_a_list_of_sites_counts_each_site_as_one(nomis):
     assert result.checks[0].id == "sites_alike"
 
 
+def test_provision_given_by_a_councils_2024_code_is_counted():
+    # The census figures give Sheffield the code it had in 2023, E08000019.
+    census = pd.DataFrame(
+        {
+            "geography_code": ["E08000019", "E08000035"],
+            "geography_name": ["Sheffield", "Leeds"],
+            "obs_value": [9000.0, 12000.0],
+        }
+    )
+    rows = [{"Area": "E08000039", "Sessions": 30}, {"Area": "Leeds", "Sessions": 10}]
+
+    with mock.patch("uk_open_data.analyses._need.load_ons", return_value=census):
+        result = _run(rows, options={"need": "unemployed"})
+
+    by_code = result.table("by_local_authority").rows
+    assert {row["geography_code"]: row["volume"] for row in by_code} == {
+        "E08000019": 30,
+        "E08000035": 10,
+    }
+
+
 def test_no_postcode_reaches_the_result(nomis):
     result = _run_sites()
     payload = result.to_dict()

@@ -110,12 +110,12 @@ class _World:
             }
         )
 
-    def run(self, rows=None, columns=POSTCODE_COLUMN, options=None):
-        """Run the analysis against the invented index and lookup."""
+    def run(self, rows=None, columns=POSTCODE_COLUMN, options=None, index=None):
+        """Run the analysis against the invented index, or the one given."""
         with (
             mock.patch(
                 "uk_open_data.analyses._deprivation.load_imd",
-                return_value=_index(),
+                return_value=_index() if index is None else index,
             ),
             mock.patch(
                 "uk_open_data.analyses._steps.postcodes_to_geography",
@@ -581,6 +581,19 @@ def test_named_catchment_by_name_or_code(world):
     assert [row["in_catchment"] for row in rows] == [True, False]
     same = world.run(options={"catchment": "E09000023"})
     assert same.figure("people_in_catchment").value == 60
+
+
+def test_a_council_given_by_its_2023_code_is_found_in_the_index(world):
+    # The 2025 index lists Sheffield by the code it took in April 2024. The
+    # other analyses give it the 2023 code the census uses.
+    index = _index()
+    sheffield = index["lad_code"] == "E06000001"
+    index.loc[sheffield, ["lad_code", "lad_name"]] = ["E08000039", "Sheffield"]
+    world.add(2, 1, 20)
+
+    result = world.run(options={"catchment": "E08000019"}, index=index)
+
+    assert result.figure("people_in_catchment").value == 20
 
 
 def test_unknown_catchment_is_rejected(world):

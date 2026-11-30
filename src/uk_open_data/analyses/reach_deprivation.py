@@ -81,6 +81,7 @@ from uk_open_data.analyses._steps import (
     note_neighbourhood_counts,
     note_placed,
     percent,
+    place_key,
     read_min_share,
     read_neighbourhood_counts,
     read_threshold,
@@ -538,6 +539,11 @@ def _choose_catchment(
     )
 
 
+def _catchment_key(place: str) -> str:
+    """What a local authority named in the catchment is matched on."""
+    return name_key(place_key(place))
+
+
 def _named_catchment(wanted: Any, areas: dict[str, Area], index: Index) -> _Catchment:
     """Turn the catchment option into a set of local authorities."""
     items = [wanted] if isinstance(wanted, str) else wanted
@@ -561,13 +567,17 @@ def _named_catchment(wanted: Any, areas: dict[str, Area], index: Index) -> _Catc
         )
     lad_names = _authority_names(areas)
     # Names are matched on the words that tell councils apart, so "Cardiff
-    # Council" finds Cardiff.
-    by_key = {name_key(code): code for code in lad_names}
-    by_key.update({name_key(name): code for code, name in lad_names.items()})
+    # Council" finds Cardiff. The index lists Barnsley and Sheffield by their
+    # 2024 codes, and the key takes either year's code to the same one.
+    by_key = {
+        _catchment_key(key): code
+        for code, name in lad_names.items()
+        for key in (code, name)
+    }
     unknown = [
         position
         for position, item in enumerate(cleaned, start=1)
-        if name_key(item) not in by_key
+        if _catchment_key(item) not in by_key
     ]
     if unknown:
         msg = (
@@ -577,7 +587,7 @@ def _named_catchment(wanted: Any, areas: dict[str, Area], index: Index) -> _Catc
             f"{HOW_TO_NAME_A_PLACE}"
         )
         raise AnalysisInputError(msg, option="catchment")
-    chosen = list(dict.fromkeys(by_key[name_key(item)] for item in cleaned))
+    chosen = list(dict.fromkeys(by_key[_catchment_key(item)] for item in cleaned))
     return _Catchment(
         lad_codes=frozenset(chosen),
         names=tuple(lad_names[lad] for lad in chosen),

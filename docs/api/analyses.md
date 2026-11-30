@@ -533,7 +533,7 @@ against the share of residents of the area you serve.
 | --- | --- | --- |
 | `suppress_below` | `5` | Counts above zero and below this are hidden |
 | `postcode_lookup` | `"auto"` | `"offline"` uses the table on your machine and fails without one, `"online"` uses postcodes.io, `"auto"` uses the table when it is installed |
-| `catchment` | worked out | A local authority name or code, a list of them in one nation, or `"England"` or `"Wales"` |
+| `catchment` | worked out | A local authority name or code, a list of them in one nation, or `"England"` or `"Wales"`. The 2025 index lists Barnsley and Sheffield by the codes they took in 2024, and their 2023 codes, which the other analyses show, find them too |
 | `catchment_min_share` | `0.05` | The share a local authority needs to join a worked-out area |
 
 ```python
@@ -565,14 +565,16 @@ It accepts two shapes of data:
 | `area_counts` | `local_authority`, `count` | Already totalled by local authority, named or coded |
 
 Postcodes are placed as in the first analysis: on your machine when the postcode
-table is installed, and with postcodes.io otherwise. Both give each postcode's
-local authority by today's code, but the census figures are for the local
-authorities of 2023. Barnsley and Sheffield took new codes when their boundary
-changed in April 2024, so a postcode in either is counted under its 2023 code
-(`E08000016` and `E08000019`). Their 2024 codes (`E08000038` and `E08000039`)
-are taken as the 2023 ones too, where you give a local authority by code or
-name the area you serve. The same goes for provision gap and for who we are
-missing.
+table is installed, and with postcodes.io otherwise.
+
+**Councils whose code changed.** postcodes.io gives each postcode's local
+authority by today's code, and an installed table by the codes of its edition,
+but the figures these analyses compare are for the local authorities of 2023.
+Barnsley and Sheffield took new codes when their boundary changed in April 2024
+(`E08000038` and `E08000039`). So a postcode in either is counted under its 2023
+code (`E08000016` and `E08000019`), and a 2024 code you give for a local
+authority, or in the area you serve, is taken as the 2023 one. Results show the
+2023 codes.
 
 The analysis loads a count of **people in need** in every local authority from
 [Nomis](ons.md), divides the people you helped in each one by it, and lists
@@ -851,7 +853,7 @@ group against the share of residents.
 | `postcode_lookup` | `"auto"` | As for the first analysis |
 | `characteristic` | `"ethnic_group"` | What the group column holds |
 | `groups` | none | Your label to census group, for labels the wording does not settle |
-| `catchment` | worked out from postcodes | A local authority name or code, a list of them, or `"England"`, `"Wales"` or `"England and Wales"`. Needed when there are no postcodes |
+| `catchment` | worked out from postcodes | A local authority name or code, a list of them, or `"England"`, `"Wales"` or `"England and Wales"`. Needed when there are no postcodes. Barnsley's and Sheffield's 2024 codes are taken as their 2023 ones, as in [need against reach](#need-against-reach) |
 | `catchment_min_share` | `0.05` | The share a local authority needs to join a worked-out area |
 | `under_represented_below` | `0.8` | A group is under-represented below this fraction of its share of residents |
 
@@ -888,7 +890,9 @@ three shapes of data:
 The volume is a number of zero or more: sessions, places, boxes, hours. A row
 whose volume is not a number stops the run, and the message says how many rows
 to correct. Postcodes are placed as in the first analysis: on your machine when
-the postcode table is installed, and with postcodes.io otherwise.
+the postcode table is installed, and with postcodes.io otherwise. Barnsley
+and Sheffield are counted under their 2023 codes, as in
+[need against reach](#need-against-reach).
 
 The analysis loads a count of people in every local authority from
 [Nomis](ons.md), divides the provision in each one by it, and lists
@@ -1086,7 +1090,7 @@ two layers, `distance` and `need`.
 | --- | --- | --- |
 | `postcode_lookup` | `"auto"` | How site postcodes are placed. See the table above |
 | `need` | `"residents"` | The people to measure distance for |
-| `catchment` | England and Wales | A local authority name or code, a list of them, or `"England"`, `"Wales"` or `"England and Wales"` |
+| `catchment` | England and Wales | A local authority name or code, a list of them, or `"England"`, `"Wales"` or `"England and Wales"`. Barnsley's and Sheffield's 2024 codes are taken as their 2023 ones, as in [need against reach](#need-against-reach) |
 | `within_km` | `10` | How many kilometres from a site counts as within reach |
 | `top` | `10` | How many places to list, from 1 to 50 |
 
