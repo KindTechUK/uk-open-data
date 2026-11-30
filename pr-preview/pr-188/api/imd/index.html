@@ -939,10 +939,21 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#nationwales-scotland-northern-ireland-official-within-nation" class="md-nav__link">
+  <a href="#nationwales-official-welsh-index-of-multiple-deprivation-2025" class="md-nav__link">
     <span class="md-ellipsis">
       
-        nation="Wales" / "Scotland" / "Northern Ireland" — official, within-nation
+        nation="Wales" — official Welsh Index of Multiple Deprivation 2025
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#nationwales-year2019-scotland-northern-ireland-official-within-nation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        nation="Wales", year=2019 / "Scotland" / "Northern Ireland" — official, within-nation
       
     </span>
   </a>
@@ -966,10 +977,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#keeping-the-english-index-on-this-machine" class="md-nav__link">
+  <a href="#keeping-an-index-on-this-machine" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Keeping the English index on this machine
+        Keeping an index on this machine
       
     </span>
   </a>
@@ -1501,10 +1512,21 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#nationwales-scotland-northern-ireland-official-within-nation" class="md-nav__link">
+  <a href="#nationwales-official-welsh-index-of-multiple-deprivation-2025" class="md-nav__link">
     <span class="md-ellipsis">
       
-        nation="Wales" / "Scotland" / "Northern Ireland" — official, within-nation
+        nation="Wales" — official Welsh Index of Multiple Deprivation 2025
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#nationwales-year2019-scotland-northern-ireland-official-within-nation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        nation="Wales", year=2019 / "Scotland" / "Northern Ireland" — official, within-nation
       
     </span>
   </a>
@@ -1528,10 +1550,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#keeping-the-english-index-on-this-machine" class="md-nav__link">
+  <a href="#keeping-an-index-on-this-machine" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Keeping the English index on this machine
+        Keeping an index on this machine
       
     </span>
   </a>
@@ -1607,9 +1629,9 @@ not the same thing:</p>
 </tr>
 <tr>
 <td>Wales</td>
-<td>WIMD 2019</td>
-<td>LSOA 2011</td>
-<td>1,909</td>
+<td>WIMD 2025 (or 2019)</td>
+<td>LSOA 2021 (2019: LSOA 2011)</td>
+<td>1,917 / 1,909</td>
 </tr>
 <tr>
 <td>Scotland</td>
@@ -1636,7 +1658,8 @@ comparison, and a nation's official index for within-nation work.</p>
 
 <span class="n">england</span> <span class="o">=</span> <span class="n">load_imd</span><span class="p">(</span><span class="n">nation</span><span class="o">=</span><span class="s2">&quot;England&quot;</span><span class="p">)</span>          <span class="c1"># official IoD 2025, 2021 LSOAs</span>
 <span class="n">england_19</span> <span class="o">=</span> <span class="n">load_imd</span><span class="p">(</span><span class="n">nation</span><span class="o">=</span><span class="s2">&quot;England&quot;</span><span class="p">,</span> <span class="n">year</span><span class="o">=</span><span class="mi">2019</span><span class="p">)</span>  <span class="c1"># official IoD 2019, 2011 LSOAs</span>
-<span class="n">wales</span> <span class="o">=</span> <span class="n">load_imd</span><span class="p">(</span><span class="n">nation</span><span class="o">=</span><span class="s2">&quot;Wales&quot;</span><span class="p">)</span>              <span class="c1"># official WIMD (within-nation)</span>
+<span class="n">wales</span> <span class="o">=</span> <span class="n">load_imd</span><span class="p">(</span><span class="n">nation</span><span class="o">=</span><span class="s2">&quot;Wales&quot;</span><span class="p">)</span>              <span class="c1"># official WIMD 2025, 2021 LSOAs</span>
+<span class="n">wales_19</span> <span class="o">=</span> <span class="n">load_imd</span><span class="p">(</span><span class="n">nation</span><span class="o">=</span><span class="s2">&quot;Wales&quot;</span><span class="p">,</span> <span class="n">year</span><span class="o">=</span><span class="mi">2019</span><span class="p">)</span>  <span class="c1"># official WIMD 2019, 2011 LSOAs</span>
 <span class="n">uk</span> <span class="o">=</span> <span class="n">load_imd</span><span class="p">()</span>                               <span class="c1"># composite, cross-nation comparison</span>
 </code></pre></div>
 <p><code>nation</code> accepts <code>"UK"</code> (default), <code>"England"</code>, <code>"Wales"</code>, <code>"Scotland"</code>,
@@ -1652,7 +1675,18 @@ for each of the <strong>seven domains</strong> (<code>income</code>, <code>emplo
 <code>living_environment</code>; e.g. <code>income_rank</code>, <code>income_decile</code>), and a <code>population</code>
 denominator. Ranks/deciles are within-England (rank 1 / decile 1 = most
 deprived).</p>
-<h3 id="nationwales-scotland-northern-ireland-official-within-nation"><code>nation="Wales"</code> / <code>"Scotland"</code> / <code>"Northern Ireland"</code> — official, within-nation</h3>
+<h3 id="nationwales-official-welsh-index-of-multiple-deprivation-2025"><code>nation="Wales"</code> — official Welsh Index of Multiple Deprivation 2025</h3>
+<p><code>year=2025</code> is the default. It reads WIMD 2025 from the StatsWales API, each
+neighbourhood's local authority from the same dataset's list of areas, and its
+mid-2022 residents from Nomis, the year England's index uses. So it returns the
+columns an analysis reads from England's index: <code>geography_code</code> (<strong>2021</strong>
+LSOA), <code>geography_name</code>, <code>nation</code>, <code>lad_code</code>, <code>lad_name</code>, <code>imd_rank</code>,
+<code>imd_decile</code> and <code>population</code>, plus a rank and decile for each of WIMD's eight
+domains (<code>income</code>, <code>employment</code>, <code>health</code>, <code>education</code>, <code>access</code>, <code>housing</code>,
+<code>community_safety</code>, <code>physical_environment</code>). WIMD publishes no scores.</p>
+<p>Before this version <code>load_imd(nation="Wales")</code> gave WIMD 2019 on <strong>2011</strong>
+LSOAs. Pass <code>year=2019</code> for it, as below.</p>
+<h3 id="nationwales-year2019-scotland-northern-ireland-official-within-nation"><code>nation="Wales", year=2019</code> / <code>"Scotland"</code> / <code>"Northern Ireland"</code> — official, within-nation</h3>
 <p>Each nation's own official index, fetched from its government source (WIMD 2019,
 SIMD 2020, NIMDM 2017). These publish <strong>ranks</strong> (1 = most deprived), so the
 output is <code>geography_code</code> (LSOA / Data Zone / SOA), <code>geography_name</code>, <code>nation</code>,
@@ -1691,9 +1725,8 @@ by nation</strong> (only income/employment/health/education/access are shared):<
 </table>
 <div class="admonition note">
 <p class="admonition-title">2025 availability</p>
-<p>Only <strong>England</strong> has a 2025 index. <code>load_imd(nation="Wales", year=2025)</code>
-raises — WIMD 2025 has no stable machine-readable download on StatsWales
-yet. Scotland and NI have no 2025 release at all.</p>
+<p>England and Wales have a 2025 index. Scotland and Northern Ireland have no
+2025 release, so <code>year=2025</code> raises for them.</p>
 </div>
 <div class="admonition note">
 <p class="admonition-title">Reading XLSX/ODS sources</p>
@@ -1736,9 +1769,10 @@ dependency). No extra setup needed.</p>
 <p>Use this only when comparing areas in different nations; its <code>imd_rank</code> /
 <code>imd_decile</code> are the UK re-ranking, not a nation's official figures (those are
 in <code>nation_decile</code>, or use the single-nation calls above).</p>
-<h2 id="keeping-the-english-index-on-this-machine">Keeping the English index on this machine</h2>
+<h2 id="keeping-an-index-on-this-machine">Keeping an index on this machine</h2>
 <p><code>load_imd(nation="England")</code> downloads the published file from gov.uk the
-first time a program asks for it. To run with no download, keep a copy in the
+first time a program asks for it, and <code>load_imd(nation="Wales")</code> asks
+StatsWales and Nomis. To run with no download, keep a copy in the
 data folder, the same one that holds the
 <a href="../postcodes/#looking-up-postcodes-on-this-machine">postcode table</a>:</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">uk_open_data.imd</span><span class="w"> </span><span class="kn">import</span> <span class="n">download_imd</span><span class="p">,</span> <span class="n">imd_path</span><span class="p">,</span> <span class="n">keep_imd</span><span class="p">,</span> <span class="n">load_imd</span>
@@ -1753,8 +1787,11 @@ demonstration or a test. Give a DataFrame or a list of row dictionaries with
 at least <code>geography_code</code>, <code>geography_name</code>, <code>lad_code</code>, <code>lad_name</code>,
 <code>imd_decile</code> and <code>population</code>. Columns you leave out come back empty. The
 <code>note</code> says where the figures came from, and <code>kept_imd_note()</code> reads it back.</p>
-<p>Pass <code>year=2019</code> to any of these for the 2019 index. Only the English index
-can be kept. A <code>url</code> given to <code>load_imd</code> is always downloaded.</p>
+<p>Pass <code>year=2019</code> to any of these for the 2019 English index. Pass
+<code>nation="Wales"</code> for the Welsh 2025 index, such as
+<code>download_imd(2025, "Wales")</code>. Only these can be kept: the English index of
+2019 or 2025, and the Welsh index of 2025. A <code>url</code> given to <code>load_imd</code> is
+always downloaded.</p>
 <h2 id="joining-to-boundaries-and-statistics">Joining to boundaries and statistics</h2>
 <p><code>geography_code</code> matches the rest of KindTech, so deprivation overlays onto a map
 or merges with population for per-capita work:</p>
@@ -1769,11 +1806,11 @@ or merges with population for per-capita work:</p>
 </code></pre></div>
 <div class="admonition warning">
 <p class="admonition-title">LSOA vintage</p>
-<p><strong>England IoD 2025</strong> is on <strong>2021</strong> LSOAs, so it joins natively to Census
-2021 and the default boundaries — no crosswalk needed. This is the easiest
-path for English analysis.</p>
-<p>Everything else — <strong>England IoD 2019</strong>, the <strong>composite (<code>nation="UK"</code>)</strong>,
-and Wales/Scotland/NI — is on <strong>2011</strong> geographies. To join those, either
+<p><strong>England IoD 2025</strong> and <strong>WIMD 2025</strong> are on <strong>2021</strong> LSOAs, so they join
+natively to Census 2021 and the default boundaries — no crosswalk needed.</p>
+<p>Everything else — <strong>England IoD 2019</strong>, <strong>WIMD 2019</strong>, the <strong>composite
+(<code>nation="UK"</code>)</strong>, Scotland and Northern Ireland — is on <strong>2011</strong> or older
+geographies. To join those, either
 use 2011 boundaries (<code>load_geodata("LSOA", year="2011")</code>) or map postcodes
 via <code>lsoa11</code> (see <a href="../postcodes/">Postcodes</a>).</p>
 </div>

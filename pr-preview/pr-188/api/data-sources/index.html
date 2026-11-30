@@ -1361,6 +1361,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#datasets-the-package-uses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Datasets the package uses
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-requests-are-made" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How requests are made
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#architecture" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2122,6 +2144,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#datasets-the-package-uses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Datasets the package uses
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-requests-are-made" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How requests are made
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#architecture" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2695,7 +2739,14 @@ government source (not the composite):</p>
 <td>CSV</td>
 </tr>
 <tr>
-<td><code>"Wales"</code></td>
+<td><code>"Wales"</code> (default <code>year=2025</code>)</td>
+<td>WIMD 2025 (27 Nov 2025, revised 6 Feb 2026)</td>
+<td>LSOA 2021</td>
+<td>StatsWales API, with residents from Nomis</td>
+<td>CSV</td>
+</tr>
+<tr>
+<td><code>"Wales", year=2019</code></td>
 <td>WIMD 2019</td>
 <td>LSOA 2011</td>
 <td>gov.wales</td>
@@ -2726,9 +2777,27 @@ crime + a population denominator, NI adds living environment + crime &amp;
 disorder). All sources are fetched live and cached for the session; the
 spreadsheet sources (Wales ODS, Scotland XLSX) are read with
 <a href="https://pypi.org/project/python-calamine/"><code>python-calamine</code></a>.</p>
-<p><strong>Pending:</strong> <code>load_imd(nation="Wales", year=2025)</code> (WIMD 2025, 27 Nov 2025) is
-not wired up — StatsWales has no stable machine-readable download endpoint yet.
-Scotland and NI have no 2025 release.</p>
+<p><strong>WIMD 2025</strong> comes from the StatsWales API, which needs no key. The dataset
+"index and domain ranks and groups, for Lower layer Super Output Areas" has
+the id <code>9706edd9-73ad-4902-bb12-7ccd7038626e</code>:</p>
+<ul>
+<li><code>GET https://api.stats.gov.wales/v2/&lt;id&gt;/data?lang=en-gb&amp;format=csv</code> gives
+  one long table, a row for each area, measure and domain, with the columns
+  <code>Data values</code>, <code>Data description</code>, <code>Area code</code>, <code>Area name</code>, <code>Domain</code> and
+  <code>Notes</code>. KindTech keeps the <code>Rank</code> and <code>Decile</code> rows of the 1,917
+  neighbourhoods (<code>W01…</code>) and drops the rows for local authorities.</li>
+<li><code>GET https://api.stats.gov.wales/v2/&lt;id&gt;/filters</code> lists each local
+  authority (<code>W06…</code>) with its neighbourhoods, which gives <code>lad_code</code> and
+  <code>lad_name</code>.</li>
+<li>The residents are the 2021-based small-area estimates on Nomis
+  (<code>NM_2014_1</code>) for mid-2022, all ages, asked for Wales's neighbourhoods only
+  (<code>geography=2092957700TYPE151</code>). That is the same year England's 2025
+  index uses for its population.</li>
+</ul>
+<p>The result has the columns England's index has for an analysis
+(<code>geography_code</code>, <code>geography_name</code>, <code>lad_code</code>, <code>lad_name</code>, <code>imd_rank</code>,
+<code>imd_decile</code>, <code>population</code>), plus a rank and decile for each of WIMD's eight
+domains. WIMD publishes no scores. Scotland and NI have no 2025 release.</p>
 <p><strong>Licensing:</strong> Open Government Licence v3.0 — England IoD (MHCLG), WIMD (Welsh
 Government), SIMD (Scottish Government), NIMDM (NISRA / Open Data NI).</p>
 <h3 id="composite-uk-imd">Composite UK IMD</h3>
@@ -3083,6 +3152,77 @@ ArcGIS field names:</p>
 <span class="n">geo_code_field</span><span class="p">(</span><span class="s2">&quot;LAD&quot;</span><span class="p">,</span> <span class="mi">2024</span><span class="p">)</span>  <span class="c1"># &quot;LAD24CD&quot;</span>
 <span class="n">geo_name_field</span><span class="p">(</span><span class="s2">&quot;LAD&quot;</span><span class="p">,</span> <span class="mi">2024</span><span class="p">)</span>  <span class="c1"># &quot;LAD24NM&quot;</span>
 </code></pre></div>
+<hr />
+<h2 id="datasets-the-package-uses">Datasets the package uses</h2>
+<p><code>list_datasets()</code> lists every published dataset the package loads, each
+described once:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">uk_open_data.analyses</span><span class="w"> </span><span class="kn">import</span> <span class="n">list_datasets</span>
+
+<span class="k">for</span> <span class="n">dataset</span> <span class="ow">in</span> <span class="n">list_datasets</span><span class="p">():</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">dataset</span><span class="o">.</span><span class="n">source</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">dataset</span><span class="o">.</span><span class="n">topic</span><span class="p">,</span> <span class="n">dataset</span><span class="o">.</span><span class="n">nations</span><span class="p">,</span> <span class="n">dataset</span><span class="o">.</span><span class="n">used_by</span><span class="p">)</span>
+<span class="c1"># iod-2025 people (&#39;E&#39;,) (&#39;reach-deprivation&#39;,)</span>
+<span class="c1"># nomis-nm_2124_1 business-and-economy (&#39;E&#39;, &#39;W&#39;) (&#39;need-reach&#39;, ...)</span>
+<span class="c1"># ...</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>source</code></td>
+<td>The published source: id, name, publisher, address, licence, edition and credit lines. A result cites it by the same <code>source.id</code>, with its own words for what it was used for and the edition of any copy kept on the machine</td>
+</tr>
+<tr>
+<td><code>topic</code></td>
+<td>The <a href="https://www.data.gov.uk/">data.gov.uk</a> collection it belongs under: <code>people</code>, <code>business-and-economy</code>, <code>environment</code>, <code>government-and-parliament</code>, <code>land-and-property</code> or <code>transport</code></td>
+</tr>
+<tr>
+<td><code>area</code></td>
+<td>The kind of area its figures are for, with its edition, such as "Lower layer Super Output Areas (2021)"</td>
+</tr>
+<tr>
+<td><code>nations</code></td>
+<td>The nations the package reads it for: <code>E</code>, <code>W</code>, <code>S</code> and <code>N</code></td>
+</tr>
+<tr>
+<td><code>used_by</code></td>
+<td>The analyses that can cite it. It is empty for an index that only <code>load_imd</code> offers</td>
+</tr>
+</tbody>
+</table>
+<p>Every source an analysis result cites is in the list, and a test checks
+this. The list leaves out a Nomis table that you choose yourself as the need,
+and the boundary outlines a map draws. Maps credit the outlines in their
+footnote rather than citing them as a source.</p>
+<hr />
+<h2 id="how-requests-are-made">How requests are made</h2>
+<p>Every loader fetches the same way:</p>
+<ul>
+<li>Each request names the package in its <code>User-Agent</code> header, as
+  <code>uk-open-data/&lt;version&gt; (+https://github.com/KindTechUK/uk-open-data)</code>, so a
+  publisher can tell who is asking.</li>
+<li>A request is tried again, up to three times in all, when the connection
+  fails or drops part way through an answer, or the source answers 429, 500,
+  502, 503 or 504. It waits one second and then two, or as long as the
+  source's <code>Retry-After</code> header asks, up to 30 seconds. A source that is too
+  slow to answer is not asked again, because it would only be slow again; nor
+  is one whose certificate or proxy fails.</li>
+<li>A source that still fails, or answers with another error, raises a
+  <code>requests.RequestException</code>. The ONS boundary service can answer with an
+  error in the body of a successful reply, and that raises too. Some calls
+  turn the error into one of their own: <code>download_postcode_table</code> raises
+  <code>PostcodeTableError</code>, and <code>download_centres</code> raises <code>ValueError</code>, which the
+  access and distance analysis gives as an <code>AnalysisInputError</code>.</li>
+<li>No loader returns an empty table or collection because a request failed.
+  An empty result means the source has nothing that matches, with one
+  exception: <code>load_geodata</code> gives an empty collection, and logs an error, when
+  a boundary service keeps paging without end or gives the same page twice,
+  so that a part of a layer is never taken for the whole.</li>
+</ul>
 <hr />
 <h2 id="architecture">Architecture</h2>
 <p>KindTech ingests from two completely separate APIs into two independent CSV

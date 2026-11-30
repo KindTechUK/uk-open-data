@@ -53,7 +53,7 @@ uv run uk-open-data connector --transport streamable-http --port 8000
 | Tool | What it does |
 | --- | --- |
 | `find_analysis` | Finds the analysis that answers a question, and says what data it needs. |
-| `describe_place` | Describes a place in England from the Indices of Deprivation 2025. |
+| `describe_place` | Describes a place in England or Wales from that nation's own index of deprivation. |
 | `run_analysis_on_counts` | Runs an analysis on counts that are already totalled by area or by group. |
 
 ### `find_analysis`
@@ -83,7 +83,7 @@ answer["sources"]           # publisher, edition, licence and link
 ```
 
 `status` is `found`, `choose` (several places match, listed in `matches`),
-`not_found`, `not_covered` (outside England), `not_accepted` (a full postcode
+`not_found`, `not_covered` (outside England and Wales), `not_accepted` (a full postcode
 or a street address) or `unavailable` (a data source could not be reached).
 
 A full postcode is not accepted, even a venue's, because nothing tells a
@@ -97,15 +97,19 @@ areas, not buildings, and an address can be a person's home. The message says
 an address should not be sent and asks for the council area or the first half
 of the postcode.
 
-The tool describes places in England only, because the deprivation index it
-reads is England's. A council, code or postcode in Wales gives `not_covered`
-with a message that says the place is in Wales and that the analyses which
-cover England and Wales still work for it.
+The tool describes places in England and Wales. A place is compared only
+with its own nation: an English place from the English Indices of Deprivation
+2025, a Welsh place from the Welsh Index of Multiple Deprivation 2025 and its
+residents from Nomis. `place.coverage` names that nation, and the comparison
+figure is `england_share_residents_most_deprived_20` or
+`wales_share_residents_most_deprived_20`. A place in Scotland or Northern
+Ireland gives `not_covered`.
 
 The deprivation index is read from a copy kept on this machine when there is
 one, and the source in the answer then says so. When you host the connector,
-keep it when the image is built (`uk_open_data.imd.download_imd`), so the first
-call does not wait on a download. A copy kept with `uk_open_data.imd.keep_imd`
+keep both nations' indices when the image is built
+(`uk_open_data.imd.download_imd()` and `download_imd(2025, "Wales")`), so the
+first call does not wait on a download. A copy kept with `uk_open_data.imd.keep_imd`
 that leaves out the types of deprivation gives the same answer without that
 table, and says so in `warnings`. A copy that cannot be read gives the status
 `unavailable`.

@@ -318,7 +318,8 @@ government source (not the composite):
 |---|---|---|---|---|
 | `"England"` (default `year=2025`) | IoD 2025 (30 Oct 2025) | LSOA 2021 | gov.uk File 7 | CSV |
 | `"England", year=2019` | IoD 2019 | LSOA 2011 | gov.uk File 7 | CSV |
-| `"Wales"` | WIMD 2019 | LSOA 2011 | gov.wales | ODS |
+| `"Wales"` (default `year=2025`) | WIMD 2025 (27 Nov 2025, revised 6 Feb 2026) | LSOA 2021 | StatsWales API, with residents from Nomis | CSV |
+| `"Wales", year=2019` | WIMD 2019 | LSOA 2011 | gov.wales | ODS |
 | `"Scotland"` | SIMD 2020v2 | Data Zone 2011 | gov.scot | XLSX |
 | `"Northern Ireland"` | NIMDM 2017 | SOA 2001 | Open Data NI | CSV |
 
@@ -332,9 +333,27 @@ disorder). All sources are fetched live and cached for the session; the
 spreadsheet sources (Wales ODS, Scotland XLSX) are read with
 [`python-calamine`](https://pypi.org/project/python-calamine/).
 
-**Pending:** `load_imd(nation="Wales", year=2025)` (WIMD 2025, 27 Nov 2025) is
-not wired up — StatsWales has no stable machine-readable download endpoint yet.
-Scotland and NI have no 2025 release.
+**WIMD 2025** comes from the StatsWales API, which needs no key. The dataset
+"index and domain ranks and groups, for Lower layer Super Output Areas" has
+the id `9706edd9-73ad-4902-bb12-7ccd7038626e`:
+
+- `GET https://api.stats.gov.wales/v2/<id>/data?lang=en-gb&format=csv` gives
+  one long table, a row for each area, measure and domain, with the columns
+  `Data values`, `Data description`, `Area code`, `Area name`, `Domain` and
+  `Notes`. KindTech keeps the `Rank` and `Decile` rows of the 1,917
+  neighbourhoods (`W01…`) and drops the rows for local authorities.
+- `GET https://api.stats.gov.wales/v2/<id>/filters` lists each local
+  authority (`W06…`) with its neighbourhoods, which gives `lad_code` and
+  `lad_name`.
+- The residents are the 2021-based small-area estimates on Nomis
+  (`NM_2014_1`) for mid-2022, all ages, asked for Wales's neighbourhoods only
+  (`geography=2092957700TYPE151`). That is the same year England's 2025
+  index uses for its population.
+
+The result has the columns England's index has for an analysis
+(`geography_code`, `geography_name`, `lad_code`, `lad_name`, `imd_rank`,
+`imd_decile`, `population`), plus a rank and decile for each of WIMD's eight
+domains. WIMD publishes no scores. Scotland and NI have no 2025 release.
 
 **Licensing:** Open Government Licence v3.0 — England IoD (MHCLG), WIMD (Welsh
 Government), SIMD (Scottish Government), NIMDM (NISRA / Open Data NI).
@@ -517,6 +536,63 @@ from uk_open_data._mapping import geo_code_field, geo_name_field
 geo_code_field("LAD", 2024)  # "LAD24CD"
 geo_name_field("LAD", 2024)  # "LAD24NM"
 ```
+
+---
+
+## Datasets the package uses
+
+`list_datasets()` lists every published dataset the package loads, each
+described once:
+
+```python
+from uk_open_data.analyses import list_datasets
+
+for dataset in list_datasets():
+    print(dataset.source.id, dataset.topic, dataset.nations, dataset.used_by)
+# iod-2025 people ('E',) ('reach-deprivation',)
+# nomis-nm_2124_1 business-and-economy ('E', 'W') ('need-reach', ...)
+# ...
+```
+
+| Field | What it holds |
+|---|---|
+| `source` | The published source: id, name, publisher, address, licence, edition and credit lines. A result cites it by the same `source.id`, with its own words for what it was used for and the edition of any copy kept on the machine |
+| `topic` | The [data.gov.uk](https://www.data.gov.uk/) collection it belongs under: `people`, `business-and-economy`, `environment`, `government-and-parliament`, `land-and-property` or `transport` |
+| `area` | The kind of area its figures are for, with its edition, such as "Lower layer Super Output Areas (2021)" |
+| `nations` | The nations the package reads it for: `E`, `W`, `S` and `N` |
+| `used_by` | The analyses that can cite it. It is empty for an index that only `load_imd` offers |
+
+Every source an analysis result cites is in the list, and a test checks
+this. The list leaves out a Nomis table that you choose yourself as the need,
+and the boundary outlines a map draws. Maps credit the outlines in their
+footnote rather than citing them as a source.
+
+---
+
+## How requests are made
+
+Every loader fetches the same way:
+
+- Each request names the package in its `User-Agent` header, as
+  `uk-open-data/<version> (+https://github.com/KindTechUK/uk-open-data)`, so a
+  publisher can tell who is asking.
+- A request is tried again, up to three times in all, when the connection
+  fails or drops part way through an answer, or the source answers 429, 500,
+  502, 503 or 504. It waits one second and then two, or as long as the
+  source's `Retry-After` header asks, up to 30 seconds. A source that is too
+  slow to answer is not asked again, because it would only be slow again; nor
+  is one whose certificate or proxy fails.
+- A source that still fails, or answers with another error, raises a
+  `requests.RequestException`. The ONS boundary service can answer with an
+  error in the body of a successful reply, and that raises too. Some calls
+  turn the error into one of their own: `download_postcode_table` raises
+  `PostcodeTableError`, and `download_centres` raises `ValueError`, which the
+  access and distance analysis gives as an `AnalysisInputError`.
+- No loader returns an empty table or collection because a request failed.
+  An empty result means the source has nothing that matches, with one
+  exception: `load_geodata` gives an empty collection, and logs an error, when
+  a boundary service keeps paging without end or gives the same page twice,
+  so that a part of a layer is never taken for the whole.
 
 ---
 

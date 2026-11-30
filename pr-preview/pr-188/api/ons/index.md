@@ -59,6 +59,7 @@ DataFrame (pandas or polars, depending on what's installed). If both are availab
 #### Raises
 
 - `ValueError` — If the dataset doesn't exist or the response can't be parsed
+- `requests.RequestException` — If Nomis cannot be reached or answers with an error
 - `ImportError` — If neither pandas nor polars is installed
 
 !!! warning "Row limit"
