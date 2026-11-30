@@ -34,6 +34,8 @@ from typing import Any
 
 import requests
 
+from uk_open_data import _http
+
 logger = logging.getLogger(__name__)
 
 DATA_DIR_VARIABLE = "UK_OPEN_DATA_DIR"
@@ -326,8 +328,7 @@ def download_postcode_table(
     url, sha256 = _resolve_download(url, sha256)
     logger.info("GET %s", url)
     try:
-        response = requests.get(url, timeout=_DOWNLOAD_TIMEOUT)
-        response.raise_for_status()
+        response = _http.get(url, timeout=_DOWNLOAD_TIMEOUT)
     except requests.RequestException as exc:
         msg = f"The postcode table could not be fetched from {url}."
         raise PostcodeTableError(msg) from exc

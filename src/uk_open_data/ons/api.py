@@ -31,8 +31,8 @@ import re
 from typing import Any
 
 import narwhals.stable.v2 as nw
-import requests
 
+from uk_open_data import _http
 from uk_open_data._frames import csv_to_frame, dicts_to_frame
 from uk_open_data._mapping import (
     extract_code,
@@ -109,6 +109,8 @@ def load_ons(
     Raises:
         ValueError: If the dataset ID doesn't exist, the response
             can't be parsed, or conflicting geography params are given.
+        requests.RequestException: If Nomis cannot be reached or answers
+            with an error.
         ImportError: If neither pandas nor polars is installed.
     """
     dataset_id = resolve_dataset_id(dataset_id)
@@ -141,8 +143,7 @@ def load_ons(
 
     logger.info("Querying NOMIS API: %s", url)
 
-    response = requests.get(url, timeout=60)
-    response.raise_for_status()
+    response = _http.get(url)
 
     # Check for HTML error page
     if response.text.strip().startswith("<!DOCTYPE html>"):

@@ -7,6 +7,7 @@ import connector_fakes as fakes
 import pytest
 import requests
 
+from uk_open_data import _http
 from uk_open_data.analyses import reach_deprivation
 from uk_open_data.analyses.access_distance import clear_centres_cache
 from uk_open_data.analyses.maps import clear_outline_cache
@@ -14,6 +15,13 @@ from uk_open_data.analyses.need_reach import clear_need_cache
 from uk_open_data.analyses.who_we_miss import clear_residents_cache
 from uk_open_data.connector import analyses, maps, places
 from uk_open_data.postcodes import build_postcode_table, install_postcode_table, offline
+
+
+@pytest.fixture(autouse=True)
+def ask_each_source_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make every request once, without waiting, so a fake answer is not retried."""
+    monkeypatch.setattr(_http, "ATTEMPTS", 1)
+    monkeypatch.setattr(_http, "WAIT_SECONDS", 0)
 
 
 @pytest.fixture(autouse=True)

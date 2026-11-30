@@ -22,6 +22,8 @@ from dataclasses import dataclass
 from html import escape
 from typing import Any
 
+import requests
+
 from uk_open_data._mapping import geo_code_field
 from uk_open_data.analyses._model import AnalysisResult, MapLayer, MapSpec, Source
 from uk_open_data.geo import load_geodata
@@ -241,8 +243,8 @@ def _outlines(
 ) -> list[dict[str, Any]]:
     """Fetch outlines by code, and ask once more for any that did not come.
 
-    The service is asked for a batch of codes at a time, and the loader gives
-    nothing for a batch it could not fetch.
+    The service is asked for a batch of codes at a time, and a batch it could
+    not fetch gives nothing.
     """
     field = geo_code_field(geography_type, year)
     features = _batches(geography_type, year, field, codes, detail)
@@ -269,14 +271,18 @@ def _batches(
     features: list[dict[str, Any]] = []
     for start in range(0, len(codes), size):
         filters: dict[str, Any] = {field: codes[start : start + size]}
-        geojson = load_geodata(
-            geography_type,
-            year=str(year),
-            coverage=_COVERAGE.get(geography_type, "UK"),
-            boundary_type=layer,
-            simplify_m=detail,
-            **filters,
-        )
+        try:
+            geojson = load_geodata(
+                geography_type,
+                year=str(year),
+                coverage=_COVERAGE.get(geography_type, "UK"),
+                boundary_type=layer,
+                simplify_m=detail,
+                **filters,
+            )
+        except requests.RequestException:
+            # A batch that does not come is asked for again, or drawn coarser.
+            continue
         features.extend(geojson.get("features", []))
     return features
 
@@ -370,14 +376,16 @@ def _every_authority() -> list[dict[str, Any]]:
     """
     with _kept_lock:
         if not _kept_authorities:
-            _kept_authorities.extend(
-                load_geodata(
+            try:
+                every = load_geodata(
                     AROUND_TYPE,
                     year=str(AROUND_YEAR),
                     coverage="UK",
                     boundary_type=BOUNDARY_TYPE,
-                ).get("features", [])
-            )
+                )
+            except requests.RequestException:
+                every = {}
+            _kept_authorities.extend(every.get("features", []))
         # A list of its own, so forgetting the outlines does not empty it.
         return list(_kept_authorities)
 

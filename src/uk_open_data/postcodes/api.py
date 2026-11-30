@@ -24,8 +24,7 @@ import logging
 from collections.abc import Iterable, Iterator
 from typing import Any
 
-import requests
-
+from uk_open_data import _http
 from uk_open_data._frames import dicts_to_frame
 from uk_open_data._mapping import extract_code
 
@@ -271,7 +270,7 @@ def outcode_to_geography(
         centroid = _get(f"{base_url}/outcodes/{outcode}")
         nearest = None
         if centroid and centroid.get("longitude") is not None:
-            results = _get_list(
+            results = _get(
                 f"{base_url}/postcodes",
                 params={
                     "lon": centroid["longitude"],
@@ -293,26 +292,13 @@ def outcode_to_geography(
 def _post(url: str, payload: dict) -> dict:
     """POST JSON and return the parsed body."""
     logger.info("POST %s", url)
-    response = requests.post(url, json=payload, timeout=60)
-    response.raise_for_status()
-    return response.json()
+    return _http.post(url, json=payload).json()
 
 
-def _get(url: str, params: dict | None = None) -> dict | None:
-    """GET a single-object endpoint, returning its ``result`` (or None on 404)."""
+def _get(url: str, params: dict | None = None) -> Any:
+    """GET an endpoint and return its ``result``, or None when it finds nothing."""
     logger.info("GET %s", url)
-    response = requests.get(url, params=params, timeout=60)
+    response = _http.get(url, params=params, allow=(404,))
     if response.status_code == 404:
         return None
-    response.raise_for_status()
-    return response.json().get("result")
-
-
-def _get_list(url: str, params: dict | None = None) -> list | None:
-    """GET a list endpoint, returning its ``result`` list (or None)."""
-    logger.info("GET %s", url)
-    response = requests.get(url, params=params, timeout=60)
-    if response.status_code == 404:
-        return None
-    response.raise_for_status()
     return response.json().get("result")

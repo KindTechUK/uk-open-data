@@ -14,7 +14,7 @@ import logging
 import re
 from pathlib import Path
 
-import requests
+from uk_open_data import _http
 
 logging.basicConfig(
     level=logging.INFO,
@@ -120,8 +120,7 @@ def _fetch_services(
 ) -> list[str]:
     """Fetch FeatureServer names from the ArcGIS REST JSON API."""
     logger.info("Fetching service catalog from %s", base_url)
-    resp = requests.get(base_url, params={"f": "json"}, timeout=120)
-    resp.raise_for_status()
+    resp = _http.get(base_url, params={"f": "json"}, timeout=120)
     data = resp.json()
     if "services" not in data:
         logger.warning("API response missing 'services' key; returning empty list")

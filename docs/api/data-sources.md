@@ -520,6 +520,33 @@ geo_name_field("LAD", 2024)  # "LAD24NM"
 
 ---
 
+## How requests are made
+
+Every loader fetches the same way:
+
+- Each request names the package in its `User-Agent` header, as
+  `uk-open-data/<version> (+https://github.com/KindTechUK/uk-open-data)`, so a
+  publisher can tell who is asking.
+- A request is tried again, up to three times in all, when the connection
+  fails or drops part way through an answer, or the source answers 429, 500,
+  502, 503 or 504. It waits one second and then two, or as long as the
+  source's `Retry-After` header asks, up to 30 seconds. A source that is too
+  slow to answer is not asked again, because it would only be slow again; nor
+  is one whose certificate or proxy fails.
+- A source that still fails, or answers with another error, raises a
+  `requests.RequestException`. The ONS boundary service can answer with an
+  error in the body of a successful reply, and that raises too. Some calls
+  turn the error into one of their own: `download_postcode_table` raises
+  `PostcodeTableError`, and `download_centres` raises `ValueError`, which the
+  access and distance analysis gives as an `AnalysisInputError`.
+- No loader returns an empty table or collection because a request failed.
+  An empty result means the source has nothing that matches, with one
+  exception: `load_geodata` gives an empty collection, and logs an error, when
+  a boundary service keeps paging without end or gives the same page twice,
+  so that a part of a layer is never taken for the whole.
+
+---
+
 ## Architecture
 
 KindTech ingests from two completely separate APIs into two independent CSV

@@ -156,7 +156,7 @@ class TestListDatasetAliases:
 class TestLoadOnsGeographyType:
     """Tests for load_ons() with geography_type parameter."""
 
-    @mock.patch("uk_open_data.ons.api.requests.get")
+    @mock.patch("uk_open_data._http.requests.get")
     def test_geography_type_resolves(self, mock_get):
         """geography_type='LAD' should resolve to TYPE424."""
         mock_response = mock.MagicMock()
@@ -171,7 +171,7 @@ class TestLoadOnsGeographyType:
         call_url = mock_get.call_args[0][0]
         assert "geography=TYPE424" in call_url
 
-    @mock.patch("uk_open_data.ons.api.requests.get")
+    @mock.patch("uk_open_data._http.requests.get")
     def test_geography_type_with_year(self, mock_get):
         """geography_type='LAD' with time='2020' should use TYPE434."""
         mock_response = mock.MagicMock()
@@ -186,7 +186,7 @@ class TestLoadOnsGeographyType:
         call_url = mock_get.call_args[0][0]
         assert "geography=TYPE434" in call_url
 
-    @mock.patch("uk_open_data.ons.api.requests.get")
+    @mock.patch("uk_open_data._http.requests.get")
     def test_dataset_alias_resolves(self, mock_get):
         """load_ons('population') should resolve to NM_2002_1."""
         mock_response = mock.MagicMock()

@@ -516,7 +516,7 @@ def _run_here(rows=POSTCODE_ROWS, how=None):
     options = None if how is None else {"postcode_lookup": how}
     with (
         mock.patch("uk_open_data.analyses._steps.lookup_postcodes") as online,
-        mock.patch("uk_open_data.analyses._centres.requests.get") as fetch,
+        mock.patch("uk_open_data._http.requests.get") as fetch,
         mock.patch("uk_open_data.analyses._centres.load_geodata") as boundaries,
     ):
         try:
@@ -681,7 +681,7 @@ def test_download_fetches_and_keeps_the_centres():
 def _pages(asked: list, rows: list[tuple]) -> mock.Mock:
     """The boundary service, giving two neighbourhoods at a time."""
 
-    def get(url, params, timeout):
+    def get(url: str, params: dict, timeout: float, headers: dict) -> mock.Mock:
         asked.append((url, dict(params), timeout))
         start = params["resultOffset"]
         features = [
@@ -705,7 +705,7 @@ def test_download_fetches_neighbourhood_centres_page_by_page():
     ]
     asked: list = []
     assert centres_path("neighbourhood") is None
-    with mock.patch("uk_open_data.analyses._centres.requests.get", _pages(asked, rows)):
+    with mock.patch("uk_open_data._http.requests.get", _pages(asked, rows)):
         path = download_centres("neighbourhood")
     assert centres_path("neighbourhood") == path
     assert path.name == "neighbourhoods-2021.json"
@@ -735,7 +735,7 @@ def test_download_fetches_neighbourhood_centres_page_by_page():
 )
 def test_neighbourhood_centres_that_cannot_be_fetched_keep_nothing(response):
     with (
-        mock.patch("uk_open_data.analyses._centres.requests.get", response),
+        mock.patch("uk_open_data._http.requests.get", response),
         pytest.raises(ValueError, match="boundary service"),
     ):
         download_centres("neighbourhood")
@@ -746,7 +746,7 @@ def test_a_service_that_does_not_page_stops_the_fetch():
     same = {"features": [{"attributes": {"LSOA21CD": "E01000001"}}] * 2000}
     response = mock.Mock(return_value=mock.Mock(json=lambda: same))
     with (
-        mock.patch("uk_open_data.analyses._centres.requests.get", response),
+        mock.patch("uk_open_data._http.requests.get", response),
         pytest.raises(ValueError, match="kept returning"),
     ):
         download_centres("neighbourhood")
@@ -764,11 +764,17 @@ def test_keeping_centres_for_an_unknown_level_is_refused():
         keep_centres(NEIGHBOURHOOD_CENTRES, "invented for a test.", "street")
 
 
-def test_centres_that_cannot_be_fetched_are_an_input_error():
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"return_value": {"type": "FeatureCollection", "features": []}},
+        {"side_effect": requests.ConnectionError("the boundary service is down")},
+    ],
+)
+def test_centres_that_cannot_be_fetched_are_an_input_error(answer: dict) -> None:
     keep_need_figures("residents", NEED, "invented for a test.")
-    empty = {"type": "FeatureCollection", "features": []}
     with (
-        mock.patch("uk_open_data.analyses._centres.load_geodata", return_value=empty),
+        mock.patch("uk_open_data.analyses._centres.load_geodata", **answer),
         pytest.raises(AnalysisInputError, match="download_centres"),
     ):
         _run()

@@ -356,16 +356,15 @@ def test_a_run_that_fails_is_not_recorded(index, counts_file, capsys, caplog):
     assert caplog.records == []
 
 
-def _no_outlines(*args, **kwargs):
+def _no_outlines(*args: object, **kwargs: object) -> None:
     """Stand in for the boundary service when it cannot be reached.
 
-    The real one logs its error, which holds its web address, and gives back
-    no outlines.
+    The real one raises an error whose text holds its web address.
     """
-    log = logging.getLogger("uk_open_data.geo.api")
     assert logging.getLogger("uk_open_data.geo").handlers, "the log is not kept quiet"
-    log.error("Error querying ArcGIS service: https://services1.arcgis.com/x")
-    return {"type": "FeatureCollection", "features": []}
+    raise requests.ConnectionError(
+        "Max retries exceeded: https://services1.arcgis.com/x"
+    )
 
 
 def test_map_that_cannot_be_fetched_leaves_the_report(

@@ -37,6 +37,7 @@ from typing import Any
 import narwhals.stable.v2 as nw
 import requests
 
+from uk_open_data import _http
 from uk_open_data._frames import (
     csv_to_frame,
     dicts_to_frame,
@@ -273,9 +274,7 @@ def _resolve_nation(nation: str | None) -> str | None:
 def _fetch(url: str) -> requests.Response:
     """Fetch a published file, raising when the source answers with an error."""
     logger.info("Fetching IMD data: %s", url)
-    response = requests.get(url, timeout=60)
-    response.raise_for_status()
-    return response
+    return _http.get(url)
 
 
 def _fetch_raw(url: str) -> nw.DataFrame:
