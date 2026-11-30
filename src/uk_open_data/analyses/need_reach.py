@@ -16,11 +16,9 @@ from typing import Any
 import uk_open_data
 from uk_open_data.analyses._answers import (
     HIDDEN,
-    IN_NEED,
     NeedWords,
     high_need_places,
     look_first,
-    need_words,
     not_counted,
     number,
     sentence_case,
@@ -60,6 +58,7 @@ from uk_open_data.analyses._need import (
     Authority,
     Compared,
     Measure,
+    Need,
     band_by_need,
     choose_compared,
     equal_parts,
@@ -69,7 +68,6 @@ from uk_open_data.analyses._need import (
     high_need_cut,
     load_need,
     load_residents,
-    names_of,
     need_per_1000,
     not_listed_rows,
     read_measure,
@@ -102,8 +100,6 @@ from uk_open_data.analyses._steps import (
     find_postcodes,
     note_placed,
     percent,
-    place_key,
-    places_by_key,
     plural,
     read_min_share,
     read_threshold,
@@ -128,12 +124,6 @@ KEY_FIGURES_FOR_ONE_PLACE = (
     "people_in_need",
 )
 LOWEST = "your lowest reach"
-# The label and the note of the map's need layer when it is shaded by rate.
-NEED_BY_RATE = (
-    "People in need for each 1,000 residents",
-    "Local authorities in five equal groups by people in need for each 1,000 "
-    "residents, so a large place is not darker for its size alone.",
-)
 LARGE_PLACE_DARKER = (
     " A large place is likely to be darker than a small one with the same rate."
 )
@@ -248,10 +238,10 @@ LOW_REACH = (
 )
 CAVEATS = (
     LOW_REACH,
-    "Need is a count of people, so a large local authority is more likely to "
-    "be listed as high need than a small one with the same rate.",
-    "Reach sets the people you helped against everyone counted as in need. "
-    "The people you helped may not all be in that group.",
+    "Need is a count, so a large local authority is more likely to be listed "
+    "as high need than a small one with the same rate.",
+    "Reach sets the people you helped against those counted as in need. The "
+    "people you helped may not all be among them.",
 )
 # Every resident is not a need, so these say what the count is instead.
 CAVEATS_FOR_RESIDENTS = (
@@ -271,7 +261,7 @@ def _charts(words: NeedWords) -> tuple[Chart, ...]:
             title=f"{counted} in the places listed",
             table="priority_areas",
             category_column="geography_name",
-            series=(ChartSeries("people_in_need", counted, "people"),),
+            series=(ChartSeries("people_in_need", counted, words.unit),),
         ),
         Chart(
             id="reach_in_priority_areas",
@@ -313,7 +303,8 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     min_share = read_min_share(options)
     measure = read_measure(options.get("need"))
     trail = Trail()
-    authorities = load_need(measure, trail)
+    need = load_need(measure, trail)
+    authorities = need.authorities
     residents = _residents(measure, trail)
     given: Placed | _Given
     if analysis_input.mode.name == "postcodes":
@@ -327,12 +318,10 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
         given = _read_by_authority(
             analysis_input.values["local_authority"],
             analysis_input.values["count"],
-            authorities,
+            need,
         )
-    located = _keep_listed(given.counts, authorities, threshold, measure)
-    compared = _choose_area(
-        options.get("catchment"), located, authorities, min_share, measure
-    )
+    located = _keep_listed(given.counts, need, threshold, measure)
+    compared = _choose_area(options.get("catchment"), located, need, min_share, measure)
     # Nothing that counts people is written until the totals that would give
     # away a few people left out are known.
     privacy = _left_out(given, located, compared, threshold)
@@ -341,7 +330,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     else:
         _note_by_authority(given, privacy, trail)
     _note_listed(given.counts, located, privacy, trail, measure.covers)
-    words = need_words(measure.id == RESIDENTS.id)
+    words = measure.words
     rows = _rows(located, authorities, compared, residents, words, privacy, trail)
     by_rate = rows[0].need_rate is not None
     figures = _figures(
@@ -421,16 +410,13 @@ class _Given:
     left_out: tuple[tuple[int, ...], ...] = ()
 
 
-def _read_by_authority(
-    places: list[Any],
-    counts: list[Any],
-    authorities: dict[str, Authority],
-) -> _Given:
+def _read_by_authority(places: list[Any], counts: list[Any], need: Need) -> _Given:
     """Total the counts given for each local authority name or code.
 
-    Nothing is written yet: see :func:`_note_by_authority`.
+    A row in a local authority the need figures list with no figure is left
+    out with the others, but not called unlisted: the need's own warning
+    names those places. Nothing is written yet: see :func:`_note_by_authority`.
     """
-    by_key = places_by_key(names_of(authorities))
     totals: Counter[str] = Counter()
     blank = supplied = 0
     bad: list[int] = []
@@ -443,7 +429,7 @@ def _read_by_authority(
             bad.append(row)
         else:
             supplied += count
-            code = by_key.get(place_key(place))
+            code = need.code_for(place)
             if code is None:
                 not_listed.append(row)
             totals[code or UNLISTED] += count
@@ -478,7 +464,7 @@ def _note_by_authority(given: _Given, privacy: LeftOut, trail: Trail) -> None:
 
 def _keep_listed(
     counts: Counter[str],
-    authorities: dict[str, Authority],
+    need: Need,
     threshold: int,
     measure: Measure,
 ) -> dict[str, int]:
@@ -486,11 +472,13 @@ def _keep_listed(
 
     Nothing is written yet: see :func:`_note_listed`.
     """
-    located = {code: n for code, n in counts.items() if code in authorities and n > 0}
+    located = {
+        code: n for code, n in counts.items() if code in need.authorities and n > 0
+    }
     n_located = sum(located.values())
     if n_located < threshold:
         outside = sum(counts.values()) - n_located
-        raise AnalysisInputError(_too_few_placed(outside, threshold, measure))
+        raise AnalysisInputError(_too_few_placed(outside, threshold, measure, need))
     return located
 
 
@@ -566,8 +554,12 @@ def _note_listed(
         )
 
 
-def _too_few_placed(outside: int, threshold: int, measure: Measure) -> str:
-    """Say why too few people could be placed: few were given, or few fitted."""
+def _too_few_placed(outside: int, threshold: int, measure: Measure, need: Need) -> str:
+    """Say why too few people could be placed: few were given, or few fitted.
+
+    The run stops here, so the warning that names the places the need figures
+    have no figure for is said again in the message.
+    """
     if outside < threshold:
         return (
             f"Fewer than {threshold} people could be placed in a local "
@@ -577,21 +569,22 @@ def _too_few_placed(outside: int, threshold: int, measure: Measure) -> str:
     return (
         f"{outside} people are in a place the need figures do not list, or "
         f"outside {measure.covers}, so too few are left to give figures. "
-        f"Check the places in your data. {HOW_TO_NAME_A_PLACE}"
+        f"{need.gap + ' ' if need.gap else ''}Check the places in your data. "
+        f"{HOW_TO_NAME_A_PLACE}"
     )
 
 
 def _choose_area(
     wanted: Any,
     located: dict[str, int],
-    authorities: dict[str, Authority],
+    need: Need,
     min_share: float,
     measure: Measure,
 ) -> Compared:
     """Work out the area to compare, from the option or from where people live."""
     if wanted is None:
-        return guess_compared(located, authorities, min_share, measure)
-    return choose_compared(wanted, authorities, measure)
+        return guess_compared(located, need.authorities, min_share, measure)
+    return choose_compared(wanted, need, measure)
 
 
 # --- the comparison --------------------------------------------------------
@@ -837,14 +830,23 @@ def _authority_table(rows: list[_Row], words: NeedWords) -> Table:
 def _by_count(words: NeedWords) -> tuple[str, str]:
     """The label and the note of the need layer when it is shaded by count."""
     note = f"Local authorities in five equal groups by {words.noun}."
-    if words is IN_NEED:
+    if not words.everyone:
         note += LARGE_PLACE_DARKER
     return sentence_case(words.noun), note
 
 
+def _by_rate(words: NeedWords) -> tuple[str, str]:
+    """The label and the note of the need layer when it is shaded by rate."""
+    return (
+        f"{words.counted} for each 1,000 residents",
+        f"Local authorities in five equal groups by {words.noun} for each 1,000 "
+        "residents, so a large place is not darker for its size alone.",
+    )
+
+
 def _caveats(words: NeedWords) -> tuple[str, ...]:
     """What the figures cannot say, in the words that fit the measure."""
-    return CAVEATS if words is IN_NEED else CAVEATS_FOR_RESIDENTS
+    return CAVEATS_FOR_RESIDENTS if words.everyone else CAVEATS
 
 
 def _map_spec(by_rate: bool, words: NeedWords, rows: list[_Row]) -> MapSpec:
@@ -855,7 +857,7 @@ def _map_spec(by_rate: bool, words: NeedWords, rows: list[_Row]) -> MapSpec:
     Each note says how few places were grouped, when there are fewer than
     the key has groups.
     """
-    need_label, need_note = NEED_BY_RATE if by_rate else _by_count(words)
+    need_label, need_note = _by_rate(words) if by_rate else _by_count(words)
     reached = sum(row.reach_band != NO_REACH for row in rows)
     return MapSpec(
         title=f"{sentence_case(words.topic)} and reach, by local authority",
@@ -929,7 +931,7 @@ def _figures(
             "people_in_need",
             f"{words.counted} in the area you serve ({measure.label})",
             round(sum(need)),
-            "people",
+            words.unit,
         ),
         Figure(
             "reach_per_100_in_need",
@@ -1051,7 +1053,7 @@ def _choices(
     residents_loaded: bool,
 ) -> tuple[Choice, ...]:
     """List the choices the analysis made."""
-    words = need_words(measure.id == RESIDENTS.id)
+    words = measure.words
     shading = Choice(
         id="map_need",
         label=f"How the map shades {words.topic}",
@@ -1062,7 +1064,7 @@ def _choices(
         shading = Choice(
             id="map_need",
             label="How the map shades need",
-            value=NEED_BY_RATE[0],
+            value=_by_rate(words)[0],
             reason=(
                 "A count would make the largest places darkest whatever their "
                 "need. The list of places still goes by the count."

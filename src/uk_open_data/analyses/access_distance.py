@@ -22,9 +22,10 @@ from typing import Any
 import uk_open_data
 from uk_open_data.analyses._answers import (
     AREA,
+    NeedWords,
     column,
-    need_words,
     number,
+    sentence_case,
     values,
 )
 from uk_open_data.analyses._centres import centres_path as centres_path
@@ -222,22 +223,28 @@ PLACED_IN_NEIGHBOURHOODS = (
     "countryside it can move it by a few kilometres."
 )
 
-CHARTS = (
-    Chart(
-        id="people_in_priority_areas",
-        title="People in the places listed",
-        table="priority_areas",
-        category_column="geography_name",
-        series=(ChartSeries("people_in_need", "People", "people"),),
-    ),
-    Chart(
-        id="distance_in_priority_areas",
-        title="Distance from the centre of each place listed to your nearest site",
-        table="priority_areas",
-        category_column="geography_name",
-        series=(ChartSeries("distance_km", "Kilometres", "km"),),
-    ),
+DISTANCE_CHART = Chart(
+    id="distance_in_priority_areas",
+    title="Distance from the centre of each place listed to your nearest site",
+    table="priority_areas",
+    category_column="geography_name",
+    series=(ChartSeries("distance_km", "Kilometres", "km"),),
 )
+
+
+def _charts(words: NeedWords) -> tuple[Chart, ...]:
+    """The two charts of the places listed, in the words that fit the measure."""
+    counted = sentence_case(words.unit)
+    return (
+        Chart(
+            id="people_in_priority_areas",
+            title=f"{counted} in the places listed",
+            table="priority_areas",
+            category_column="geography_name",
+            series=(ChartSeries("people_in_need", counted, words.unit),),
+        ),
+        DISTANCE_CHART,
+    )
 
 
 @dataclass(frozen=True)
@@ -264,7 +271,8 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     use_table = use_postcode_table(options)
     mode = analysis_input.mode.name
     trail = Trail()
-    authorities = load_need(measure, trail)
+    need = load_need(measure, trail)
+    authorities = need.authorities
     centres = load_centres(trail)
     if mode == "site_coordinates":
         sites, supplied = _read_positions(
@@ -276,13 +284,12 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
         placed = locate(postcodes, trail)
         sites = _in_the_uk([p for p in placed if p is not None], trail)
         supplied = len(postcodes)
-    compared = choose_compared(options.get("catchment"), authorities, measure)
+    compared = choose_compared(options.get("catchment"), need, measure)
     rows = _rows(sites, authorities, centres, compared, within, trail)
     figures = _figures(supplied, len(sites), rows, measure, within)
-    headings = need_words(measure.id == RESIDENTS.id).headings()
     tables = (
-        _priority_table(rows, top, within, headings, trail),
-        _authority_table(rows, headings),
+        _priority_table(rows, top, within, measure.words, trail),
+        _authority_table(rows, measure.words),
     )
     return AnalysisResult(
         analysis_id=ANALYSIS_ID,
@@ -292,7 +299,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
         input_mode=mode,
         figures=tuple(figures),
         tables=tables,
-        map=_map_spec(len(rows)),
+        map=_map_spec(len(rows), measure.words),
         working=tuple(trail.working),
         choices=(*trail.choices, *_choices(measure, compared, within, top)),
         checks=_checks(measure, compared),
@@ -316,7 +323,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
                 "The need figures are public counts and are shown in full.",
             ),
         ),
-        charts=CHARTS,
+        charts=_charts(measure.words),
         answer=_answer(figures, tables[0], within, measure),
         key_figures=KEY_FIGURES,
     )
@@ -493,7 +500,7 @@ def _priority_table(
     rows: list[_Row],
     top: int,
     within: float,
-    headings: dict[str, str],
+    words: NeedWords,
     trail: Trail,
 ) -> Table:
     """The local authorities beyond reach, with the most people first."""
@@ -507,7 +514,7 @@ def _priority_table(
             title="Listed the places far from a site",
             detail=(
                 f"The {len(beyond)} local authorities whose centre is more "
-                f"than {within:g} km from a site were put in order of people, "
+                f"than {within:g} km from a site were put in order of {words.unit}, "
                 f"most first. The first {len(ranked)} are listed."
             ),
         )
@@ -520,7 +527,10 @@ def _priority_table(
         )
     return Table(
         id="priority_areas",
-        title="Far from a site: the places where a new site would reach most people",
+        title=(
+            "Far from a site: the places where a new site would reach most "
+            f"{words.unit}"
+        ),
         columns=(
             "rank",
             "geography_code",
@@ -529,17 +539,17 @@ def _priority_table(
             "distance_km",
         ),
         rows=[{"rank": rank, **_table_row(row)} for rank, row in enumerate(ranked, 1)],
-        headings=headings,
+        headings=words.headings(),
     )
 
 
-def _authority_table(rows: list[_Row], headings: dict[str, str]) -> Table:
+def _authority_table(rows: list[_Row], words: NeedWords) -> Table:
     """Every local authority compared, for the map and for a closer look."""
     return Table(
         id="by_local_authority",
         title=(
-            "People and distance to a site in every local authority in the "
-            "area you serve"
+            f"{sentence_case(words.unit)} and distance to a site in every local "
+            "authority in the area you serve"
         ),
         columns=(
             "geography_code",
@@ -560,12 +570,12 @@ def _authority_table(rows: list[_Row], headings: dict[str, str]) -> Table:
             for row in rows
         ],
         detail=True,
-        headings=headings,
+        headings=words.headings(),
     )
 
 
-def _map_spec(places: int) -> MapSpec:
-    """Describe the map of distance and people.
+def _map_spec(places: int, words: NeedWords) -> MapSpec:
+    """Describe the map of distance and people, or of what the need counts.
 
     The note on people says how few places were grouped, when there are
     fewer than the key has groups.
@@ -590,11 +600,11 @@ def _map_spec(places: int) -> MapSpec:
             ),
             MapLayer(
                 id="need",
-                label="People",
+                label=sentence_case(words.unit),
                 value_column="need_band",
                 kind="ordinal",
                 note=(
-                    "Local authorities in five equal groups by people."
+                    f"Local authorities in five equal groups by {words.unit}."
                     f"{few_in_need_bands(places)}"
                 ),
                 categories=NEED_BANDS,
@@ -613,6 +623,7 @@ def _figures(
     need = [row.authority.need for row in rows]
     beyond = [row for row in rows if not row.within_reach]
     people = sum(need)
+    unit, one = measure.words.unit, measure.words.one
     travelled = sum(row.authority.need * row.distance for row in rows)
     return [
         Figure("sites_supplied", "Sites in the data you gave", supplied, "count"),
@@ -631,19 +642,19 @@ def _figures(
         ),
         Figure(
             "people_in_need",
-            f"People in the area you serve ({measure.label})",
+            f"{sentence_case(unit)} in the area you serve ({measure.label})",
             round(people),
-            "people",
+            unit,
         ),
         Figure(
             "average_distance_km",
-            "Average distance from the centre of each person's local authority "
+            f"Average distance from the centre of each {one}'s local authority "
             "to your nearest site",
             round(travelled / people, 1) if people else None,
             "km",
             note=(
-                "Each person is counted at the centre of their local "
-                "authority, so a place with many people counts for more."
+                f"Each {one} is counted at the centre of their local "
+                f"authority, so a place with many {unit} counts for more."
             ),
             # Worked out from distances already rounded to the kilometre, so
             # it says no more about where a site is than the table does.
@@ -651,7 +662,7 @@ def _figures(
         ),
         Figure(
             "share_of_people_within_reach",
-            "Share of people in a local authority whose centre is within "
+            f"Share of {unit} in a local authority whose centre is within "
             f"{within:g} km of a site",
             percent(people - sum(row.authority.need for row in beyond), people),
             "percent",
@@ -661,10 +672,10 @@ def _figures(
         ),
         Figure(
             "people_beyond_reach",
-            "People in a local authority whose centre is more than "
-            f"{within:g} km from a site",
+            f"{sentence_case(unit)} in a local authority whose centre is more "
+            f"than {within:g} km from a site",
             round(sum(row.authority.need for row in beyond)),
-            "people",
+            unit,
         ),
         Figure(
             "areas_beyond_reach",
@@ -689,9 +700,10 @@ def _answer(
 ) -> str:
     """Say how far people are from a site and where a new one would help most."""
     shown = values(figures)
-    who = "residents" if measure.id == RESIDENTS.id else "people in need"
+    who = measure.words.noun
     first = (
-        f"Counting each person at the centre of their local authority, {who} "
+        f"Counting each {measure.words.one} at the centre of their local "
+        f"authority, {who} "
         f"are {number(shown['average_distance_km'])} km from your nearest site "
         f"on average, and {_share_within(shown)} are within {within:g} km of one."
     )

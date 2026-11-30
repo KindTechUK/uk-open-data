@@ -18,11 +18,9 @@ from typing import Any
 
 import uk_open_data
 from uk_open_data.analyses._answers import (
-    IN_NEED,
     NeedWords,
     high_need_places,
     look_first,
-    need_words,
     number,
     sentence_case,
     values,
@@ -56,10 +54,10 @@ from uk_open_data.analyses._need import (
     MAX_TOP,
     MEASURES,
     NEED_BANDS,
-    RESIDENTS,
     Authority,
     Compared,
     Measure,
+    Need,
     band_by_need,
     choose_compared,
     equal_parts,
@@ -67,7 +65,6 @@ from uk_open_data.analyses._need import (
     few_places,
     high_need_cut,
     load_need,
-    names_of,
     not_listed_rows,
     read_measure,
     read_top,
@@ -82,9 +79,7 @@ from uk_open_data.analyses._steps import (
     bad_counts,
     before_rounding,
     percent,
-    place_key,
     place_postcodes,
-    places_by_key,
     plural,
     use_postcode_table,
 )
@@ -213,8 +208,8 @@ CAVEATS = (
     "these.",
 )
 LARGE_PLACES_LISTED = (
-    "Need is a count of people, so a large local authority is more likely to "
-    "be listed as high need than a small one with the same rate."
+    "Need is a count, so a large local authority is more likely to be listed "
+    "as high need than a small one with the same rate."
 )
 # Every resident is not a need, so this says what the count is instead.
 MOST_RESIDENTS_LISTED = (
@@ -232,7 +227,7 @@ def _charts(words: NeedWords) -> tuple[Chart, ...]:
             title=f"{counted} in the places listed",
             table="priority_areas",
             category_column="geography_name",
-            series=(ChartSeries("people_in_need", counted, "people"),),
+            series=(ChartSeries("people_in_need", counted, words.unit),),
         ),
         Chart(
             id="provision_in_priority_areas",
@@ -273,12 +268,13 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     measure = _measure(options)
     mode = analysis_input.mode.name
     trail = Trail()
-    authorities = load_need(measure, trail)
+    need = load_need(measure, trail)
+    authorities = need.authorities
     if mode == "area_volumes":
         volumes, supplied = _volume_by_authority(
             analysis_input.values["local_authority"],
             analysis_input.values["volume"],
-            authorities,
+            need,
             trail,
         )
     else:
@@ -291,9 +287,9 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
         volumes, supplied = _volume_by_postcode(
             postcodes, amounts, use_postcode_table(options), trail
         )
-    located = _keep_listed(volumes, authorities, trail, measure)
-    compared = choose_compared(options.get("catchment"), authorities, measure)
-    words = need_words(measure.id == RESIDENTS.id)
+    located = _keep_listed(volumes, need, trail, measure)
+    compared = choose_compared(options.get("catchment"), need, measure)
+    words = measure.words
     rows = _rows(located, authorities, compared, words, trail)
     figures = _figures(supplied, sum(located.values()), rows, words, measure)
     tables = (_priority_table(rows, top, words, trail), _authority_table(rows, words))
@@ -412,15 +408,16 @@ def _volume_by_postcode(
 def _volume_by_authority(
     places: list[Any],
     raw: list[Any],
-    authorities: dict[str, Authority],
+    need: Need,
     trail: Trail,
 ) -> tuple[dict[str, float], float]:
     """Total the volume given for each local authority name or code.
 
     A row with no local authority is left out, so its volume is not checked.
+    A row in a local authority the need figures have no figure for is left
+    out too, but not called unlisted: the need's own warning names it.
     """
     amounts = _amounts(raw, skip=[is_blank(place) for place in places])
-    by_key = places_by_key(names_of(authorities))
     totals: defaultdict[str, float] = defaultdict(float)
     blank = 0
     not_listed: list[int] = []
@@ -428,7 +425,7 @@ def _volume_by_authority(
         if is_blank(place):
             blank += 1
             continue
-        code = by_key.get(place_key(place))
+        code = need.code_for(place)
         if code is None:
             not_listed.append(row)
         totals[code or ""] += amount
@@ -455,7 +452,7 @@ def _volume_by_authority(
 
 def _keep_listed(
     volumes: dict[str, float],
-    authorities: dict[str, Authority],
+    need: Need,
     trail: Trail,
     measure: Measure,
 ) -> dict[str, float]:
@@ -464,7 +461,7 @@ def _keep_listed(
     located: dict[str, float] = {
         code: amount
         for code, amount in volumes.items()
-        if code in authorities and amount > 0
+        if code in need.authorities and amount > 0
     }
     inside = sum(located.values())
     outside = sum(volumes.values()) - inside
@@ -487,8 +484,8 @@ def _keep_listed(
     if not located:
         msg = (
             "None of the provision could be placed in a local authority in "
-            f"{measure.covers_either}. Check the column that says where "
-            "each row is. "
+            f"{measure.covers_either}. {need.gap + ' ' if need.gap else ''}"
+            "Check the column that says where each row is. "
             f"{HOW_TO_NAME_A_PLACE} A postcode must be a full one in "
             f"{measure.covers_either}."
         )
@@ -702,7 +699,7 @@ def _authority_table(rows: list[_Row], words: NeedWords) -> Table:
 
 def _how_listed(words: NeedWords) -> str:
     """The caveat about what puts a place on the list, for the measure."""
-    return LARGE_PLACES_LISTED if words is IN_NEED else MOST_RESIDENTS_LISTED
+    return MOST_RESIDENTS_LISTED if words.everyone else LARGE_PLACES_LISTED
 
 
 def _map_spec(words: NeedWords, rows: list[_Row]) -> MapSpec:
@@ -798,7 +795,7 @@ def _figures(
             "people_in_need",
             f"{words.counted} in the area you serve ({measure.label})",
             round(sum(need)),
-            "people",
+            words.unit,
         ),
         Figure(
             "volume_per_1000_in_need",
@@ -844,7 +841,7 @@ def _figures(
 def _answer(figures: list[Figure], priority: Table, measure: Measure) -> str:
     """Say where need is high and how much of the provision is there."""
     shown = values(figures)
-    words = need_words(measure.id == RESIDENTS.id)
+    words = measure.words
     places = high_need_places(shown["high_need_areas"], words.high)
     first = look_first(
         priority,
