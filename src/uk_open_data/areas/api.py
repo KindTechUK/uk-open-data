@@ -7,8 +7,10 @@ April 2023 Allerdale, Carlisle and Copeland became Cumberland, and in April
 of the year they were made, so figures from different sources do not line up
 until they are in the same year's codes.
 
-This module brings any council code to today's. It reads a small table that
-ships with the package, built from ONS's Code History Database, so it needs no
+This module brings any council code to today's. It also says which county,
+community safety partnership and police force area each council is in, for
+figures published for those areas. It reads small tables that ship with the
+package, built from ONS's Code History Database and lookups, so it needs no
 network.
 
     >>> from uk_open_data.areas import current_code, bring_forward
@@ -20,6 +22,7 @@ network.
 
 import json
 import re
+from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from functools import cache
@@ -28,6 +31,10 @@ from typing import Any
 
 TABLE = "council_codes.json"
 FILE_FORMAT = "kindtech-council-codes-1"
+LOOKUPS_TABLE = "lookups.json"
+LOOKUPS_FORMAT = "kindtech-area-lookups-1"
+# The kinds of area a council can be looked up in.
+AREA_KINDS = ("county", "community_safety_partnership", "police_force_area")
 # An ONS area code: a letter for the country and eight digits.
 _AREA_CODE = re.compile(r"[EKLMNSW]\d{8}")
 
@@ -52,15 +59,50 @@ class CodeChange:
     date: str
 
 
+@dataclass(frozen=True)
+class CouncilPart:
+    """The part of a council that lies in a larger area, and its residents.
+
+    Most councils lie whole in one area of each kind, so their part is the
+    whole council. A few lie across more than one community safety
+    partnership: Buckinghamshire's four partnerships are its districts from
+    before 2020.
+
+    Attributes:
+        lad_code: The council's code, today's.
+        lad_name: The council's name.
+        area_code: The area's code.
+        area_name: The area's name.
+        residents: How many people lived in this part at the 2021 Census.
+        share_of_lad: This part's share of the council's residents, from 0
+            to 1. A council's shares add up to 1.
+        share_of_area: This part's share of the area's residents, from 0 to 1.
+            An area's shares add up to 1.
+    """
+
+    lad_code: str
+    lad_name: str
+    area_code: str
+    area_name: str
+    residents: int
+    share_of_lad: float
+    share_of_area: float
+
+
 @cache
-def _table() -> dict[str, Any]:
-    """The shipped table of today's councils and the changes to their codes."""
-    text = files("uk_open_data.areas").joinpath(f"data/{TABLE}").read_text("utf-8")
+def _shipped(name: str, file_format: str) -> dict[str, Any]:
+    """A table that ships with the package, checked to be the format expected."""
+    text = files("uk_open_data.areas").joinpath(f"data/{name}").read_text("utf-8")
     table = json.loads(text)
-    if table.get("format") != FILE_FORMAT:
-        msg = f"{TABLE} is not a {FILE_FORMAT} file."
+    if table.get("format") != file_format:
+        msg = f"{name} is not a {file_format} file."
         raise ValueError(msg)
     return table
+
+
+def _table() -> dict[str, Any]:
+    """The shipped table of today's councils and the changes to their codes."""
+    return _shipped(TABLE, FILE_FORMAT)
 
 
 # The year of ONS's local authority codes that today's codes are.
@@ -68,6 +110,8 @@ CODES_YEAR: int = _table()["year"]
 # The edition of the Code History Database the table was built from, and its page.
 SOURCE_EDITION: str = _table()["edition"]
 SOURCE_PAGE: str = _table()["page"]
+# The edition of the lookups to counties, partnerships and forces.
+LOOKUPS_EDITION: str = _shipped(LOOKUPS_TABLE, LOOKUPS_FORMAT)["edition"]
 
 
 @cache
@@ -188,3 +232,60 @@ def bring_forward(counts: Mapping[str, float]) -> dict[str, float]:
     for code, today in todays_codes(counts).items():
         moved[today] = moved.get(today, 0.0) + float(counts[code])
     return moved
+
+
+def local_authority_lookup(to: str) -> list[CouncilPart]:
+    """Return the county, partnership or police force area of each council.
+
+    Covers the councils of England and Wales, by today's codes. Each council
+    lies whole in one county and one police force area, and most in one
+    community safety partnership. A few lie across more than one partnership,
+    such as Buckinghamshire, so each row is the part of a council in an area,
+    with the share of residents that both sides hold.
+
+    To share a count published for an area among its councils, such as crimes
+    by partnership, multiply it by each part's ``share_of_area``. A rate, such
+    as a county's vaccination rate, applies to each of its councils as it is.
+
+    Args:
+        to: ``"county"``: the county council, or the council itself where
+            there is one tier, as for a unitary council or a London borough.
+            These are the upper-tier local authorities that DfE and UKHSA
+            publish by. ``"community_safety_partnership"``, or
+            ``"police_force_area"``.
+
+    Returns:
+        A part for each council and area it lies in, in order of council code.
+
+    Raises:
+        ValueError: If ``to`` is not one of these.
+    """
+    if to not in AREA_KINDS:
+        msg = f"There is no lookup to '{to}'. Known: {', '.join(AREA_KINDS)}."
+        raise ValueError(msg)
+    return list(_parts(to))
+
+
+@cache
+def _parts(to: str) -> tuple[CouncilPart, ...]:
+    """Each part of a council in an area of one kind, with its shares."""
+    table = _shipped(LOOKUPS_TABLE, LOOKUPS_FORMAT)
+    lookup = table["lookups"][to]
+    councils = table["councils"]
+    in_council: Counter[str] = Counter()
+    in_area: Counter[str] = Counter()
+    for lad, area, residents in lookup["parts"]:
+        in_council[lad] += residents
+        in_area[area] += residents
+    return tuple(
+        CouncilPart(
+            lad,
+            councils[lad],
+            area,
+            lookup["names"][area],
+            residents,
+            residents / in_council[lad],
+            residents / in_area[area],
+        )
+        for lad, area, residents in lookup["parts"]
+    )

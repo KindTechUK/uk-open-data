@@ -1,4 +1,6 @@
-"""Tests for today's council codes and the codes councils had before."""
+"""Tests for today's council codes, the codes before them, and the areas they are in."""
+
+from collections import defaultdict
 
 import pytest
 
@@ -8,6 +10,7 @@ from uk_open_data.areas import (
     code_changes,
     current_code,
     local_authorities,
+    local_authority_lookup,
 )
 from uk_open_data.geo._catalog import find_services
 
@@ -53,3 +56,63 @@ def test_every_change_ends_at_a_code_in_use_today() -> None:
 @pytest.mark.parametrize("outline", ["BUC", "BSC", "BGC"])
 def test_the_maps_have_outlines_for_todays_codes(outline: str) -> None:
     assert find_services("LAD", str(CODES_YEAR), coverage="UK", boundary_type=outline)
+
+
+@pytest.mark.parametrize(
+    "to", ["county", "community_safety_partnership", "police_force_area"]
+)
+def test_shares_add_up_for_each_council_and_each_area(to: str) -> None:
+    by_council: dict[str, float] = defaultdict(float)
+    by_area: dict[str, float] = defaultdict(float)
+    for part in local_authority_lookup(to):
+        by_council[part.lad_code] += part.share_of_lad
+        by_area[part.area_code] += part.share_of_area
+
+    # Every council of England and Wales, by today's codes.
+    assert len(by_council) == 318
+    assert all(share == pytest.approx(1) for share in by_council.values())
+    assert all(share == pytest.approx(1) for share in by_area.values())
+
+
+def test_each_council_is_in_one_county_and_one_force() -> None:
+    counties = local_authority_lookup("county")
+    forces = local_authority_lookup("police_force_area")
+
+    for parts in (counties, forces):
+        assert len(parts) == len({part.lad_code for part in parts})
+        assert all(part.share_of_lad == 1 for part in parts)
+    # England's 153 upper-tier councils and Wales's 22, and the 43 forces.
+    assert len({part.area_code for part in counties}) == 175
+    assert len({part.area_code for part in forces}) == 43
+    cambridge = [
+        (part.area_code, part.area_name)
+        for part in (*counties, *forces)
+        if part.lad_code == "E07000008"
+    ]
+    assert cambridge == [
+        ("E10000003", "Cambridgeshire"),
+        ("E23000023", "Cambridgeshire"),
+    ]
+
+
+def test_buckinghamshire_has_four_partnerships_and_dorset_is_split() -> None:
+    parts = local_authority_lookup("community_safety_partnership")
+    buckinghamshire = [part for part in parts if part.lad_code == "E06000060"]
+    dorset = [part for part in parts if part.area_code == "E22000367"]
+
+    # Its partnerships are its districts from before April 2020.
+    assert [part.area_name for part in buckinghamshire] == [
+        "Aylesbury Vale",
+        "Chiltern",
+        "South Bucks",
+        "Wycombe",
+    ]
+    assert all(0 < part.share_of_lad < 1 for part in buckinghamshire)
+    # Its residents at the 2021 Census, as ONS published them.
+    assert sum(part.residents for part in buckinghamshire) == 553078
+    # Dorset's partnership also covers Christchurch, now part of BCP.
+    assert [part.lad_name for part in dorset] == [
+        "Bournemouth, Christchurch and Poole",
+        "Dorset",
+    ]
+    assert all(0 < part.share_of_area < 1 for part in dorset)

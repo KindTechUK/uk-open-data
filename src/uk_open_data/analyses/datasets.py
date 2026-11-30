@@ -31,6 +31,7 @@ from uk_open_data.analyses.sources import (
     NEIGHBOURHOOD_CENTRES,
     NIMDM_2017,
     ONS_CODE_HISTORY,
+    ONS_LOCAL_AUTHORITY_LOOKUPS,
     POSTCODES_IO,
     SIMD_2020,
     UK_COMPOSITE_IMD,
@@ -336,5 +337,13 @@ DATASETS = (
         "Local authorities, by every year's codes",
         _EVERY_NATION,
         (*_NEED, "who-we-miss"),
+    ),
+    # Comes with the package, so there is nothing to fetch.
+    Dataset(
+        ONS_LOCAL_AUTHORITY_LOOKUPS,
+        "government-and-parliament",
+        f"{_TODAYS_COUNCILS}, with their counties, community safety partnerships "
+        "and police force areas",
+        ENGLAND_AND_WALES,
     ),
 )
