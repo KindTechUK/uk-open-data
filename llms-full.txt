@@ -1004,6 +1004,18 @@ from uk_open_data.connectivity import load_connectivity
 scores = load_connectivity()  # join on `geography_code`
 ```
 
+### [Homelessness](homelessness.md) — `uk_open_data.homelessness`
+
+Load the latest quarter of MHCLG's statutory homelessness figures for every
+council in England: households owed a prevention or relief duty, and households
+in temporary accommodation.
+
+```python
+from uk_open_data.homelessness import load_homelessness
+
+councils = load_homelessness()  # join on `geography_code`
+```
+
 ### [Analyses](analyses.md) — `uk_open_data.analyses`
 
 Ask a question of your own data. An analysis joins your table to open data and
@@ -3179,6 +3191,30 @@ file's metadata says `license: TBA`.
 
 ---
 
+## MHCLG statutory homelessness tables
+
+MHCLG publishes the
+[live tables on homelessness](https://www.gov.uk/government/statistical-data-sets/live-tables-on-homelessness)
+as files on one gov.uk page, with no API of its own. The page's files are
+listed by the gov.uk content API, which needs no key:
+`https://www.gov.uk/api/content/government/statistical-data-sets/live-tables-on-homelessness`
+returns JSON whose `details.attachments` hold each file's `title` and `url`.
+
+| Item | Value |
+|---|---|
+| File read | The latest "Detailed local authority level tables: <Month> to <Month> <Year>", one per quarter, mostly ODS and some XLSX |
+| Files left out | Financial years, "Accessible" copies, and older tables by region |
+| Tables read | `A1` (assessments) and `TA1` (temporary accommodation), one sheet each |
+| Header | The row whose first cell is "Organisation Identification Code", below a title of a few lines. Headings hold line breaks and `[note n]` marks |
+| Rows | England (`E92`), regions (`E12`), "Rest of England" (`[z]`), then each council (`E06`, `E07`, `E08`, `E09`) |
+| Markers | `[x]` no figures sent, `[c]` held back to protect households, `[z]` not applicable |
+
+The attachments are not in date order, and a quarter gets a revised file later,
+so the loader picks the latest quarter by the months in each title, prefers a
+revised file for it, and reads only `.ods` and `.xlsx` files.
+
+---
+
 ## Dataset Aliases
 
 Instead of remembering NOMIS dataset IDs like `NM_2002_1`, you can use
@@ -3518,6 +3554,7 @@ Open Geography Portal.
 | [Scottish Index of Multiple Deprivation 2020](https://www.gov.scot/binaries/content/documents/govscot/publications/statistics/2020/01/scottish-index-of-multiple-deprivation-2020-ranks-and-domain-ranks/documents/scottish-index-of-multiple-deprivation-2020-ranks-and-domain-ranks/scottish-index-of-multiple-deprivation-2020-ranks-and-domain-ranks/govscot%3Adocument/SIMD%2B2020v2%2B-%2Branks.xlsx) | `simd-2020` | Scottish Government | [people](https://www.data.gov.uk/collections/people) | Data zones (2011) | Scotland | Open Government Licence v3.0 | Loader only |
 | [Northern Ireland Multiple Deprivation Measure 2017](https://admin.opendatani.gov.uk/dataset/e202fde9-7f0b-4d88-8711-e18a8817cff8/resource/60f31f62-53e7-424c-8fb5-d3b1c66ea277/download/nimdm2017-soa.csv) | `nimdm-2017` | Northern Ireland Statistics and Research Agency | [people](https://www.data.gov.uk/collections/people) | Super output areas (2001) | Northern Ireland | Open Government Licence v3.0 | Loader only |
 | [Transport connectivity metric](https://www.gov.uk/government/publications/transport-connectivity-metric) | `dft-connectivity-2025` | Department for Transport | [transport](https://www.data.gov.uk/collections/transport) | Lower layer Super Output Areas (2021) | England and Wales | Open Government Licence v3.0 | Loader only |
+| [Statutory homelessness: detailed local authority-level tables](https://www.gov.uk/government/statistical-data-sets/live-tables-on-homelessness) | `mhclg-homelessness` | Ministry of Housing, Communities and Local Government | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2023) | England | Open Government Licence v3.0 | Loader only |
 <!-- datasets:end -->
 
 "Nations" are the nations the package reads a dataset for. "Loader only" means a
@@ -3714,6 +3751,85 @@ merged = geo_df.merge(ons_df, on="geography_code")
 3. Queries the ArcGIS FeatureServer REST API for GeoJSON
 4. Returns the raw GeoJSON FeatureCollection
 5. `geodata_to_properties()` extracts feature properties and adds normalised `geography_code` / `geography_name` columns using `geo_code_field()` and `geo_name_field()` from the internal mapping module
+
+
+## Homelessness
+
+# Homelessness
+
+The `uk_open_data.homelessness` module loads the Ministry of Housing,
+Communities and Local Government's
+[statutory homelessness tables](https://www.gov.uk/government/statistical-data-sets/live-tables-on-homelessness)
+for every council in England. It reads the latest quarter.
+
+## `load_homelessness()`
+
+```python
+from uk_open_data.homelessness import load_homelessness
+
+councils = load_homelessness()
+councils[["geography_name", "households_owed_a_duty"]]
+```
+
+It returns one row per council (local housing authority), 296 in all, as a
+pandas or polars table, whichever you have:
+
+| Column | What it holds |
+|---|---|
+| `geography_code` | The council's code, which joins to [boundaries](geo.md) and [statistics](ons.md) |
+| `geography_name` | The council's name, as MHCLG gives it |
+| `quarter` | The quarter the figures are for, such as "April to June 2026" |
+| `households_owed_a_duty` | Households the council assessed as owed a prevention or relief duty in the quarter (table A1) |
+| `households_in_temporary_accommodation` | Households in temporary accommodation the council arranged, on the last day of the quarter (table TA1) |
+
+A council owes a **prevention duty** to a household threatened with
+homelessness within 56 days, and a **relief duty** to one that is already
+homeless. A household is counted once, when it is first assessed. Temporary
+accommodation is counted by the council that placed the household, even when
+the home is in another council's area.
+
+The figures count households, not people.
+
+Councils have the codes MHCLG gives them, which are today's. Barnsley
+(`E08000038`) and Sheffield (`E08000039`) took new codes when their boundary
+changed in April 2024. The 2021 Census tables and the boundaries the analyses
+draw still use their 2023 codes (`E08000016` and `E08000019`), so join those two
+by name, or change their codes first.
+
+### Councils with no figures
+
+Some councils send MHCLG no figures for a quarter, and MHCLG holds a few
+figures back. Their counts are missing (null), never zero. In April to June
+2026, 6 councils had no figures for duties owed and 11 had none for temporary
+accommodation. MHCLG's own totals for England estimate these councils, so
+adding up the councils gives less than the national total.
+
+The figures are fetched once and held for the rest of the session.
+`clear_cache()` forgets them, to fetch a new quarter.
+
+## How the latest quarter is found
+
+MHCLG publishes a new spreadsheet every quarter, at a new address, and revises
+earlier quarters later. The loader asks the
+[gov.uk content API](https://content-api.publishing.service.gov.uk/) for the
+page's files and takes the latest quarter's "Detailed local authority level
+tables". Each table's title runs to a few lines, so the loader finds its header
+by its first cell, "Organisation Identification Code".
+
+If the page lists no quarter's tables, or a table or column it reads has
+changed, the loader fails with a `ValueError` naming MHCLG's tables. A weekly
+check fetches the latest quarter to make sure it still reads.
+
+## The source and how to credit it
+
+| | |
+|---|---|
+| Publisher | Ministry of Housing, Communities and Local Government |
+| Coverage | England, quarterly |
+| Licence | [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/) |
+| Credit | Source: Ministry of Housing, Communities and Local Government, statutory homelessness detailed local authority-level tables, April to June 2026. Contains public sector information licensed under the Open Government Licence v3.0. |
+
+`list_datasets()` lists it as `mhclg-homelessness`.
 
 
 ## Deprivation (IMD)

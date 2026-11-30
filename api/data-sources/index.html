@@ -929,6 +929,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../homelessness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Homelessness
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../analyses/" class="md-nav__link">
         
   
@@ -1343,6 +1371,17 @@
     <span class="md-ellipsis">
       
         DfT transport connectivity metric
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mhclg-statutory-homelessness-tables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MHCLG statutory homelessness tables
       
     </span>
   </a>
@@ -2137,6 +2176,17 @@
     <span class="md-ellipsis">
       
         DfT transport connectivity metric
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mhclg-statutory-homelessness-tables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MHCLG statutory homelessness tables
       
     </span>
   </a>
@@ -3002,6 +3052,51 @@ codes, so it is not read. Reading the file takes a few seconds, so
 data folder, and <code>load_connectivity()</code> reads that from then on.</p>
 <p><strong>Licensing:</strong> Open Government Licence v3.0, as for all gov.uk content. The
 file's metadata says <code>license: TBA</code>.</p>
+<hr />
+<h2 id="mhclg-statutory-homelessness-tables">MHCLG statutory homelessness tables</h2>
+<p>MHCLG publishes the
+<a href="https://www.gov.uk/government/statistical-data-sets/live-tables-on-homelessness">live tables on homelessness</a>
+as files on one gov.uk page, with no API of its own. The page's files are
+listed by the gov.uk content API, which needs no key:
+<code>https://www.gov.uk/api/content/government/statistical-data-sets/live-tables-on-homelessness</code>
+returns JSON whose <code>details.attachments</code> hold each file's <code>title</code> and <code>url</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>File read</td>
+<td>The latest "Detailed local authority level tables: <Month> to <Month> <Year>", one per quarter, mostly ODS and some XLSX</td>
+</tr>
+<tr>
+<td>Files left out</td>
+<td>Financial years, "Accessible" copies, and older tables by region</td>
+</tr>
+<tr>
+<td>Tables read</td>
+<td><code>A1</code> (assessments) and <code>TA1</code> (temporary accommodation), one sheet each</td>
+</tr>
+<tr>
+<td>Header</td>
+<td>The row whose first cell is "Organisation Identification Code", below a title of a few lines. Headings hold line breaks and <code>[note n]</code> marks</td>
+</tr>
+<tr>
+<td>Rows</td>
+<td>England (<code>E92</code>), regions (<code>E12</code>), "Rest of England" (<code>[z]</code>), then each council (<code>E06</code>, <code>E07</code>, <code>E08</code>, <code>E09</code>)</td>
+</tr>
+<tr>
+<td>Markers</td>
+<td><code>[x]</code> no figures sent, <code>[c]</code> held back to protect households, <code>[z]</code> not applicable</td>
+</tr>
+</tbody>
+</table>
+<p>The attachments are not in date order, and a quarter gets a revised file later,
+so the loader picks the latest quarter by the months in each title, prefers a
+revised file for it, and reads only <code>.ods</code> and <code>.xlsx</code> files.</p>
 <hr />
 <h2 id="dataset-aliases">Dataset Aliases</h2>
 <p>Instead of remembering NOMIS dataset IDs like <code>NM_2002_1</code>, you can use
