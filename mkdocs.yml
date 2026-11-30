@@ -101,6 +101,7 @@ nav:
     - Deprivation (IMD): api/imd.md
     - Transport connectivity: api/connectivity.md
     - Homelessness: api/homelessness.md
+    - Council codes: api/areas.md
     - Analyses: api/analyses.md
     - Command Line: api/cli.md
     - Connector for chat assistants: api/connector.md

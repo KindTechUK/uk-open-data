@@ -21,6 +21,10 @@ def main() -> None:
     assert ons_catalog.read_text(encoding="utf-8").splitlines()[0] == (
         "id,name,sourceName"
     )
+    # The table of council codes ships, so codes from any year can be matched.
+    from uk_open_data.areas import current_code
+
+    assert current_code("E08000019") == "E08000039"
     # The command line and the analysis list work with no DataFrame backend.
     assert cli_main(["analysis", "list"]) == 0
     # The old name, kindtech, is not shipped in this distribution.

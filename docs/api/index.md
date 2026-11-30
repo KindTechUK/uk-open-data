@@ -78,6 +78,17 @@ from uk_open_data.homelessness import load_homelessness
 councils = load_homelessness()  # join on `geography_code`
 ```
 
+### [Council codes](areas.md) — `uk_open_data.areas`
+
+Bring a council code from any year to today's, so figures from sources made in
+different years line up. Councils that merged add up.
+
+```python
+from uk_open_data.areas import current_code
+
+current_code("E08000019")  # 'E08000039', Sheffield's code since April 2025
+```
+
 ### [Analyses](analyses.md) — `uk_open_data.analyses`
 
 Ask a question of your own data. An analysis joins your table to open data and
