@@ -985,6 +985,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../education/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Education statistics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../areas/" class="md-nav__link">
         
   
@@ -1452,6 +1480,67 @@
       
     </span>
   </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#dfe-statistics-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DfE statistics API
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="DfE statistics API">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#endpoints_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Endpoints
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#queries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Queries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#levels" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Levels
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#versions-and-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Versions and limits
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -2268,6 +2357,67 @@
       
     </span>
   </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#dfe-statistics-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DfE statistics API
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="DfE statistics API">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#endpoints_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Endpoints
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#queries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Queries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#levels" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Levels
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#versions-and-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Versions and limits
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -3237,6 +3387,106 @@ changing that address.</p>
 <p><strong>Licensing:</strong> Open Government Licence v3.0, as for all gov.uk content. The
 figures are modelled estimates, published as Official Statistics in
 Development.</p>
+<hr />
+<h2 id="dfe-statistics-api">DfE statistics API</h2>
+<p>The Department for Education serves the data sets behind
+<a href="https://explore-education-statistics.service.gov.uk/">Explore education statistics</a>
+through a <a href="https://api.education.gov.uk/statistics/docs/">statistics API</a> at
+<code>https://api.education.gov.uk/statistics/v1</code>. It needs no key, and publishes an
+<a href="https://api.education.gov.uk/statistics/docs/openapi-v1.json">OpenAPI document</a>.</p>
+<h3 id="endpoints_3">Endpoints</h3>
+<table>
+<thead>
+<tr>
+<th>Endpoint</th>
+<th>What it gives</th>
+<th>Page size</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /publications</code></td>
+<td>Each publication's <code>id</code>, <code>title</code>, <code>slug</code>, <code>summary</code> and <code>lastPublished</code></td>
+<td>20 by default, at most 40</td>
+</tr>
+<tr>
+<td><code>GET /publications/{id}/data-sets</code></td>
+<td>Each data set's <code>id</code>, <code>title</code>, <code>summary</code>, <code>status</code>, and its <code>latestVersion</code>: version, time periods, levels, filters and indicators, by name</td>
+<td>10 by default, at most 20</td>
+</tr>
+<tr>
+<td><code>GET /data-sets/{id}</code></td>
+<td>One data set's entry, as in the listing, with its newest version's number</td>
+<td>Not paged</td>
+</tr>
+<tr>
+<td><code>GET /data-sets/{id}/meta</code></td>
+<td>What the data set holds: <code>geographicLevels</code>, <code>locations</code>, <code>filters</code>, <code>indicators</code> and <code>timePeriods</code>, each with its id and name</td>
+<td>Not paged</td>
+</tr>
+<tr>
+<td><code>GET /data-sets/{id}/query</code></td>
+<td>The figures, filtered</td>
+<td>1,000 by default, at most 10,000</td>
+</tr>
+</tbody>
+</table>
+<p>A paged answer is <code>{"paging": {"page", "pageSize", "totalResults",
+"totalPages"}, "results": [...]}</code>, and the next page is asked for with <code>page=</code>.
+A page size above the limit is refused with a 400 that names the limit.</p>
+<h3 id="queries">Queries</h3>
+<p>The loader asks for one level, one time period and the indicators it wants:</p>
+<div class="highlight"><pre><span></span><code>GET /data-sets/{id}/query?dataSetVersion=1.0&amp;geographicLevels.eq=LA
+    &amp;timePeriods.eq=2024/2025|AY&amp;indicators=emgou&amp;indicators=TuAuP
+    &amp;page=1&amp;pageSize=10000
+</code></pre></div>
+<ul>
+<li>Each filter takes an operator: <code>geographicLevels.eq</code>, not <code>geographicLevels</code>,
+  which is refused as an unknown field.</li>
+<li>A time period is <code>{period}|{code}</code>, such as <code>2024/2025|AY</code> for an academic
+  year or <code>2026|W45</code> for a week. The meta gives each period's <code>period</code>,
+  <code>code</code> and <code>label</code>, such as "2024/25". The loader takes the latest from
+  the data set's entry, <code>latestVersion.timePeriods.end</code>, which is a label,
+  and finds it among the meta's labels.</li>
+<li>A <code>POST</code> to the same address takes the same query as JSON, and can combine
+  conditions with <code>and</code>, <code>or</code> and <code>not</code>. The loader needs none of that, so it
+  uses <code>GET</code>.</li>
+</ul>
+<p>Each result is all ids:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">&quot;timePeriod&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;code&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;AY&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;period&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;2024/2025&quot;</span><span class="p">},</span><span class="w"> </span><span class="nt">&quot;geographicLevel&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;LA&quot;</span><span class="p">,</span>
+<span class="w"> </span><span class="nt">&quot;locations&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;LA&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;rQkNj&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;NAT&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;dP0Zw&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;REG&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;lZVcB&quot;</span><span class="p">},</span>
+<span class="w"> </span><span class="nt">&quot;filters&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;daL0Z&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;qYfzj&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;OS5CL&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;X5Vmf&quot;</span><span class="p">},</span>
+<span class="w"> </span><span class="nt">&quot;values&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;emgou&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;7226&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;TuAuP&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;17.92429&quot;</span><span class="p">}}</span>
+</code></pre></div>
+<p>The loader turns them into names and codes with the meta. An id is unique only
+within its level or filter: one data set uses <code>1Nei3</code> for both East Midlands
+and Tuesday. Each filter and indicator in the meta also has a <code>label</code>, such as
+"Absence type", and a <code>column</code>, the header of DfE's CSV file, such as
+<code>absence_type</code>; the loader names its columns by <code>column</code>. A local authority's option has an <code>id</code>, <code>label</code>, <code>code</code>, such as
+<code>E09000002</code>, and <code>oldCode</code>, DfE's older three-digit number, such as <code>301</code>. The
+options list every council the data set has ever had: 165 in the persistent
+absence data set, of which 153 have figures for 2024/25.</p>
+<p>Values are strings. A figure DfE does not give is a symbol, as its
+<a href="https://dfe-analytical-services.github.io/analysts-guide/statistics-production/ud.html">guidance for statisticians</a>
+sets out: <code>z</code> not applicable, <code>x</code> (or the older <code>:</code>) not available, <code>c</code>
+confidential, <code>low</code> or <code>k</code> (or the older <code>~</code>) rounds to 0, and <code>u</code> low
+reliability. Some indicators hold text, such as a reference date.</p>
+<h3 id="levels">Levels</h3>
+<p>Levels have a code and a name: <code>NAT</code> National, <code>REG</code> Regional, <code>LA</code> Local
+authority, <code>LAD</code> Local authority district, <code>PCON</code> Parliamentary constituency,
+<code>WARD</code> Ward, and others. <code>SCH</code> School, <code>PROV</code> Provider, <code>INST</code> Institution,
+<code>MAT</code> and <code>SPON</code> Sponsor list organisations rather than areas, and the loader
+does not read them. The data set listing names levels; the query takes codes.</p>
+<h3 id="versions-and-limits">Versions and limits</h3>
+<p>Each data set has numbered versions. A request that names no
+<code>dataSetVersion</code> gets the newest. The loader reads the newest version's number
+from <code>GET /data-sets/{id}</code> (<code>latestVersion.version</code>, such as <code>1.0</code>) and passes
+it as <code>dataSetVersion</code> to the meta and to every page of the query, so ids and
+names always come from the same version. A version that does not exist is a
+404. A new major version can remove filters or indicators. The docs give no rate limit; the API
+answers 429 when it is asked too often, and the package then waits and asks
+again, as it does for every source.</p>
+<p><strong>Licensing:</strong> Open Government Licence v3.0, unless a data set says otherwise.</p>
 <hr />
 <h2 id="dataset-aliases">Dataset Aliases</h2>
 <p>Instead of remembering NOMIS dataset IDs like <code>NM_2002_1</code>, you can use
