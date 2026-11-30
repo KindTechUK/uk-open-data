@@ -5,6 +5,7 @@ backend the user has installed. These helpers centralise backend detection and
 construction so the ``ons`` and ``postcodes`` modules don't each reimplement it.
 """
 
+from collections.abc import Callable
 from importlib import import_module
 from io import BytesIO, StringIO
 from typing import Any
@@ -65,15 +66,18 @@ def csv_to_frame(text: str) -> Any:
 
 
 def read_spreadsheet_rows(
-    content: bytes, sheet_name: str, header_row: int | str = 0
+    content: bytes,
+    sheet_name: str,
+    header_row: int | str | Callable[[list[Any]], bool] = 0,
 ) -> list[dict[str, Any]]:
     """Read one sheet of an XLSX/ODS workbook into a list of row dicts.
 
     Uses ``python-calamine`` (one fast reader for both formats). ``header_row``
-    is the 0-based index of the header line, or the text in the first cell of
-    the header line, for a sheet whose title runs to a varying number of lines;
-    rows above it are ignored. Header cells are stringified and stripped; fully
-    empty rows are dropped.
+    is the 0-based index of the header line, or, for a sheet whose title runs
+    to a varying number of lines, the text in the first cell of the header
+    line or a test that is true of the header line's cells. Rows above it are
+    ignored. Header cells are stringified and stripped; fully empty rows are
+    dropped.
 
     Raises:
         ValueError: If the content is not a workbook, it has no such sheet, or
@@ -99,6 +103,8 @@ def read_spreadsheet_rows(
         raise ValueError(msg) from error
     if isinstance(header_row, str):
         header_row = _row_starting(rows, header_row, sheet_name)
+    elif not isinstance(header_row, int):
+        header_row = _first_row(rows, header_row, sheet_name)
     if header_row >= len(rows):
         msg = f"The sheet '{sheet_name}' has no row {header_row + 1}."
         raise ValueError(msg)
@@ -120,4 +126,19 @@ def _row_starting(rows: list[list[Any]], first_cell: str, sheet_name: str) -> in
         if row and str(row[0]).strip() == first_cell:
             return index
     msg = f"No row of the sheet '{sheet_name}' starts with '{first_cell}'."
+    raise ValueError(msg)
+
+
+def _first_row(
+    rows: list[list[Any]], is_header: Callable[[list[Any]], bool], sheet_name: str
+) -> int:
+    """Return the index of the first row that ``is_header`` is true of.
+
+    Raises:
+        ValueError: If it is true of no row.
+    """
+    for index, row in enumerate(rows):
+        if is_header(row):
+            return index
+    msg = f"No row of the sheet '{sheet_name}' is its header."
     raise ValueError(msg)

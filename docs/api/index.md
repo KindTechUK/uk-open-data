@@ -103,6 +103,18 @@ list_publications()  # then list_data_sets(publication) to find a data set
 absence = load_education("019d209c-08dc-74b6-9edb-52d521406fcf")  # by council
 ```
 
+### [Children in low income families](low-income.md) — `uk_open_data.low_income`
+
+Load the latest year of DWP's children in low income families statistics for
+every council in the United Kingdom: children under 16 in relative low income
+families, before and after housing costs.
+
+```python
+from uk_open_data.low_income import load_low_income
+
+councils = load_low_income()  # join on `geography_code`
+```
+
 ### [Council codes and areas](areas.md) — `uk_open_data.areas`
 
 Bring a council code from any year to today's, so figures from sources made in

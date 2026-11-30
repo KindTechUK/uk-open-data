@@ -26,6 +26,7 @@ from uk_open_data.analyses.sources import (
     DESNZ_FUEL_POVERTY,
     DFE_EDUCATION_STATISTICS,
     DFT_CONNECTIVITY_2025,
+    DWP_CHILDREN_LOW_INCOME,
     IOD_2019,
     IOD_2025,
     LOCAL_AUTHORITY_CENTRES,
@@ -273,6 +274,8 @@ DATASETS = (
         _NEED,
         downloads=_kept_for_analyses(DESNZ_FUEL_POVERTY),
     ),
+    # The loader reads every nation. The analyses compare England and Wales.
+    Dataset(DWP_CHILDREN_LOW_INCOME, "people", _LOCAL_AUTHORITIES, _EVERY_NATION),
     Dataset(
         _BY_ETHNIC_GROUP,
         "people",
