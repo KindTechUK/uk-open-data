@@ -263,7 +263,7 @@ DATASETS = (
         WALES_RESIDENTS,
         "people",
         _NEIGHBOURHOODS,
-        _ENGLAND_AND_WALES,
+        ("W",),
         ("reach-deprivation",),
     ),
     Dataset(
