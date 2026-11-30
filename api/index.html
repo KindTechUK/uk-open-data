@@ -871,10 +871,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#council-codes-uk_open_dataareas" class="md-nav__link">
+  <a href="#council-codes-and-areas-uk_open_dataareas" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Council codes — uk_open_data.areas
+        Council codes and areas — uk_open_data.areas
       
     </span>
   </a>
@@ -1127,7 +1127,7 @@
   <span class="md-ellipsis">
     
   
-    Council codes
+    Council codes and areas
   
 
     
@@ -1679,10 +1679,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#council-codes-uk_open_dataareas" class="md-nav__link">
+  <a href="#council-codes-and-areas-uk_open_dataareas" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Council codes — uk_open_data.areas
+        Council codes and areas — uk_open_data.areas
       
     </span>
   </a>
@@ -1789,9 +1789,11 @@ in temporary accommodation.</p>
 
 <span class="n">councils</span> <span class="o">=</span> <span class="n">load_homelessness</span><span class="p">()</span>  <span class="c1"># join on `geography_code`</span>
 </code></pre></div>
-<h3 id="council-codes-uk_open_dataareas"><a href="areas/">Council codes</a> — <code>uk_open_data.areas</code></h3>
+<h3 id="council-codes-and-areas-uk_open_dataareas"><a href="areas/">Council codes and areas</a> — <code>uk_open_data.areas</code></h3>
 <p>Bring a council code from any year to today's, so figures from sources made in
-different years line up. Councils that merged add up.</p>
+different years line up. Councils that merged add up. Find each council's
+county, community safety partnership and police force area, with the share of
+residents in each.</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">uk_open_data.areas</span><span class="w"> </span><span class="kn">import</span> <span class="n">current_code</span>
 
 <span class="n">current_code</span><span class="p">(</span><span class="s2">&quot;E08000019&quot;</span><span class="p">)</span>  <span class="c1"># &#39;E08000039&#39;, Sheffield&#39;s code since April 2025</span>

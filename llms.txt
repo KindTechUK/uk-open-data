@@ -29,7 +29,7 @@
 
 - [Overview](https://kindtechuk.github.io/uk-open-data/api/index.md)
 - [Analyses](https://kindtechuk.github.io/uk-open-data/api/analyses/index.md)
-- [Council codes](https://kindtechuk.github.io/uk-open-data/api/areas/index.md)
+- [Council codes and areas](https://kindtechuk.github.io/uk-open-data/api/areas/index.md)
 - [Command Line](https://kindtechuk.github.io/uk-open-data/api/cli/index.md)
 - [Transport connectivity](https://kindtechuk.github.io/uk-open-data/api/connectivity/index.md)
 - [Connector for chat assistants](https://kindtechuk.github.io/uk-open-data/api/connector/index.md)

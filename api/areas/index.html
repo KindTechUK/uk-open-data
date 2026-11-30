@@ -27,7 +27,7 @@
     
     
       
-        <title>Council codes - uk-open-data</title>
+        <title>Council codes and areas - uk-open-data</title>
       
     
     
@@ -80,7 +80,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#council-codes" class="md-skip">
+        <a href="#council-codes-and-areas" class="md-skip">
           Skip to content
         </a>
       
@@ -116,7 +116,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Council codes
+              Council codes and areas
             
           </span>
         </div>
@@ -973,7 +973,7 @@
   <span class="md-ellipsis">
     
   
-    Council codes
+    Council codes and areas
   
 
     
@@ -991,7 +991,7 @@
   <span class="md-ellipsis">
     
   
-    Council codes
+    Council codes and areas
   
 
     
@@ -1028,10 +1028,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#where-the-table-comes-from" class="md-nav__link">
+  <a href="#a-councils-county-partnership-and-police-force-area" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Where the table comes from
+        A council's county, partnership and police force area
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-the-tables-come-from" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where the tables come from
       
     </span>
   </a>
@@ -1518,10 +1529,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#where-the-table-comes-from" class="md-nav__link">
+  <a href="#a-councils-county-partnership-and-police-force-area" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Where the table comes from
+        A council's county, partnership and police force area
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-the-tables-come-from" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where the tables come from
       
     </span>
   </a>
@@ -1548,7 +1570,7 @@
   
 
 
-<h1 id="council-codes">Council codes</h1>
+<h1 id="council-codes-and-areas">Council codes and areas</h1>
 <p>A council's code changes when councils merge or a boundary moves. On 1 April
 2023, Allerdale, Carlisle and Copeland became Cumberland (<code>E06000063</code>). On 1
 April 2025, Sheffield's code went from <code>E08000019</code> to <code>E08000039</code>, and
@@ -1556,8 +1578,10 @@ Barnsley's from <code>E08000016</code> to <code>E08000038</code>. Every source k
 the year it was made: the 2021 Census figures use the councils of 2023, while
 postcode lookups give today's. So figures from different sources line up only
 once they use the same year's codes.</p>
-<p>The <code>uk_open_data.areas</code> module brings any council code to today's. It reads
-a small table that ships with the package, so it needs no network.</p>
+<p>The <code>uk_open_data.areas</code> module brings any council code to today's, and says
+which county, community safety partnership and police force area each council
+is in. It reads small tables that ship with the package, so it needs no
+network.</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">uk_open_data.areas</span><span class="w"> </span><span class="kn">import</span> <span class="n">bring_forward</span><span class="p">,</span> <span class="n">current_code</span>
 
 <span class="n">current_code</span><span class="p">(</span><span class="s2">&quot;E08000019&quot;</span><span class="p">)</span>   <span class="c1"># &#39;E08000039&#39;, Sheffield</span>
@@ -1603,26 +1627,136 @@ a small table that ships with the package, so it needs no network.</p>
 <td><code>CODES_YEAR</code></td>
 <td>The year of ONS's council codes that today's codes are: 2025. The codes have not changed since</td>
 </tr>
+<tr>
+<td><code>local_authority_lookup(to)</code></td>
+<td>The county, community safety partnership or police force area of each council in England and Wales, with the share of residents in each. See <a href="#a-councils-county-partnership-and-police-force-area">below</a></td>
+</tr>
+<tr>
+<td><code>AREA_KINDS</code></td>
+<td>What <code>to</code> can be: <code>"county"</code>, <code>"community_safety_partnership"</code> and <code>"police_force_area"</code></td>
+</tr>
 </tbody>
 </table>
 <p>A council whose boundary moved a little, rather than merging, counts whole
 under its successor of the same name. Most of Barnsley stayed Barnsley in
 2025, and a small part went to Sheffield, so figures for the old Barnsley
 code count as Barnsley.</p>
-<h2 id="where-the-table-comes-from">Where the table comes from</h2>
-<p>The table is built from two ONS sources:</p>
+<h2 id="a-councils-county-partnership-and-police-force-area">A council's county, partnership and police force area</h2>
+<p>Some figures are published for areas larger than a council: recorded crime by
+community safety partnership, and childhood vaccinations by county.
+<code>local_authority_lookup(to)</code> says which of those areas each council in England
+and Wales is in, and how its residents are shared between them, so the
+figures can be brought to councils.</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">uk_open_data.areas</span><span class="w"> </span><span class="kn">import</span> <span class="n">local_authority_lookup</span>
+
+<span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">local_authority_lookup</span><span class="p">(</span><span class="s2">&quot;community_safety_partnership&quot;</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">part</span><span class="o">.</span><span class="n">lad_code</span> <span class="o">==</span> <span class="s2">&quot;E06000060&quot;</span><span class="p">:</span>  <span class="c1"># Buckinghamshire</span>
+        <span class="nb">print</span><span class="p">(</span><span class="n">part</span><span class="o">.</span><span class="n">area_name</span><span class="p">,</span> <span class="n">part</span><span class="o">.</span><span class="n">residents</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">part</span><span class="o">.</span><span class="n">share_of_lad</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
+<span class="c1"># Aylesbury Vale 204106 0.37</span>
+<span class="c1"># Chiltern 96681 0.17</span>
+<span class="c1"># South Bucks 71619 0.13</span>
+<span class="c1"># Wycombe 180672 0.33</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th><code>to</code></th>
+<th>The areas</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>"county"</code></td>
+<td>The county council, or the council itself where there is one tier, as for a unitary council or a London borough. These are England's 153 upper-tier councils, which DfE and UKHSA publish many figures by, and Wales's 22 councils</td>
+</tr>
+<tr>
+<td><code>"community_safety_partnership"</code></td>
+<td>The 314 community safety partnerships, which police-recorded crime is published by</td>
+</tr>
+<tr>
+<td><code>"police_force_area"</code></td>
+<td>The 43 police force areas</td>
+</tr>
+</tbody>
+</table>
+<p>Each row is a <code>CouncilPart</code>, the part of a council in one area:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>lad_code</code>, <code>lad_name</code></td>
+<td>The council, by today's code</td>
+</tr>
+<tr>
+<td><code>area_code</code>, <code>area_name</code></td>
+<td>The area</td>
+</tr>
+<tr>
+<td><code>residents</code></td>
+<td>How many people lived in this part at the 2021 Census</td>
+</tr>
+<tr>
+<td><code>share_of_lad</code></td>
+<td>This part's share of the council's residents. A council's shares add up to 1</td>
+</tr>
+<tr>
+<td><code>share_of_area</code></td>
+<td>This part's share of the area's residents. An area's shares add up to 1</td>
+</tr>
+</tbody>
+</table>
+<p>Each council lies whole in one county and one police force area, and most lie
+whole in one partnership. Seven councils are split, because their partnerships
+still follow the districts they were made from:</p>
+<ul>
+<li>Buckinghamshire and North Northamptonshire have four partnerships each;</li>
+<li>Cumberland, and Westmorland and Furness, have three each;</li>
+<li>West Northamptonshire and East Suffolk have two each;</li>
+<li>Bournemouth, Christchurch and Poole has Bournemouth's, Poole's, and part of
+  Dorset's, which still covers Christchurch.</li>
+</ul>
+<p>To bring a count published for an area to councils, such as crimes in a
+partnership, multiply it by each part's <code>share_of_area</code>, then add up each
+council's parts. This assumes the count is spread like the residents. A rate,
+such as the share of children vaccinated in a county, applies to each of its
+councils as it is.</p>
+<p>The residents are ONS's published 2021 Census figures for each council,
+brought to today's codes as <a href="#functions">above</a>: Barnsley's figure counts whole
+as Barnsley, though a small part of it moved to Sheffield in 2025. A split
+council's residents are shared among its
+partnerships by the residents of its 2021 neighbourhoods, each placed in the
+partnership whose outline holds its centre. ONS alters each neighbourhood's
+figure a little so no one can be identified, so neighbourhoods are used only
+to share out the council's figure, never added up in its place.</p>
+<p>Scotland and Northern Ireland are not covered: ONS publishes these lookups for
+England and Wales.</p>
+<h2 id="where-the-tables-come-from">Where the tables come from</h2>
+<p>The table of council codes is built from two ONS sources:</p>
 <ul>
 <li>the <a href="https://geoportal.statistics.gov.uk/datasets/e0bc41722b1a4b76a6ecfff14f91cbb4">Code History Database</a>, June 2026 edition, which records every change to a code;</li>
 <li>the list of local authority names and codes of April 2025, which gives today's councils.</li>
 </ul>
 <p>It holds the 361 councils of the UK and 100 changes to their codes since 2009.
 Every retired code leads to one of today's councils.</p>
+<p>The table of areas is built from ONS's lookups of 2025, from councils
+<a href="https://geoportal.statistics.gov.uk/datasets/53ec53c55c8949b19970ce8c571b3c08">to counties</a>
+and <a href="https://geoportal.statistics.gov.uk/datasets/8f77bda25c124e43aca5f3b90494e405">to community safety partnerships and police force areas</a>,
+with usual residents from the 2021 Census (table TS001, on Nomis). For the split
+councils it also reads ONS's lookup from 2021 neighbourhoods to councils, the
+neighbourhoods' centres, and the partnerships' outlines of December 2023. The
+partnerships have not changed since.</p>
 <p>When ONS publishes new council codes, as it will when Surrey's councils are
-reorganised in April 2027, the weekly check of the public sources fails and
-says what to do. The steps are at the top of <code>areas/_ingestion.py</code>, the script
-that rebuilds the table.</p>
+reorganised in April 2027, or new lookups, the weekly check of the public
+sources fails and says what to do. The steps are at the top of
+<code>areas/_ingestion.py</code>, the script that rebuilds both tables.</p>
 <p><strong>Licensing:</strong> Office for National Statistics, Open Government Licence v3.0.
-<code>list_datasets()</code> lists it as <code>ons-code-history</code>.</p>
+<code>list_datasets()</code> lists the tables as <code>ons-code-history</code> and
+<code>ons-local-authority-lookups</code>.</p>
         <div id="llms-copy-button" style="position: fixed; z-index: 1100; top: 80px; right: 20px;">
             <button onclick="copyMarkdownToClipboard()" style="cursor: pointer; background: #007acc; color: white; border: none; padding: 8px 16px; border-radius: 4px; font-size: 14px; box-shadow: 0 2px 4px rgba(0,0,0,0.2);">Copy Markdown</button>
         </div>
