@@ -90,7 +90,8 @@ still follow the districts they were made from:
 
 To bring a count published for an area to councils, such as crimes in a
 partnership, multiply it by each part's `share_of_area`, then add up each
-council's parts. This assumes the count is spread like the residents. A rate,
+council's parts. The need analyses do this for a need published for bigger
+areas: see [Need against reach](analyses.md#need-against-reach). This assumes the count is spread like the residents. A rate,
 such as the share of children vaccinated in a county, applies to each of its
 councils as it is.
 
