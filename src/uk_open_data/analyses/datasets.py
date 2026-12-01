@@ -195,7 +195,10 @@ def _kept_for_analyses(source: Source) -> tuple[Callable[[], Path], ...]:
 
 
 _NEED = ("need-reach", "provision-gap", "access-distance")
-_EVERY_ANALYSIS = ("reach-deprivation", "who-we-miss", *_NEED)
+# The analyses that place people in neighbourhoods and read their residents
+# from the indices of deprivation.
+_NEIGHBOURHOOD_REACH = ("reach-deprivation", "reach-connectivity")
+_EVERY_ANALYSIS = (*_NEIGHBOURHOOD_REACH, "who-we-miss", *_NEED)
 # The census tables are published for the local authorities of 2023. The
 # centres, and the figures that give today's codes, are for today's councils.
 _LOCAL_AUTHORITIES = "Local authority districts (2023)"
@@ -224,7 +227,7 @@ DATASETS = (
         "people",
         _NEIGHBOURHOODS,
         ("E",),
-        ("reach-deprivation",),
+        _NEIGHBOURHOOD_REACH,
         downloads=(partial(download_imd, 2025, "England"),),
     ),
     Dataset(
@@ -232,7 +235,7 @@ DATASETS = (
         "people",
         _NEIGHBOURHOODS,
         ("W",),
-        ("reach-deprivation",),
+        _NEIGHBOURHOOD_REACH,
         downloads=(_WALES_INDEX,),
     ),
     Dataset(
@@ -240,8 +243,16 @@ DATASETS = (
         "people",
         _NEIGHBOURHOODS,
         ("W",),
-        ("reach-deprivation",),
+        _NEIGHBOURHOOD_REACH,
         downloads=(_WALES_INDEX,),
+    ),
+    Dataset(
+        DFT_CONNECTIVITY_2025,
+        "transport",
+        _NEIGHBOURHOODS,
+        ENGLAND_AND_WALES,
+        ("reach-connectivity",),
+        downloads=(download_connectivity,),
     ),
     Dataset(
         _UNEMPLOYMENT,
@@ -354,13 +365,6 @@ DATASETS = (
     ),
     Dataset(SIMD_2020, "people", "Data zones (2011)", ("S",)),
     Dataset(NIMDM_2017, "people", "Super output areas (2001)", ("N",)),
-    Dataset(
-        DFT_CONNECTIVITY_2025,
-        "transport",
-        _NEIGHBOURHOODS,
-        ENGLAND_AND_WALES,
-        downloads=(download_connectivity,),
-    ),
     # Comes with the package, so there is nothing to fetch.
     Dataset(
         ONS_CODE_HISTORY,

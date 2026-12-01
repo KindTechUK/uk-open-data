@@ -35,6 +35,13 @@ Each other column is one score, named mode first, then purpose:
 `residential` is travel to other homes, to see people. DfT's notes say to
 compare a score with the same score elsewhere, and not one mode with another.
 
+## In the analyses
+
+[Reach against connectivity](analyses.md#reach-against-connectivity) ranks
+every neighbourhood by one way of travelling's overall score, cuts them into
+fifths, and sets the people a charity reaches in the least-connected fifth
+against the residents there.
+
 ## Keeping the scores on this machine
 
 The published file is 68 MB, so fetching it on every run is slow. Keep the

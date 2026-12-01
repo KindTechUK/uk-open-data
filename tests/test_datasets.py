@@ -71,6 +71,10 @@ RUNS = [
     ("reach-deprivation", WELSH_COUNTS, {}),
     ("reach-deprivation", POSTCODES, {"postcode_lookup": "online"}),
     ("reach-deprivation", POSTCODES, {"postcode_lookup": "offline"}),
+    ("reach-connectivity", NEIGHBOURHOOD_COUNTS, {}),
+    ("reach-connectivity", WELSH_COUNTS, {}),
+    ("reach-connectivity", POSTCODES, {"postcode_lookup": "online"}),
+    ("reach-connectivity", POSTCODES, {"postcode_lookup": "offline"}),
     *[("need-reach", COUNCIL_COUNTS, {"need": need}) for need in MEASURES],
     *[("provision-gap", VOLUMES, {"need": need}) for need in MEASURES],
     ("who-we-miss", GROUP_COUNTS, LEWISHAM),
@@ -105,7 +109,7 @@ def kept_figures(postcode_table: None) -> None:
     keep_centres(CENTRES, NOTE)
 
 
-@pytest.mark.usefixtures("england", "kept_figures")
+@pytest.mark.usefixtures("england", "connectivity", "kept_figures")
 @pytest.mark.parametrize(("analysis_id", "rows", "options"), RUNS)
 def test_every_source_a_result_cites_is_listed(
     analysis_id: str, rows: list[dict], options: dict
