@@ -70,7 +70,6 @@ from uk_open_data.analyses._privacy import (
     hide_totals,
 )
 from uk_open_data.analyses._steps import (
-    HOW_TO_NAME_A_PLACE,
     POSTCODE_LOOKUP,
     SUPPRESS_BELOW,
     Counted,
@@ -78,6 +77,7 @@ from uk_open_data.analyses._steps import (
     Trail,
     before_rounding,
     find_postcodes,
+    not_listed,
     note_neighbourhood_counts,
     note_placed,
     percent,
@@ -87,7 +87,6 @@ from uk_open_data.analyses._steps import (
     read_neighbourhood_counts,
     read_threshold,
     use_postcode_table,
-    which_entries,
 )
 
 ANALYSIS_ID = "reach-deprivation"
@@ -578,12 +577,8 @@ def _named_catchment(wanted: Any, areas: dict[str, Area], index: Index) -> _Catc
         if _catchment_key(item) not in by_key
     ]
     if unknown:
-        msg = (
-            f"These entries in {said('catchment')} are not {index.adjective} "
-            f"local authorities in the {YEAR} index: "
-            f"{which_entries(unknown, len(cleaned))}. "
-            f"{HOW_TO_NAME_A_PLACE}"
-        )
+        places = f"{index.adjective} local authorities in the {YEAR} index"
+        msg = not_listed(unknown, len(cleaned), places)
         raise AnalysisInputError(msg, option="catchment")
     chosen = list(dict.fromkeys(by_key[_catchment_key(item)] for item in cleaned))
     return _Catchment(
