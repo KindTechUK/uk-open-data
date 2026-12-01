@@ -15,12 +15,8 @@ from typing import Any
 
 import uk_open_data
 from uk_open_data.analyses._answers import (
-    AREA,
-    HIDDEN,
-    number,
     sentence_case,
     shown_first,
-    values,
 )
 from uk_open_data.analyses._deprivation import (
     COVERAGE,
@@ -30,9 +26,6 @@ from uk_open_data.analyses._deprivation import (
     YEAR,
     Area,
     Index,
-    KeptIndexError,
-    areas_from,
-    load_index,
     nations_named,
 )
 from uk_open_data.analyses._labels import LABELS, said
@@ -43,7 +36,6 @@ from uk_open_data.analyses._model import (
     AnalysisInputError,
     AnalysisResult,
     Chart,
-    ChartSeries,
     Choice,
     Figure,
     MapLayer,
@@ -57,39 +49,42 @@ from uk_open_data.analyses._neighbourhood_reach import (
     INPUT_MODES,
     ROLES,
     Catchment,
+    area_choices,
+    authority_names,
     authority_table,
+    band_chart,
+    band_figures,
+    band_map,
     band_table,
     checks,
     councils,
     hide_people_totals,
     keep_catchment,
-    left_out,
     neighbourhood_table,
     note_catchment,
     note_hidden,
     note_kept_index,
+    note_no_map,
     note_people,
     people_by_band,
     people_by_nation,
     people_figures,
-    people_layer,
-    reach_figure,
+    reach_answer,
     reach_privacy,
+    read_index,
     read_people,
     residents_by_band,
     share_figure,
     whole_nations,
     worked_out_catchment,
 )
-from uk_open_data.analyses._privacy import LeftOut, cells_to_hide, group_hidden
+from uk_open_data.analyses._privacy import LeftOut, cells_to_hide
 from uk_open_data.analyses._steps import (
     POSTCODE_LOOKUP,
     SUPPRESS_BELOW,
     Trail,
-    before_rounding,
     catchment_entries,
     matched_codes,
-    percent,
     read_min_share,
     read_threshold,
     whole_area,
@@ -108,6 +103,10 @@ KEY_FIGURES = (
     "people_located",
 )
 DECILES = tuple(range(1, 11))
+# The words for a decile, and for the figures by decile, and its column.
+ONE = "a deprivation decile"
+ABOUT = "decile figures"
+COLUMN = "imd_decile"
 MOST_DEPRIVED = (0, 1)  # positions of deciles 1 and 2
 ELSEWHERE = tuple(range(2, 10))  # positions of deciles 3 to 10
 
@@ -160,16 +159,12 @@ def _caveats(index: Index) -> tuple[str, ...]:
 
 def _decile_chart(index: Index) -> Chart:
     """The chart of people and residents by decile, in the nation's words."""
-    return Chart(
-        id="people_by_decile",
-        title="Your people and residents of the area, by deprivation decile",
-        table="by_decile",
-        category_column="imd_decile",
-        series=(
-            ChartSeries("share_of_people", "Your people", "percent"),
-            ChartSeries("share_of_residents", "Residents of the area", "percent"),
-        ),
-        note=f"Decile 1 is the most deprived tenth of neighbourhoods in {index.name}.",
+    return band_chart(
+        "people_by_decile",
+        "Your people and residents of the area, by deprivation decile",
+        "by_decile",
+        COLUMN,
+        f"Decile 1 is the most deprived tenth of neighbourhoods in {index.name}.",
     )
 
 
@@ -181,7 +176,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     given = read_people(analysis_input, trail)
     wanted = analysis_input.options.get("catchment")
     index = _choose_index(wanted, given.counts)
-    areas, kept_note = _load_areas(index, trail)
+    areas, kept_note = read_index(index, trail)
     located = _keep_in_index(given.counts, areas, threshold, index)
     catchment = _choose_catchment(located, areas, wanted, min_share, index)
     in_catchment = keep_catchment(located, areas, catchment, threshold)
@@ -191,7 +186,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     note_people(given, trail, privacy)
     note_kept_index(kept_note, trail)
     _note_in_index(given.counts, located, privacy, trail, index, threshold)
-    note_catchment(located, in_catchment, catchment, privacy, trail, "decile figures")
+    note_catchment(located, in_catchment, catchment, privacy, trail, ABOUT)
 
     deciles = {code: area.decile for code, area in areas.items()}
     people = people_by_band(in_catchment, deciles, len(DECILES))
@@ -203,11 +198,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     ]
     map_spec = None
     if catchment.whole_country:
-        trail.warnings.append(
-            "No map was made because the area you serve is the whole of "
-            f"{index.name}. Name local authorities in {said('catchment')} to get "
-            "one."
-        )
+        note_no_map(trail, catchment)
     else:
         tables.append(
             neighbourhood_table(
@@ -216,7 +207,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
                 catchment,
                 threshold,
                 deciles,
-                "imd_decile",
+                COLUMN,
                 "Neighbourhoods in the area you serve: deprivation decile and "
                 "people reached",
             )
@@ -226,7 +217,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
         given.supplied, sum(located.values()), people, residents, hide, privacy, index
     )
     trail.hidden += sum(figure.suppressed for figure in figures)
-    note_hidden(trail, threshold, "a deprivation decile")
+    note_hidden(trail, threshold, ONE)
     return AnalysisResult(
         analysis_id=ANALYSIS_ID,
         analysis_version=ANALYSIS_VERSION,
@@ -242,14 +233,11 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
         caveats=_caveats(index),
         warnings=tuple(trail.warnings),
         sources=tuple(trail.sources),
-        privacy=reach_privacy(threshold, trail, "a deprivation decile"),
+        privacy=reach_privacy(threshold, trail, ONE),
         charts=(_decile_chart(index),),
         answer=_answer(figures, catchment.whole_country, index),
         key_figures=shown_first(figures, KEY_FIGURES),
     )
-
-
-# --- options ---------------------------------------------------------------
 
 
 # --- deprivation -----------------------------------------------------------
@@ -282,25 +270,6 @@ def _choose_index(wanted: Any, counts: Counter[str]) -> Index:
         return INDICES[named.pop()]
     placed = people_by_nation(counts)
     return WALES if placed[WALES.nation] > placed[ENGLAND.nation] else ENGLAND
-
-
-def _load_areas(index: Index, trail: Trail) -> tuple[dict[str, Area], str | None]:
-    """Load a nation's index as one record per neighbourhood.
-
-    The index is read from a copy kept on this machine when there is one (see
-    :func:`uk_open_data.imd.keep_imd`), and the result then says so.
-
-    Returns:
-        One record per neighbourhood, and the note of the copy kept on this
-        machine, or None when the index was downloaded. The working says so
-        later, with ``note_kept_index``, after the rows that were read.
-    """
-    try:
-        loaded, note = load_index(index)
-    except KeptIndexError as error:
-        raise AnalysisInputError(str(error)) from error
-    trail.sources.extend(index.cite(note))
-    return areas_from(loaded), note
 
 
 def _keep_in_index(
@@ -429,10 +398,10 @@ def _named_catchment(wanted: Any, areas: dict[str, Area], index: Index) -> Catch
         return whole_nations(
             (index.nation,), f"You gave the whole of {index.name} as the area."
         )
-    lad_names = {area.lad_code: area.lad_name for area in areas.values()}
+    lad_names = authority_names(areas)
     places = f"{index.adjective} local authorities in the {YEAR} index"
     chosen = matched_codes(entries, lad_names, tuple(INDICES), covered, places)
-    return councils(chosen, areas, "You gave the area.")
+    return councils(chosen, lad_names, "You gave the area.")
 
 
 # --- tables ----------------------------------------------------------------
@@ -465,7 +434,7 @@ def _decile_table(
     return band_table(
         "by_decile",
         "People and residents by deprivation decile, in the area you serve",
-        "imd_decile",
+        COLUMN,
         people,
         residents,
         hide,
@@ -474,24 +443,18 @@ def _decile_table(
 
 def _map_spec(threshold: int, index: Index) -> MapSpec:
     """Describe the map of the catchment."""
-    return MapSpec(
-        title="Deprivation and people reached, by neighbourhood",
-        geography_type="LSOA",
-        geography_year=2021,
-        table="by_neighbourhood",
-        code_column="geography_code",
-        layers=(
-            MapLayer(
-                id="deprivation",
-                label="Deprivation decile",
-                value_column="imd_decile",
-                kind="sequential",
-                note=f"1 is the most deprived tenth of neighbourhoods in {index.name}.",
-                categories=DECILES,
-                emphasis="low",
-            ),
-            people_layer(threshold),
+    return band_map(
+        "Deprivation and people reached, by neighbourhood",
+        MapLayer(
+            id="deprivation",
+            label="Deprivation decile",
+            value_column=COLUMN,
+            kind="sequential",
+            note=f"1 is the most deprived tenth of neighbourhoods in {index.name}.",
+            categories=DECILES,
+            emphasis="low",
         ),
+        threshold,
     )
 
 
@@ -509,14 +472,9 @@ def _figures(
 ) -> list[Figure]:
     """Build the headline figures."""
     threshold = privacy.threshold
-    figures = [
+    return [
         *people_figures(
-            supplied,
-            located,
-            people,
-            privacy,
-            index.a_neighbourhood,
-            "decile figures",
+            supplied, located, people, privacy, index.a_neighbourhood, ABOUT
         ),
         share_figure(
             "share_most_deprived_10",
@@ -527,54 +485,25 @@ def _figures(
             (0,),
             threshold,
         ),
-        share_figure(
-            "share_most_deprived_20",
-            "Share of your people in the area you serve who live in the 20% "
-            f"most deprived neighbourhoods in {index.name}",
+        *band_figures(
+            "most_deprived_20",
+            *_most_deprived(index),
             people,
+            residents,
             hide,
             MOST_DEPRIVED,
+            ELSEWHERE,
             threshold,
         ),
-        Figure(
-            "catchment_share_most_deprived_20",
-            "Share of residents of the area you serve who live in the 20% "
-            f"most deprived neighbourhoods in {index.name}",
-            percent(sum(residents[:2]), sum(residents)),
-            "percent",
-            note="The comparison for the share of your people.",
-            exact=before_rounding(sum(residents[:2]), sum(residents)),
-        ),
     ]
-    return figures + _reach_figures(people, hide, residents, threshold, index)
 
 
-def _reach_figures(
-    people: list[int],
-    hide: list[bool],
-    residents: list[float],
-    threshold: int,
-    index: Index,
-) -> list[Figure]:
-    """Reach per 1,000 in the most deprived fifth and in the rest."""
-    groups = (
-        (
-            "reach_per_1000_most_deprived_20",
-            "People reached per 1,000 residents in the neighbourhoods of the "
-            f"area you serve that are among the 20% most deprived in {index.name}",
-            MOST_DEPRIVED,
-        ),
-        (
-            "reach_per_1000_elsewhere",
-            "People reached per 1,000 residents in the rest of the area you serve",
-            ELSEWHERE,
-        ),
+def _most_deprived(index: Index) -> tuple[str, str]:
+    """The most deprived fifth, as a person lives in it and as a place is among it."""
+    return (
+        f"the 20% most deprived neighbourhoods in {index.name}",
+        f"the 20% most deprived in {index.name}",
     )
-    hidden = group_hidden(people, hide, MOST_DEPRIVED, threshold)
-    return [
-        reach_figure(figure_id, label, people, residents, positions, hidden)
-        for figure_id, label, positions in groups
-    ]
 
 
 # --- what the person needs to know -----------------------------------------
@@ -582,36 +511,8 @@ def _reach_figures(
 
 def _answer(figures: list[Figure], whole_country: bool, index: Index) -> str:
     """Say whether the charity reaches the most deprived neighbourhoods."""
-    shown = values(figures)
-    ours = shown["share_most_deprived_20"]
-    theirs = shown["catchment_share_most_deprived_20"]
-    area = index.name if whole_country else AREA
-    if theirs is None:
-        return (
-            f"The residents of {area} are not known, so your reach cannot be "
-            "set against them."
-        )
-    if theirs == 0:
-        return (
-            f"No neighbourhood in {area} is among the 20% most deprived in "
-            f"{index.name}, so none of your people there live in one."
-        )
-    if ours is None:
-        return (
-            f"Of everyone who lives in {area}, {number(theirs)}% live in the 20% "
-            f"most deprived neighbourhoods in {index.name}. The share of your people "
-            f"who do is {HIDDEN}."
-        ) + left_out(shown)
-    verdict = "in line with"
-    if ours != theirs:
-        verdict = "more than" if ours > theirs else "less than"
-    again = index.name if whole_country else "that area"
-    return (
-        f"Of your people in {area}, {number(ours)}% live in the 20% most "
-        f"deprived neighbourhoods in {index.name}. Of everyone who lives in {again}, "
-        f"{number(theirs)}% do, so you reach those neighbourhoods {verdict} "
-        "their share."
-    ) + left_out(shown)
+    whole = index.name if whole_country else None
+    return reach_answer(figures, whole, "most_deprived_20", *_most_deprived(index))
 
 
 def _choices(catchment: Catchment, threshold: int, index: Index) -> tuple[Choice, ...]:
@@ -629,20 +530,7 @@ def _choices(catchment: Catchment, threshold: int, index: Index) -> tuple[Choice
             value="Deciles 1 and 2: the 20% most deprived neighbourhoods",
             reason="This is the cut most funders use.",
         ),
-        Choice(
-            id="catchment",
-            label=LABELS["catchment"],
-            value=list(catchment.names),
-            reason=catchment.reason,
-            option="catchment",
-        ),
-        Choice(
-            id="suppress_below",
-            label="Smallest count shown",
-            value=threshold,
-            reason="Smaller counts could point at individuals, so they are hidden.",
-            option="suppress_below",
-        ),
+        *area_choices(catchment, threshold),
     )
 
 

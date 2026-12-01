@@ -10,7 +10,6 @@ Wales on one scale, so a result can cover both nations.
 
 from __future__ import annotations
 
-from dataclasses import replace
 from datetime import date
 from typing import Any
 
@@ -19,19 +18,13 @@ import narwhals as nw
 import uk_open_data
 from uk_open_data._nations import nations_label
 from uk_open_data.analyses._answers import (
-    AREA,
-    HIDDEN,
     number,
     sentence_case,
     shown_first,
-    values,
 )
 from uk_open_data.analyses._deprivation import (
     INDICES,
     Area,
-    KeptIndexError,
-    areas_from,
-    load_index,
     nations_named,
 )
 from uk_open_data.analyses._inputs import is_blank
@@ -43,7 +36,6 @@ from uk_open_data.analyses._model import (
     AnalysisInputError,
     AnalysisResult,
     Chart,
-    ChartSeries,
     Check,
     Choice,
     Figure,
@@ -54,44 +46,49 @@ from uk_open_data.analyses._model import (
     Step,
     Table,
 )
+from uk_open_data.analyses._need import tied_parts
 from uk_open_data.analyses._neighbourhood_reach import (
     CATCHMENT_MIN_SHARE,
     INPUT_MODES,
     ROLES,
     Catchment,
+    area_choices,
+    authority_names,
     authority_table,
+    band_chart,
+    band_figures,
+    band_map,
     band_table,
     checks,
     councils,
     hide_people_totals,
     keep_catchment,
-    left_out,
     neighbourhood_table,
     note_catchment,
     note_hidden,
     note_kept_index,
+    note_no_map,
     note_people,
     people_by_band,
     people_by_nation,
     people_figures,
-    people_layer,
-    reach_figure,
+    reach_answer,
     reach_privacy,
+    read_index,
     read_people,
     residents_by_band,
-    share_figure,
     whole_nations,
     worked_out_catchment,
 )
-from uk_open_data.analyses._privacy import LeftOut, cells_to_hide, group_hidden
+from uk_open_data.analyses._privacy import LeftOut, cells_to_hide
 from uk_open_data.analyses._steps import (
+    ENGLAND_AND_WALES,
+    EVERYWHERE,
     POSTCODE_LOOKUP,
     SUPPRESS_BELOW,
     Trail,
-    before_rounding,
     catchment_entries,
     matched_codes,
-    percent,
     read_min_share,
     read_threshold,
     whole_area,
@@ -109,20 +106,21 @@ KEY_FIGURES = (
     "people_in_catchment",
     "people_located",
 )
-# The nations DfT scores, as letters.
-NATIONS = ("E", "W")
-COVERAGE = nations_label(NATIONS)
 FIFTHS = tuple(range(1, 6))
 LEAST_CONNECTED = (0,)  # the position of fifth 1
 ELSEWHERE = (1, 2, 3, 4)  # the positions of fifths 2 to 5
-# Each way of travelling the option takes, as DfT's scores name it, and how a
-# sentence says it.
+# The words for a fifth, and for the figures by fifth, and its column.
+ONE = "a connectivity fifth"
+ABOUT = "figures by fifth"
+COLUMN = "connectivity_fifth"
+# Each way of travelling the option takes, as DfT's scores name it, with its
+# name on a page and how a sentence says it.
 MODES = {
-    "walking": "on foot",
-    "cycling": "by bike",
-    "public_transport": "by public transport",
-    "driving": "by car",
-    "all_modes": "by any way of travelling",
+    "walking": ("Walking", "on foot"),
+    "cycling": ("Cycling", "by bike"),
+    "public_transport": ("Public transport", "by public transport"),
+    "driving": ("Driving", "by car"),
+    "all_modes": ("Every way together", "by any way of travelling"),
 }
 DEFAULT_MODE = "public_transport"
 # What the indices of deprivation are read for here.
@@ -157,12 +155,8 @@ INFO = AnalysisInfo(
                 "on it."
             ),
             default=DEFAULT_MODE,
-            choices=(
-                OptionChoice("walking", "Walking"),
-                OptionChoice("cycling", "Cycling"),
-                OptionChoice("public_transport", "Public transport"),
-                OptionChoice("driving", "Driving"),
-                OptionChoice("all_modes", "Every way together"),
+            choices=tuple(
+                OptionChoice(mode, name) for mode, (name, _) in MODES.items()
             ),
         ),
         Option(
@@ -178,7 +172,7 @@ INFO = AnalysisInfo(
         ),
         CATCHMENT_MIN_SHARE,
     ),
-    coverage=COVERAGE,
+    coverage=EVERYWHERE,
 )
 
 
@@ -196,6 +190,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
         else []
     )
     fifths = _fifths(_load_scores(mode, trail))
+    least = sum(1 for fifth in fifths.values() if fifth == 1)
     nations = _nations(given.counts, entries)
     areas, kept_notes = _load_areas(nations, fifths, trail)
     located = _keep_scored(given.counts, areas, threshold)
@@ -207,8 +202,8 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     note_people(given, trail, privacy)
     for note in kept_notes:
         note_kept_index(note, trail)
-    _note_scored(given.counts, located, privacy, trail, fifths)
-    note_catchment(located, in_catchment, catchment, privacy, trail, "figures by fifth")
+    _note_scored(given.counts, located, privacy, trail, len(fifths), least)
+    note_catchment(located, in_catchment, catchment, privacy, trail, ABOUT)
 
     people = people_by_band(in_catchment, fifths, len(FIFTHS))
     residents = residents_by_band(areas, fifths, catchment, len(FIFTHS))
@@ -219,11 +214,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     ]
     map_spec = None
     if catchment.whole_country:
-        trail.warnings.append(
-            "No map was made because the area you serve is the whole of "
-            f"{catchment.label}. Name local authorities in {said('catchment')} "
-            "to get one."
-        )
+        note_no_map(trail, catchment)
     else:
         tables.append(
             neighbourhood_table(
@@ -232,7 +223,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
                 catchment,
                 threshold,
                 fifths,
-                "connectivity_fifth",
+                COLUMN,
                 "Neighbourhoods in the area you serve: connectivity fifth and "
                 "people reached",
             )
@@ -242,7 +233,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
         given.supplied, sum(located.values()), people, residents, hide, privacy, mode
     )
     trail.hidden += sum(figure.suppressed for figure in figures)
-    note_hidden(trail, threshold, "a connectivity fifth")
+    note_hidden(trail, threshold, ONE)
     return AnalysisResult(
         analysis_id=ANALYSIS_ID,
         analysis_version=ANALYSIS_VERSION,
@@ -253,14 +244,24 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
         tables=tuple(tables),
         map=map_spec,
         working=tuple(trail.working),
-        choices=(*trail.choices, *_choices(catchment, threshold, mode, fifths)),
+        choices=(
+            *trail.choices,
+            *_choices(mode, least, len(fifths)),
+            *area_choices(catchment, threshold),
+        ),
         checks=(*checks(analysis_input.mode.name, catchment), _travel_check(mode)),
         caveats=CAVEATS,
         warnings=tuple(trail.warnings),
         sources=tuple(trail.sources),
-        privacy=reach_privacy(threshold, trail, "a connectivity fifth"),
+        privacy=reach_privacy(threshold, trail, ONE),
         charts=(_fifth_chart(mode),),
-        answer=_answer(figures, catchment, mode),
+        answer=reach_answer(
+            figures,
+            catchment.label if catchment.whole_country else None,
+            "least_connected_20",
+            _least(mode),
+            _least(mode),
+        ),
         key_figures=shown_first(figures, KEY_FIGURES),
     )
 
@@ -304,22 +305,15 @@ def _fifths(scores: dict[str, float]) -> dict[str, int]:
     of as many neighbourhoods. A score shared across a cut takes the lower
     fifth, so neighbourhoods scored the same are in one fifth.
     """
-    ordered = sorted(scores.values())
-    first: dict[float, int] = {}
-    for position, score in enumerate(ordered):
-        first.setdefault(score, position)
-    return {
-        code: 1 + first[score] * len(FIFTHS) // len(ordered)
-        for code, score in scores.items()
-    }
+    parts = tied_parts(list(scores.values()), len(FIFTHS))
+    return {code: 1 + part for code, part in zip(scores, parts, strict=True)}
 
 
 def _nations(counts: dict[str, int], entries: list[str]) -> tuple[str, ...]:
     """The nations whose neighbourhoods are read: where people live, or named."""
     placed = {nation for nation, n in people_by_nation(counts).items() if n}
-    return tuple(
-        nation for nation in NATIONS if nation in placed | nations_named(entries)
-    )
+    wanted = placed | nations_named(entries)
+    return tuple(nation for nation in ENGLAND_AND_WALES if nation in wanted)
 
 
 def _load_areas(
@@ -337,19 +331,9 @@ def _load_areas(
     areas: dict[str, Area] = {}
     notes: list[str | None] = []
     for nation in nations:
-        index = INDICES[nation]
-        try:
-            loaded, note = load_index(index)
-        except KeptIndexError as error:
-            raise AnalysisInputError(str(error)) from error
+        read, note = read_index(INDICES[nation], trail, NEIGHBOURHOODS_USED_FOR)
         notes.append(note)
-        trail.sources.extend(
-            replace(source, used_for=NEIGHBOURHOODS_USED_FOR)
-            for source in index.cite(note)
-        )
-        areas.update(
-            (code, area) for code, area in areas_from(loaded).items() if code in fifths
-        )
+        areas.update((code, area) for code, area in read.items() if code in fifths)
     return areas, notes
 
 
@@ -377,13 +361,18 @@ def _note_scored(
     located: dict[str, int],
     privacy: LeftOut,
     trail: Trail,
-    fifths: dict[str, int],
+    scored: int,
+    least: int,
 ) -> None:
-    """Write how many people were placed in a scored neighbourhood."""
+    """Write how many people were placed in a scored neighbourhood.
+
+    Args:
+        scored: How many neighbourhoods DfT scores.
+        least: How many of them are in the least-connected fifth.
+    """
     n_located = sum(located.values())
     total = sum(counts.values())
     outside = sentence_case(privacy.count(total - n_located))
-    least = sum(1 for fifth in fifths.values() if fifth == 1)
     detail = (
         f"{outside} people live outside England and Wales or in a "
         "neighbourhood with no connectivity score."
@@ -398,7 +387,7 @@ def _note_scored(
         Step(
             title="Joined neighbourhoods to their connectivity scores",
             detail=(
-                f"{detail} DfT scores {number(len(fifths))} neighbourhoods. "
+                f"{detail} DfT scores {number(scored)} neighbourhoods. "
                 f"Ranked by score, the least-connected fifth holds "
                 f"{number(least)} of them."
             ),
@@ -426,18 +415,18 @@ def _choose_catchment(
     """Work out the area served, from the option or from where people live."""
     if not entries:
         placed = people_by_nation(located)
-        everywhere = tuple(nation for nation in NATIONS if placed[nation])
+        everywhere = tuple(nation for nation in ENGLAND_AND_WALES if placed[nation])
         return worked_out_catchment(located, areas, min_share, everywhere)
     covered = "connectivity scores"
-    whole = whole_area(entries, NATIONS, covered)
+    whole = whole_area(entries, ENGLAND_AND_WALES, covered)
     if whole is not None:
         return whole_nations(
             whole, f"You gave the whole of {nations_label(whole)} as the area."
         )
-    lad_names = {area.lad_code: area.lad_name for area in areas.values()}
+    lad_names = authority_names(areas)
     places = "local authorities in England and Wales"
-    chosen = matched_codes(entries, lad_names, NATIONS, covered, places)
-    return councils(chosen, areas, "You gave the area.")
+    chosen = matched_codes(entries, lad_names, ENGLAND_AND_WALES, covered, places)
+    return councils(chosen, lad_names, "You gave the area.")
 
 
 # --- tables, chart and map -------------------------------------------------
@@ -457,8 +446,7 @@ def _fifth_table(
         Step(
             title="Counted people and residents by connectivity fifth",
             detail=(
-                "Fifth 1 is the least-connected fifth of neighbourhoods in "
-                f"England and Wales {MODES[mode]}, and fifth 5 the best "
+                f"Fifth 1 is {_fifth_one(mode)}, and fifth 5 the best "
                 "connected. For each fifth, the people you reached in the area "
                 "you serve were set against everyone who lives in its "
                 "neighbourhoods of that fifth (mid-2022 population)."
@@ -470,7 +458,7 @@ def _fifth_table(
     return band_table(
         "by_fifth",
         "People and residents by connectivity fifth, in the area you serve",
-        "connectivity_fifth",
+        COLUMN,
         people,
         residents,
         hide,
@@ -479,45 +467,29 @@ def _fifth_table(
 
 def _fifth_chart(mode: str) -> Chart:
     """The chart of people and residents by fifth."""
-    return Chart(
-        id="people_by_fifth",
-        title="Your people and residents of the area, by connectivity fifth",
-        table="by_fifth",
-        category_column="connectivity_fifth",
-        series=(
-            ChartSeries("share_of_people", "Your people", "percent"),
-            ChartSeries("share_of_residents", "Residents of the area", "percent"),
-        ),
-        note=(
-            "Fifth 1 is the least-connected fifth of neighbourhoods in England "
-            f"and Wales {MODES[mode]}."
-        ),
+    return band_chart(
+        "people_by_fifth",
+        "Your people and residents of the area, by connectivity fifth",
+        "by_fifth",
+        COLUMN,
+        f"Fifth 1 is {_fifth_one(mode)}.",
     )
 
 
 def _map_spec(threshold: int, mode: str) -> MapSpec:
     """Describe the map of the catchment."""
-    return MapSpec(
-        title="Connectivity and people reached, by neighbourhood",
-        geography_type="LSOA",
-        geography_year=2021,
-        table="by_neighbourhood",
-        code_column="geography_code",
-        layers=(
-            MapLayer(
-                id="connectivity",
-                label="Connectivity fifth",
-                value_column="connectivity_fifth",
-                kind="sequential",
-                note=(
-                    "1 is the least-connected fifth of neighbourhoods in England "
-                    f"and Wales {MODES[mode]}."
-                ),
-                categories=FIFTHS,
-                emphasis="low",
-            ),
-            people_layer(threshold),
+    return band_map(
+        "Connectivity and people reached, by neighbourhood",
+        MapLayer(
+            id="connectivity",
+            label="Connectivity fifth",
+            value_column=COLUMN,
+            kind="sequential",
+            note=f"1 is {_fifth_one(mode)}.",
+            categories=FIFTHS,
+            emphasis="low",
         ),
+        threshold,
     )
 
 
@@ -534,9 +506,6 @@ def _figures(
     mode: str,
 ) -> list[Figure]:
     """Build the headline figures."""
-    threshold = privacy.threshold
-    least = f"the 20% least-connected neighbourhoods of England and Wales {MODES[mode]}"
-    hidden = group_hidden(people, hide, LEAST_CONNECTED, threshold)
     return [
         *people_figures(
             supplied,
@@ -544,42 +513,35 @@ def _figures(
             people,
             privacy,
             "a neighbourhood in England or Wales",
-            "figures by fifth",
+            ABOUT,
         ),
-        share_figure(
-            "share_least_connected_20",
-            f"Share of your people in the area you serve who live in {least}",
+        *band_figures(
+            "least_connected_20",
+            _least(mode),
+            _least(mode),
             people,
+            residents,
             hide,
             LEAST_CONNECTED,
-            threshold,
-        ),
-        Figure(
-            "catchment_share_least_connected_20",
-            f"Share of residents of the area you serve who live in {least}",
-            percent(residents[0], sum(residents)),
-            "percent",
-            note="The comparison for the share of your people.",
-            exact=before_rounding(residents[0], sum(residents)),
-        ),
-        reach_figure(
-            "reach_per_1000_least_connected_20",
-            "People reached per 1,000 residents in the neighbourhoods of the "
-            f"area you serve that are among {least}",
-            people,
-            residents,
-            LEAST_CONNECTED,
-            hidden,
-        ),
-        reach_figure(
-            "reach_per_1000_elsewhere",
-            "People reached per 1,000 residents in the rest of the area you serve",
-            people,
-            residents,
             ELSEWHERE,
-            hidden,
+            privacy.threshold,
         ),
     ]
+
+
+def _least(mode: str) -> str:
+    """The least-connected fifth, as a person lives in it."""
+    return (
+        f"the 20% least-connected neighbourhoods of England and Wales {MODES[mode][1]}"
+    )
+
+
+def _fifth_one(mode: str) -> str:
+    """Fifth 1, in words."""
+    return (
+        "the least-connected fifth of neighbourhoods in England and Wales "
+        f"{MODES[mode][1]}"
+    )
 
 
 # --- what the person needs to know -----------------------------------------
@@ -602,50 +564,20 @@ CAVEATS = (
 )
 
 
-def _answer(figures: list[Figure], catchment: Catchment, mode: str) -> str:
-    """Say whether the charity reaches the least-connected neighbourhoods."""
-    shown = values(figures)
-    ours = shown["share_least_connected_20"]
-    theirs = shown["catchment_share_least_connected_20"]
-    area = catchment.label if catchment.whole_country else AREA
-    least = f"the 20% least-connected neighbourhoods of England and Wales {MODES[mode]}"
-    if theirs is None:
-        return (
-            f"The residents of {area} are not known, so your reach cannot be "
-            "set against them."
-        )
-    if theirs == 0:
-        return (
-            f"No neighbourhood in {area} is among {least}, so none of your "
-            "people there live in one."
-        )
-    if ours is None:
-        return (
-            f"Of everyone who lives in {area}, {number(theirs)}% live in "
-            f"{least}. The share of your people who do is {HIDDEN}."
-        ) + left_out(shown)
-    verdict = "in line with"
-    if ours != theirs:
-        verdict = "more than" if ours > theirs else "less than"
-    again = catchment.label if catchment.whole_country else "that area"
-    return (
-        f"Of your people in {area}, {number(ours)}% live in {least}. Of "
-        f"everyone who lives in {again}, {number(theirs)}% do, so you reach "
-        f"those neighbourhoods {verdict} their share."
-    ) + left_out(shown)
+def _choices(mode: str, least: int, scored: int) -> tuple[Choice, ...]:
+    """List the choices the analysis made about connectivity.
 
-
-def _choices(
-    catchment: Catchment, threshold: int, mode: str, fifths: dict[str, int]
-) -> tuple[Choice, ...]:
-    """List the choices the analysis made."""
-    least = sum(1 for fifth in fifths.values() if fifth == 1)
+    Args:
+        least: How many neighbourhoods are in the least-connected fifth.
+        scored: How many neighbourhoods DfT scores.
+    """
     return (
         Choice(
             id="connectivity_measure",
             label="Measure of connectivity",
             value=(
-                f"DfT transport connectivity metric 2025, overall score {MODES[mode]}"
+                "DfT transport connectivity metric 2025, overall score "
+                f"{MODES[mode][1]}"
             ),
             reason=(
                 "The overall score covers every kind of place DfT measures: "
@@ -658,27 +590,13 @@ def _choices(
             label="What counts as least connected",
             value=(
                 "Fifth 1: the least-connected fifth of neighbourhoods in England "
-                f"and Wales ({number(least)} of {number(len(fifths))})"
+                f"and Wales ({number(least)} of {number(scored)})"
             ),
             reason=(
                 "It is the same cut as the 20% most deprived neighbourhoods in "
                 "reach against deprivation. Neighbourhoods with the same score "
                 "are put in the same fifth, the lower one."
             ),
-        ),
-        Choice(
-            id="catchment",
-            label=LABELS["catchment"],
-            value=list(catchment.names),
-            reason=catchment.reason,
-            option="catchment",
-        ),
-        Choice(
-            id="suppress_below",
-            label="Smallest count shown",
-            value=threshold,
-            reason="Smaller counts could point at individuals, so they are hidden.",
-            option="suppress_below",
         ),
     )
 
@@ -687,10 +605,10 @@ def _travel_check(mode: str) -> Check:
     """Ask whether the way of travelling fits the people the charity helps."""
     return Check(
         id="travel_mode",
-        question=f"Does connectivity {MODES[mode]} fit how your people travel?",
+        question=f"Does connectivity {MODES[mode][1]} fit how your people travel?",
         why=(
-            f"The neighbourhoods are ranked by how well connected they are "
-            f"{MODES[mode]}. If your people mostly travel another way, choose "
+            "The neighbourhoods are ranked by how well connected they are "
+            f"{MODES[mode][1]}. If your people mostly travel another way, choose "
             f"it in {said('mode')}."
         ),
     )

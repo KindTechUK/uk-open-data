@@ -11,20 +11,30 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from uk_open_data._nations import nation_of, nations_label
-from uk_open_data.analyses._answers import number, sentence_case
-from uk_open_data.analyses._deprivation import Area
+from uk_open_data.analyses._answers import AREA, HIDDEN, number, sentence_case, values
+from uk_open_data.analyses._deprivation import (
+    Area,
+    Index,
+    KeptIndexError,
+    areas_from,
+    load_index,
+)
 from uk_open_data.analyses._labels import LABELS, said
 from uk_open_data.analyses._model import (
     AnalysisInput,
     AnalysisInputError,
+    Chart,
+    ChartSeries,
     Check,
+    Choice,
     Figure,
     InputMode,
     MapLayer,
+    MapSpec,
     Option,
     Privacy,
     Role,
@@ -129,6 +139,10 @@ class Catchment:
         """The catchment in words: the nation's name when it is the whole nation."""
         return ", ".join(self.names)
 
+    def covers(self, lad_code: str) -> bool:
+        """Return True when a local authority is in the catchment."""
+        return lad_code in self.lad_codes or lad_code[:1] in self.nations
+
 
 # --- the people ------------------------------------------------------------
 
@@ -183,6 +197,32 @@ def people_by_nation(counts: Mapping[str, int]) -> Counter[str]:
     return placed
 
 
+def read_index(
+    index: Index, trail: Trail, used_for: str = ""
+) -> tuple[dict[str, Area], str | None]:
+    """Read a nation's index as one record per neighbourhood, and cite it.
+
+    The index is read from a copy kept on this machine when there is one, and
+    the result then says so: see :func:`note_kept_index`.
+
+    Args:
+        used_for: What the index is read for, when it is not deprivation.
+
+    Returns:
+        One record per neighbourhood, and the note of the copy kept on this
+        machine, or None when the index was downloaded.
+    """
+    try:
+        loaded, note = load_index(index)
+    except KeptIndexError as error:
+        raise AnalysisInputError(str(error)) from error
+    trail.sources.extend(
+        replace(source, used_for=used_for) if used_for else source
+        for source in index.cite(note)
+    )
+    return areas_from(loaded), note
+
+
 def note_kept_index(note: str | None, trail: Trail) -> None:
     """Say in the working that the index was a copy kept on this machine."""
     if note is None:
@@ -213,9 +253,7 @@ def worked_out_catchment(
     people located, or all of ``everywhere``, the nations as letters, when
     none does.
     """
-    per_authority: Counter[str] = Counter()
-    for code, n in located.items():
-        per_authority[areas[code].lad_code] += n
+    per_authority = people_by_authority(located, areas)
     total = sum(per_authority.values())
     chosen = [lad for lad, n in per_authority.most_common() if n / total >= min_share]
     if not chosen:
@@ -227,7 +265,7 @@ def worked_out_catchment(
         )
     return councils(
         chosen,
-        areas,
+        authority_names(areas),
         f"Each of these local authorities holds at least {min_share:.0%} of the "
         "people located.",
     )
@@ -243,9 +281,8 @@ def whole_nations(nations: tuple[str, ...], reason: str) -> Catchment:
     )
 
 
-def councils(chosen: list[str], areas: dict[str, Area], reason: str) -> Catchment:
+def councils(chosen: list[str], lad_names: Mapping[str, str], reason: str) -> Catchment:
     """The area served as local authorities, given by code, in that order."""
-    lad_names = authority_names(areas)
     return Catchment(
         lad_codes=frozenset(chosen),
         names=tuple(lad_names[lad] for lad in chosen),
@@ -258,14 +295,14 @@ def authority_names(areas: dict[str, Area]) -> dict[str, str]:
     return {area.lad_code: area.lad_name for area in areas.values()}
 
 
-def inside(area: Area, catchment: Catchment) -> bool:
-    """Return True when a neighbourhood is in the catchment."""
-    return _in(area.lad_code, catchment)
-
-
-def _in(lad_code: str, catchment: Catchment) -> bool:
-    """Return True when a local authority is in the catchment."""
-    return lad_code in catchment.lad_codes or lad_code[:1] in catchment.nations
+def people_by_authority(
+    located: dict[str, int], areas: dict[str, Area]
+) -> Counter[str]:
+    """People located in each local authority, by its code."""
+    per_authority: Counter[str] = Counter()
+    for code, n in located.items():
+        per_authority[areas[code].lad_code] += n
+    return per_authority
 
 
 def keep_catchment(
@@ -278,7 +315,9 @@ def keep_catchment(
 
     Nothing is written yet: see :func:`note_catchment`.
     """
-    kept = {code: n for code, n in located.items() if inside(areas[code], catchment)}
+    kept = {
+        code: n for code, n in located.items() if catchment.covers(areas[code].lad_code)
+    }
     if sum(kept.values()) < threshold:
         msg = (
             f"Fewer than {threshold} of the people located live in the area "
@@ -346,7 +385,7 @@ def residents_by_band(
     """Total catchment residents by band, band 1 first."""
     totals = [0.0] * size
     for area in areas.values():
-        if inside(area, catchment):
+        if catchment.covers(area.lad_code):
             totals[bands[area.code] - 1] += area.residents
     return totals
 
@@ -420,9 +459,7 @@ def authority_table(
     out of the area, so it is hidden, and so is every share of the total.
     """
     threshold = privacy.threshold
-    per_authority: Counter[str] = Counter()
-    for code, n in located.items():
-        per_authority[areas[code].lad_code] += n
+    per_authority = people_by_authority(located, areas)
     lad_names = authority_names(areas)
     total = sum(per_authority.values())
     hide_rest = privacy.total(total) is None
@@ -457,7 +494,7 @@ def authority_table(
         row(n, lad, hidden, True)
         for (n, lad), hidden in zip(core, hide_core, strict=True)
     ]
-    rows += [row(n, lad, False, _in(lad, catchment)) for n, lad in named]
+    rows += [row(n, lad, False, catchment.covers(lad)) for n, lad in named]
     if unnamed:
         trail.hidden += hide_rest
         rest_total = sum(n for n, _ in unnamed)
@@ -470,7 +507,7 @@ def authority_table(
                 "local_authorities": None if hide_rest else len(unnamed),
                 "people": None if hide_rest else rest_total,
                 "share_of_people": share(rest_total, hide_rest),
-                "in_catchment": all(_in(lad, catchment) for _, lad in unnamed),
+                "in_catchment": all(catchment.covers(lad) for _, lad in unnamed),
                 "suppressed": hide_rest,
             }
         )
@@ -506,7 +543,7 @@ def neighbourhood_table(
         column: The column that holds the band.
     """
     # Only the catchment is sorted, not all 33,000 neighbourhoods of England.
-    kept = [area for area in areas.values() if inside(area, catchment)]
+    kept = [area for area in areas.values() if catchment.covers(area.lad_code)]
     rows = [
         {
             "geography_code": area.code,
@@ -550,6 +587,42 @@ def people_layer(threshold: int) -> MapLayer:
     )
 
 
+def band_map(title: str, layer: MapLayer, threshold: int) -> MapSpec:
+    """The map of the catchment's neighbourhoods: a band layer and people."""
+    return MapSpec(
+        title=title,
+        geography_type="LSOA",
+        geography_year=2021,
+        table="by_neighbourhood",
+        code_column="geography_code",
+        layers=(layer, people_layer(threshold)),
+    )
+
+
+def note_no_map(trail: Trail, catchment: Catchment) -> None:
+    """Say why a whole nation has no map."""
+    trail.warnings.append(
+        "No map was made because the area you serve is the whole of "
+        f"{catchment.label}. Name local authorities in {said('catchment')} to get "
+        "one."
+    )
+
+
+def band_chart(chart_id: str, title: str, table: str, column: str, note: str) -> Chart:
+    """The chart of the shares of people and of residents in each band."""
+    return Chart(
+        id=chart_id,
+        title=title,
+        table=table,
+        category_column=column,
+        series=(
+            ChartSeries("share_of_people", "Your people", "percent"),
+            ChartSeries("share_of_residents", "Residents of the area", "percent"),
+        ),
+        note=note,
+    )
+
+
 # --- figures ---------------------------------------------------------------
 
 
@@ -577,6 +650,67 @@ def people_figures(
             sum(people),
             "people",
             note=f"The {about} below are about these people.",
+        ),
+    ]
+
+
+def band_figures(
+    key: str,
+    live_in: str,
+    among: str,
+    people: list[int],
+    residents: list[float],
+    hide: list[bool],
+    positions: tuple[int, ...],
+    rest: tuple[int, ...],
+    threshold: int,
+) -> list[Figure]:
+    """The shares of people and residents in some bands, and reach there and elsewhere.
+
+    Args:
+        key: The end of the figures' ids, such as "most_deprived_20".
+        live_in: The neighbourhoods of those bands, as a person lives in them,
+            such as "the 20% most deprived neighbourhoods in England".
+        among: The same, as a neighbourhood is among them, such as "the 20%
+            most deprived in England".
+        positions: The positions of those bands.
+        rest: The positions of the other bands.
+    """
+    hidden = group_hidden(people, hide, positions, threshold)
+    lived = sum(residents[position] for position in positions)
+    return [
+        share_figure(
+            f"share_{key}",
+            f"Share of your people in the area you serve who live in {live_in}",
+            people,
+            hide,
+            positions,
+            threshold,
+        ),
+        Figure(
+            f"catchment_share_{key}",
+            f"Share of residents of the area you serve who live in {live_in}",
+            percent(lived, sum(residents)),
+            "percent",
+            note="The comparison for the share of your people.",
+            exact=before_rounding(lived, sum(residents)),
+        ),
+        reach_figure(
+            f"reach_per_1000_{key}",
+            "People reached per 1,000 residents in the neighbourhoods of the "
+            f"area you serve that are among {among}",
+            people,
+            residents,
+            positions,
+            hidden,
+        ),
+        reach_figure(
+            "reach_per_1000_elsewhere",
+            "People reached per 1,000 residents in the rest of the area you serve",
+            people,
+            residents,
+            rest,
+            hidden,
         ),
     ]
 
@@ -647,6 +781,66 @@ def reach_figure(
 
 
 # --- what the person needs to know -----------------------------------------
+
+
+def reach_answer(
+    figures: list[Figure], whole: str | None, key: str, live_in: str, among: str
+) -> str:
+    """Say whether the charity reaches the neighbourhoods of some bands.
+
+    Args:
+        whole: The name of the whole nation or nations served, or None when
+            the area served is local authorities.
+        key, live_in, among: As for :func:`band_figures`.
+    """
+    shown = values(figures)
+    ours = shown[f"share_{key}"]
+    theirs = shown[f"catchment_share_{key}"]
+    area = whole or AREA
+    if theirs is None:
+        return (
+            f"The residents of {area} are not known, so your reach cannot be "
+            "set against them."
+        )
+    if theirs == 0:
+        return (
+            f"No neighbourhood in {area} is among {among}, so none of your "
+            "people there live in one."
+        )
+    if ours is None:
+        return (
+            f"Of everyone who lives in {area}, {number(theirs)}% live in "
+            f"{live_in}. The share of your people who do is {HIDDEN}."
+        ) + left_out(shown)
+    verdict = "in line with"
+    if ours != theirs:
+        verdict = "more than" if ours > theirs else "less than"
+    again = whole or "that area"
+    return (
+        f"Of your people in {area}, {number(ours)}% live in {live_in}. Of "
+        f"everyone who lives in {again}, {number(theirs)}% do, so you reach "
+        f"those neighbourhoods {verdict} their share."
+    ) + left_out(shown)
+
+
+def area_choices(catchment: Catchment, threshold: int) -> tuple[Choice, Choice]:
+    """The choices of the area served and of the smallest count shown."""
+    return (
+        Choice(
+            id="catchment",
+            label=LABELS["catchment"],
+            value=list(catchment.names),
+            reason=catchment.reason,
+            option="catchment",
+        ),
+        Choice(
+            id="suppress_below",
+            label=LABELS["suppress_below"],
+            value=threshold,
+            reason="Smaller counts could point at individuals, so they are hidden.",
+            option="suppress_below",
+        ),
+    )
 
 
 def left_out(shown: dict[str, Any]) -> str:

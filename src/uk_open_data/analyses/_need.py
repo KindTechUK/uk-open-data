@@ -1478,15 +1478,23 @@ def equal_parts(values: list[float], parts: int) -> dict[int, int]:
 def band_by_need(need: list[float]) -> list[str]:
     """Put each local authority in a fifth of the area by people in need.
 
-    Places with the same need are in one band, that of the first of them, so
-    councils that share their county's figure are never told apart by their
-    order.
+    Places with the same need are in one band, so councils that share their
+    county's figure are never told apart by their order.
     """
-    part = equal_parts(need, len(NEED_BANDS))
-    band: dict[float, int] = {}
-    for i, amount in enumerate(need):
-        band.setdefault(amount, part[i])
-    return [NEED_BANDS[band[amount]] for amount in need]
+    return [NEED_BANDS[part] for part in tied_parts(need, len(NEED_BANDS))]
+
+
+def tied_parts(values: list[float], parts: int) -> list[int]:
+    """Each value's part, from 0, as :func:`equal_parts` splits them.
+
+    Values that are the same are in one part, the lowest of theirs, so equal
+    values are never told apart by their order.
+    """
+    part = equal_parts(values, parts)
+    lowest: dict[float, int] = {}
+    for i, value in enumerate(values):
+        lowest.setdefault(value, part[i])
+    return [lowest[value] for value in values]
 
 
 def few_in_need_bands(places: int) -> str:
