@@ -18,7 +18,6 @@ from uk_open_data._nations import ADJECTIVES, NATIONS, nations_label
 from uk_open_data.analyses._inputs import is_blank
 from uk_open_data.analyses._model import Source
 from uk_open_data.analyses._steps import (
-    name_key,
     nations_named_by,
     place_key,
     places_by_key,
@@ -120,33 +119,6 @@ INDICES = {index.nation: index for index in (ENGLAND, WALES)}
 # The nations the indices cover, such as "England and Wales".
 COVERAGE = nations_label(INDICES)
 
-# The 22 local authorities of Wales, to tell which nation a council named in
-# words is in before any index is loaded. Wales's councils have not changed
-# since 1996.
-WELSH_AUTHORITIES = (
-    "Blaenau Gwent",
-    "Bridgend",
-    "Caerphilly",
-    "Cardiff",
-    "Carmarthenshire",
-    "Ceredigion",
-    "Conwy",
-    "Denbighshire",
-    "Flintshire",
-    "Gwynedd",
-    "Isle of Anglesey",
-    "Merthyr Tydfil",
-    "Monmouthshire",
-    "Neath Port Talbot",
-    "Newport",
-    "Pembrokeshire",
-    "Powys",
-    "Rhondda Cynon Taf",
-    "Swansea",
-    "Torfaen",
-    "Vale of Glamorgan",
-    "Wrexham",
-)
 _COLUMNS = (
     "geography_code",
     "geography_name",
@@ -226,15 +198,6 @@ def todays_council(code: str, name: str) -> tuple[str, str]:
         return current_code(code), name
     today = current_code(code)
     return today, local_authorities().get(today, name)
-
-
-_WELSH_KEYS = tuple(name_key(name) for name in WELSH_AUTHORITIES)
-
-
-def names_welsh_authority(text: str) -> bool:
-    """Whether ``text`` names a local authority in Wales, or part of its name."""
-    wanted = name_key(text)
-    return bool(wanted) and any(f" {wanted} " in f" {key} " for key in _WELSH_KEYS)
 
 
 def nations_named(places: Iterable[str]) -> set[str]:

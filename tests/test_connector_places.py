@@ -198,9 +198,17 @@ def test_another_nations_code_does_not_say_wales(code: str) -> None:
     assert "in Wales" not in describe_place(code)["message"]
 
 
-@pytest.mark.parametrize("name", ["Atlantis", "Edinburgh", "the", "council"])
+@pytest.mark.parametrize("name", ["Atlantis", "the", "council"])
 def test_a_name_that_is_no_council_in_england_or_wales_is_not_found(name: str) -> None:
     assert describe_place(name)["status"] == "not_found"
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["Edinburgh", "Glasgow City Council", "Highland", "Belfast", "Orkney", "Derry"],
+)
+def test_a_council_in_another_nation_named_in_words_is_not_covered(name: str) -> None:
+    assert describe_place(name)["status"] == "not_covered"
 
 
 def test_an_english_match_wins_over_a_welsh_name() -> None:
