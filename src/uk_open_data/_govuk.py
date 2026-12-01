@@ -44,8 +44,42 @@ def attachments(described: Mapping[str, Any]) -> list[dict[str, Any]]:
         Each attachment the page lists, or none when it lists none in the way
         the content API does.
     """
+    return [
+        attachment
+        for attachment in listed(described, "details", "attachments")
+        if isinstance(attachment, dict)
+    ]
+
+
+def attachment_urls(
+    described: Mapping[str, Any], suffixes: str | tuple[str, ...]
+) -> list[str]:
+    """The addresses of a page's files whose address ends in one of ``suffixes``.
+
+    The address is matched in lower case, so give the suffixes in lower case:
+    ".ods" then finds a file ending ".ODS" too.
+
+    Returns:
+        Each address, in the order the page lists its files.
+    """
+    return [
+        url
+        for attachment in attachments(described)
+        if (url := str(attachment.get("url") or "")).lower().endswith(suffixes)
+    ]
+
+
+def listed(described: Any, *keys: str) -> list[Any]:
+    """A list in a content API answer, found by its keys in turn.
+
+    Example: ``listed(page, "details", "attachments")``.
+
+    Returns:
+        The list, or an empty one when the answer does not have it.
+    """
     try:
-        listed = list(described["details"]["attachments"])
+        for key in keys:
+            described = described[key]
+        return list(described)
     except (KeyError, TypeError):
         return []
-    return [attachment for attachment in listed if isinstance(attachment, dict)]

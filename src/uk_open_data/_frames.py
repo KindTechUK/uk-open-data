@@ -5,6 +5,7 @@ backend the user has installed. These helpers centralise backend detection and
 construction so the ``ons`` and ``postcodes`` modules don't each reimplement it.
 """
 
+from collections.abc import Callable
 from importlib import import_module
 from io import BytesIO, StringIO
 from typing import Any
@@ -59,21 +60,32 @@ def number_or_none(value: Any) -> float | None:
     return None
 
 
+def text_or_blank(value: Any) -> str:
+    """A spreadsheet cell as text, stripped, with an empty cell blank.
+
+    An empty cell is "", never the text "None".
+    """
+    return "" if value is None else str(value).strip()
+
+
 def csv_to_frame(text: str) -> Any:
     """Parse CSV text into a native DataFrame using the available backend."""
     return get_native_namespace().read_csv(StringIO(text))
 
 
 def read_spreadsheet_rows(
-    content: bytes, sheet_name: str, header_row: int | str = 0
+    content: bytes,
+    sheet_name: str,
+    header_row: int | str | Callable[[list[Any]], bool] = 0,
 ) -> list[dict[str, Any]]:
     """Read one sheet of an XLSX/ODS workbook into a list of row dicts.
 
     Uses ``python-calamine`` (one fast reader for both formats). ``header_row``
-    is the 0-based index of the header line, or the text in the first cell of
-    the header line, for a sheet whose title runs to a varying number of lines;
-    rows above it are ignored. Header cells are stringified and stripped; fully
-    empty rows are dropped.
+    is the 0-based index of the header line, or, for a sheet whose title runs
+    to a varying number of lines, the text in the first cell of the header
+    line or a test that is true of the header line's cells. Rows above it are
+    ignored. Header cells are stringified and stripped; fully empty rows are
+    dropped.
 
     Raises:
         ValueError: If the content is not a workbook, it has no such sheet, or
@@ -98,7 +110,9 @@ def read_spreadsheet_rows(
         msg = f"The file is not a workbook with a sheet called '{sheet_name}'."
         raise ValueError(msg) from error
     if isinstance(header_row, str):
-        header_row = _row_starting(rows, header_row, sheet_name)
+        header_row = _first_cell_is(header_row)
+    if not isinstance(header_row, int):
+        header_row = _first_row(rows, header_row, sheet_name)
     if header_row >= len(rows):
         msg = f"The sheet '{sheet_name}' has no row {header_row + 1}."
         raise ValueError(msg)
@@ -110,14 +124,21 @@ def read_spreadsheet_rows(
     ]
 
 
-def _row_starting(rows: list[list[Any]], first_cell: str, sheet_name: str) -> int:
-    """Return the index of the first row whose first cell is ``first_cell``.
+def _first_cell_is(first_cell: str) -> Callable[[list[Any]], bool]:
+    """A test that is true of a row whose first cell is ``first_cell``."""
+    return lambda row: bool(row) and str(row[0]).strip() == first_cell
+
+
+def _first_row(
+    rows: list[list[Any]], is_header: Callable[[list[Any]], bool], sheet_name: str
+) -> int:
+    """Return the index of the first row that ``is_header`` is true of.
 
     Raises:
-        ValueError: If no row starts with it.
+        ValueError: If it is true of no row.
     """
     for index, row in enumerate(rows):
-        if row and str(row[0]).strip() == first_cell:
+        if is_header(row):
             return index
-    msg = f"No row of the sheet '{sheet_name}' starts with '{first_cell}'."
+    msg = f"No row of the sheet '{sheet_name}' is its header."
     raise ValueError(msg)

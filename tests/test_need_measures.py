@@ -3,10 +3,10 @@
 import json
 
 import pytest
+from need_fakes import area
 
 from uk_open_data.analyses import (
     AnalysisInputError,
-    AnalysisResult,
     Source,
     _need,
     run_analysis,
@@ -75,11 +75,6 @@ def england_only_need(monkeypatch: pytest.MonkeyPatch) -> None:
     keep_centres(CENTRES, NOTE)
 
 
-def _area(result: AnalysisResult) -> str:
-    """The area the result compared, as it names it."""
-    return next(choice.value for choice in result.choices if choice.id == "catchment")
-
-
 def test_a_need_measure_can_come_from_outside_nomis() -> None:
     result = run_analysis(
         "need-reach",
@@ -88,7 +83,7 @@ def test_a_need_measure_can_come_from_outside_nomis() -> None:
     )
 
     assert "stand-in-households" in [source.id for source in result.sources]
-    assert _area(result) == "England"
+    assert area(result) == "England"
     assert "Cardiff" not in json.dumps(result.to_dict())
 
 
@@ -117,5 +112,5 @@ def test_the_whole_area_follows_the_measures_nations(
 ) -> None:
     result = run_analysis(analysis_id, rows, options={"need": STAND_IN, **options})
 
-    assert _area(result) == "England"
+    assert area(result) == "England"
     assert "Cardiff" not in json.dumps(result.to_dict())

@@ -571,6 +571,36 @@ again, as it does for every source.
 
 ---
 
+## DWP children in low income families
+
+DWP publishes the
+[children in low income families: local area statistics](https://www.gov.uk/government/collections/children-in-low-income-families-local-area-statistics)
+once a year, as one spreadsheet on a new release page each time, with no API
+of its own. The gov.uk content API lists the collection:
+`https://www.gov.uk/api/content/government/collections/children-in-low-income-families-local-area-statistics`
+returns JSON whose `details.collection_groups` name each group's documents by
+their `content_id`, and whose `links.documents` give each document's
+`base_path`. The release page, at `https://www.gov.uk/api/content<base_path>`,
+lists its files in `details.attachments`.
+
+| Item | Value |
+|---|---|
+| Release read | The first document in the group titled "Latest release" whose path starts `/government/statistics/`, such as "Children in low income families: local area statistics 2022 to 2025". Today the group holds only that one |
+| File read | The release's ODS spreadsheet. Its other attachment is a page of commentary |
+| Tables read | `7_BHC_Relative_LA` (before housing costs, from FYE 2022) and `2_AHC_Relative_LA` (after housing costs, from FYE 2024), one sheet each |
+| Header | The row whose first cell is "Local Authority [note 2]", below eight lines of title. Headings hold line breaks and marks such as `[note n]` and `(%)`. The loader takes the marks out, so a renumbered note or a new mark such as `[p]` does not stop it |
+| Columns | The name, `Area Code`, then "Number of children FYE <year>" and "Percentage of children FYE <year> (%)" for each year |
+| Rows | The United Kingdom (`K02`), then each council (`E06`, `E07`, `E08`, `E09`, `W06`, `S12` and `N09`), on the codes of April 2023 |
+| Names | A Welsh council has its English and Welsh names, such as "Cardiff / Caerdydd". The loader keeps the English one, as ONS gives it |
+| Shares | Fractions, such as 0.272. The loader turns them into percentages, such as 27.2, as every share in the package is |
+| Markers | `[x]` not available, `[low]` nil or negligible. Neither appears in the council tables of 2022 to 2025 |
+
+The loader takes the latest year that both tables have. The tables are
+calibrated to DWP's Households Below Average Income survey, and the release
+revises earlier years, so the loader reads only the latest release.
+
+---
+
 ## Dataset Aliases
 
 Instead of remembering NOMIS dataset IDs like `NM_2002_1`, you can use

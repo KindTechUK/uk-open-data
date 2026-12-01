@@ -5,7 +5,7 @@ from unittest import mock
 
 import pytest
 import requests
-from need_fakes import COUNCIL_COUNTS, RUNS, keep_places, serve_gov_uk
+from need_fakes import COUNCIL_COUNTS, RUNS, area, keep_places, serve_gov_uk
 from spreadsheets import ods
 
 from uk_open_data.analyses import AnalysisInputError, AnalysisResult, run_analysis
@@ -64,11 +64,6 @@ def _homelessness(result: AnalysisResult) -> Any:
     return next(s for s in result.sources if s.id == "mhclg-homelessness")
 
 
-def _area(result: AnalysisResult) -> str:
-    """The area the result compared, as it names it."""
-    return next(choice.value for choice in result.choices if choice.id == "catchment")
-
-
 @pytest.mark.parametrize("need", NEEDS)
 @pytest.mark.parametrize(("analysis_id", "rows", "options"), RUNS)
 def test_each_need_analysis_takes_the_homelessness_measures(
@@ -77,7 +72,7 @@ def test_each_need_analysis_takes_the_homelessness_measures(
     result = run_analysis(analysis_id, rows, options={"need": need, **options})
 
     assert _homelessness(result).edition == "April to June 2026"
-    assert _area(result) == "England"
+    assert area(result) == "England"
     counted = next(f for f in result.figures if f.id == "people_in_need")
     assert counted.unit == "households"
     assert counted.label.startswith("Households")

@@ -103,6 +103,7 @@ nav:
     - Homelessness: api/homelessness.md
     - Fuel poverty: api/fuel-poverty.md
     - Education statistics: api/education.md
+    - Children in low income families: api/low-income.md
     - Council codes and areas: api/areas.md
     - Analyses: api/analyses.md
     - Command Line: api/cli.md

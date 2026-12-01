@@ -2,10 +2,10 @@
 
 A need measure says where its figures come from, which nations they cover and
 what they count. The built-in measures come from Nomis, from MHCLG's
-homelessness tables and from DESNZ's fuel poverty statistics. Figures are held
-in memory once fetched, and can be kept as a file on this machine. The helpers
-here also choose the local authorities an analysis compares and put them in
-bands by need.
+homelessness tables, from DESNZ's fuel poverty statistics and from DWP's
+children in low income families. Figures are held in memory once fetched, and
+can be kept as a file on this machine. The helpers here also choose the local
+authorities an analysis compares and put them in bands by need.
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ from uk_open_data._kept import kept_file, read_kept, write_kept
 from uk_open_data._nations import nations_label
 from uk_open_data.analyses._answers import (
     ALL_RESIDENTS,
+    CHILDREN_IN_LOW_INCOME_FAMILIES,
     HOUSEHOLDS_IN_NEED,
     IN_NEED,
     NeedWords,
@@ -47,6 +48,7 @@ from uk_open_data.analyses.sources import (
     CENSUS_SEX,
     CENSUS_UNEMPLOYMENT,
     DESNZ_FUEL_POVERTY,
+    DWP_CHILDREN_LOW_INCOME,
     KEPT_COPY_USED,
     MHCLG_HOMELESSNESS,
     kept_copy,
@@ -60,6 +62,7 @@ from uk_open_data.areas import (
 )
 from uk_open_data.fuel_poverty import api as fuel_poverty
 from uk_open_data.homelessness import api as homelessness
+from uk_open_data.low_income import api as low_income
 from uk_open_data.ons import load_ons
 
 DEFAULT_TOP = 10
@@ -296,6 +299,23 @@ _MHCLG_ADVICE = (
     "MHCLG's tables may have moved or changed. They are listed at "
     f"{homelessness.LIVE_TABLES_PAGE}."
 )
+_CHILDREN_NOT_PEOPLE = (
+    "The figures count children under 16, not people of every age, in families "
+    "whose income is below 60% of the UK's median that year. A family is "
+    "counted only if it claimed Child Benefit and Universal Credit, tax "
+    "credits or Housing Benefit during the year, so a family on low income "
+    "that claimed none of these is missed. Setting the people you help, or "
+    "what you provide, against these children shows where you do more or "
+    "less between places, not a share of them."
+)
+_DWP_REASON = (
+    "DWP counts the children in every council each year, from benefit and tax "
+    "credit records."
+)
+_DWP_ADVICE = (
+    "DWP's statistics may have moved or changed. They are listed at "
+    f"{low_income.COLLECTION_PAGE}."
+)
 
 MEASURES = {
     measure.id: measure
@@ -363,6 +383,42 @@ MEASURES = {
                 f"at {fuel_poverty.RELEASE_PAGE}."
             ),
             edition="{} data. Official Statistics in Development",
+        ),
+        # DWP's councils are those of April 2023, brought forward to today's
+        # with every other need's.
+        council_measure(
+            measure_id="children_in_low_income_families",
+            label="Children under 16 in low income families, before housing costs",
+            source=DWP_CHILDREN_LOW_INCOME,
+            load=low_income.load_low_income,
+            column="children_before_housing_costs",
+            period="year",
+            origin="DWP",
+            nations=("E", "W"),
+            reason=_DWP_REASON,
+            caveat=(
+                f"{_CHILDREN_NOT_PEOPLE} Income is counted before housing "
+                "costs, as in DWP's headline figures."
+            ),
+            advice=_DWP_ADVICE,
+            words=CHILDREN_IN_LOW_INCOME_FAMILIES,
+        ),
+        council_measure(
+            measure_id="children_in_low_income_families_after_housing_costs",
+            label="Children under 16 in low income families, after housing costs",
+            source=DWP_CHILDREN_LOW_INCOME,
+            load=low_income.load_low_income,
+            column="children_after_housing_costs",
+            period="year",
+            origin="DWP",
+            nations=("E", "W"),
+            reason=_DWP_REASON,
+            caveat=(
+                f"{_CHILDREN_NOT_PEOPLE} Income is counted after housing costs, "
+                "so more children count where housing costs more."
+            ),
+            advice=_DWP_ADVICE,
+            words=CHILDREN_IN_LOW_INCOME_FAMILIES,
         ),
     )
 }
@@ -822,8 +878,8 @@ def keep_need_figures(
 ) -> Path:
     """Keep a need's figures on this machine, so the analysis does not fetch them.
 
-    The analysis reads the copy instead of asking Nomis or MHCLG, so a server
-    or a demonstration works without the network. The copy lives in the data
+    The analysis reads the copy instead of asking Nomis, MHCLG or DWP, so a
+    server or a demonstration works without the network. The copy lives in the data
     folder (see :func:`uk_open_data.postcodes.offline.data_dir`).
 
     Args:
@@ -865,9 +921,9 @@ def download_need_figures(need: str = "unemployed") -> Path:
     """Fetch a need's figures and keep them on this machine.
 
     The figures come from where the need says: Nomis for the census needs,
-    MHCLG for the homelessness ones and DESNZ for fuel poverty. Run this once
-    when a server is built, and again when new figures are published. Only
-    public figures are fetched.
+    MHCLG for the homelessness ones, DESNZ for fuel poverty and DWP for the
+    low income ones. Run this once when a server is built, and again when new
+    figures are published. Only public figures are fetched.
 
     Args:
         need: One of the needs the analysis has built in, such as ``unemployed``.
@@ -902,6 +958,7 @@ def clear_need_cache() -> None:
     _fetch_need.cache_clear()
     homelessness.clear_cache()
     fuel_poverty.clear_cache()
+    low_income.clear_cache()
 
 
 # --- the area compared -----------------------------------------------------

@@ -30,6 +30,7 @@ from uk_open_data.imd.api import (
     WALES_WIMD_2019_URL,
     WALES_WIMD_2025_PAGE,
 )
+from uk_open_data.low_income.api import COLLECTION_PAGE
 from uk_open_data.ons._catalog import find_tables
 from uk_open_data.ons.api import NOMIS_BASE_URL
 from uk_open_data.postcodes.api import POSTCODES_BASE_URL
@@ -257,6 +258,19 @@ DESNZ_FUEL_POVERTY = Source(
         "Yearly, Official Statistics in Development. A result names the year it used"
     ),
     used_for="Households, and households in fuel poverty, in each council.",
+)
+
+DWP_CHILDREN_LOW_INCOME = Source(
+    id="dwp-children-low-income",
+    name="Children in low income families: local area statistics",
+    publisher="Department for Work and Pensions",
+    url=COLLECTION_PAGE,
+    licence=OGL,
+    edition="Yearly, by financial year. A result names the year it used",
+    used_for=(
+        "Children under 16 in relative low income families, before and after "
+        "housing costs, in each council."
+    ),
 )
 
 

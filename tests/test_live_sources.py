@@ -32,6 +32,7 @@ from uk_open_data.fuel_poverty import api as fuel_poverty_api
 from uk_open_data.homelessness import api as homelessness_api
 from uk_open_data.imd import api as imd_api
 from uk_open_data.imd import download_imd, load_imd
+from uk_open_data.low_income import api as low_income_api
 from uk_open_data.ons import load_ons
 from uk_open_data.postcodes import (
     download_postcode_table,
@@ -115,6 +116,12 @@ def _education() -> Any:
     return loaded
 
 
+def _low_income() -> list[int | None]:
+    """How many councils have each figure, with None for one none of them has."""
+    councils = nw.from_native(low_income_api.load_low_income(), eager_only=True)
+    return [councils[column].count() or None for column in low_income_api.COLUMNS]
+
+
 def _council_codes() -> list[str]:
     """ONS's newest council codes, which the shipped table must hold."""
     if not code_history_answers():
@@ -186,6 +193,7 @@ PROBES: dict[str, Callable[[], Any]] = {
     "ons-local-authority-lookups": _area_lookups,
     "desnz-fuel-poverty": _fuel_poverty,
     "dfe-education-statistics": _education,
+    "dwp-children-low-income": _low_income,
 }
 
 
