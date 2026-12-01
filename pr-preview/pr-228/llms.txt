@@ -43,6 +43,7 @@
 - [Children in low income families](https://kindtechuk.github.io/uk-open-data/api/low-income/index.md)
 - [ONS Data](https://kindtechuk.github.io/uk-open-data/api/ons/index.md)
 - [Postcodes](https://kindtechuk.github.io/uk-open-data/api/postcodes/index.md)
+- [Childhood vaccinations](https://kindtechuk.github.io/uk-open-data/api/vaccinations/index.md)
 - [Package FAQ](https://kindtechuk.github.io/uk-open-data/faq/index.md)
 
 ## Contribute

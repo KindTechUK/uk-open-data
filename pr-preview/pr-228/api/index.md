@@ -115,6 +115,18 @@ from uk_open_data.low_income import load_low_income
 councils = load_low_income()  # join on `geography_code`
 ```
 
+### [Childhood vaccinations](vaccinations.md) — `uk_open_data.vaccinations`
+
+Load the latest year of UKHSA's childhood vaccination (COVER) statistics for
+every upper-tier council in England: the children who reached 12 months, 24
+months and 5 years, and those vaccinated with each routine vaccine by then.
+
+```python
+from uk_open_data.vaccinations import load_vaccinations
+
+table = load_vaccinations()  # a row per council, age and vaccine
+```
+
 ### [Council codes and areas](areas.md) — `uk_open_data.areas`
 
 Bring a council code from any year to today's, so figures from sources made in

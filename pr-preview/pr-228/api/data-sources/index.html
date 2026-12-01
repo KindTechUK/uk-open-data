@@ -1041,6 +1041,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../vaccinations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Childhood vaccinations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../areas/" class="md-nav__link">
         
   
@@ -1577,6 +1605,17 @@
     <span class="md-ellipsis">
       
         DWP children in low income families
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ukhsa-childhood-vaccinations-cover" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        UKHSA childhood vaccinations (COVER)
       
     </span>
   </a>
@@ -2465,6 +2504,17 @@
     <span class="md-ellipsis">
       
         DWP children in low income families
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ukhsa-childhood-vaccinations-cover" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        UKHSA childhood vaccinations (COVER)
       
     </span>
   </a>
@@ -3597,6 +3647,58 @@ lists its files in <code>details.attachments</code>.</p>
 <p>The loader takes the latest year that both tables have. The tables are
 calibrated to DWP's Households Below Average Income survey, and the release
 revises earlier years, so the loader reads only the latest release.</p>
+<hr />
+<h2 id="ukhsa-childhood-vaccinations-cover">UKHSA childhood vaccinations (COVER)</h2>
+<p>UKHSA publishes the
+<a href="https://www.gov.uk/government/collections/cover-of-vaccination-evaluated-rapidly-cover-programme-statistics">COVER programme's statistics</a>
+once a year, as one spreadsheet of tables on a new release page each time,
+with no API of its own. The loader finds the release through the gov.uk content
+API, as for <a href="#dwp-children-in-low-income-families">DWP's statistics</a>: the
+collection at
+<code>https://www.gov.uk/api/content/government/collections/cover-of-vaccination-evaluated-rapidly-cover-programme-statistics</code>
+names its groups' documents, and the release page lists its files.</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Release read</td>
+<td>The first document in the group titled "COVER annual reports" whose path starts <code>/government/statistics/</code>, such as "Cover of vaccination evaluated rapidly (COVER) programme: April 2025 to March 2026". The year is read from that title. The group "COVER quarterly reports" is not read</td>
+</tr>
+<tr>
+<td>File read</td>
+<td>The release's ODS file whose address holds <code>data-tables</code>, such as <code>cover-annual-data-tables-2025-to-2026.ods</code>. Its other files are a page of commentary and the figures by GP practice</td>
+</tr>
+<tr>
+<td>Tables read</td>
+<td><code>T4b_UTLA12m</code>, <code>T5b_UTLA24m</code> and <code>T6b_UTLA5y</code>: the numbers by upper-tier council at 12 months, 24 months and 5 years. The <code>a</code> tables beside them give the same as percentages</td>
+</tr>
+<tr>
+<td>Header</td>
+<td>The row whose first cell is "Code", below a title and a few notes. The loader takes marks such as <code>[note n]</code> out of the headings</td>
+</tr>
+<tr>
+<td>Columns</td>
+<td><code>Code</code>, <code>Upper tier local authority</code>, <code>Region name</code>, <code>Organisation data service code</code>, <code>Note</code>, then "Number of children aged <age>" and "Number of children aged <age> vaccinated <vaccine>" for each vaccine. The loader reads the vaccines from these headings</td>
+</tr>
+<tr>
+<td>Rows</td>
+<td>England (<code>E92</code>), its regions (<code>E12</code>), then each upper-tier council (<code>E06</code>, <code>E08</code>, <code>E09</code> and <code>E10</code>). Barnsley and Sheffield have their codes before April 2025</td>
+</tr>
+<tr>
+<td>Areas counted in another's</td>
+<td>Notes 18 to 20: the City of London in Hackney, the Isles of Scilly in Cornwall, and Rutland in Leicestershire. They have no rows</td>
+</tr>
+<tr>
+<td>Markers</td>
+<td><code>[x]</code> not available, <code>[c]</code> confidential, <code>[z]</code> not applicable. A figure corrected after release is text with a note, such as "4,647 [note 25]" for County Durham's 6-in-1 at 24 months in 2025 to 2026. The loader reads it as its number</td>
+</tr>
+</tbody>
+</table>
 <hr />
 <h2 id="dataset-aliases">Dataset Aliases</h2>
 <p>Instead of remembering NOMIS dataset IDs like <code>NM_2002_1</code>, you can use

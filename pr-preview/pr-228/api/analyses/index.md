@@ -587,8 +587,9 @@ ONS's Code History Database.
 
 The analysis loads a count of **people in need** in every local authority, from
 [Nomis](ons.md), from [MHCLG's homelessness tables](homelessness.md), from
-[DESNZ's fuel poverty statistics](fuel-poverty.md) or from
-[DWP's children in low income families](low-income.md), divides
+[DESNZ's fuel poverty statistics](fuel-poverty.md), from
+[DWP's children in low income families](low-income.md) or from
+[UKHSA's childhood vaccinations](vaccinations.md), divides
 the people you helped in each one by it, and lists
 the high-need local authorities where you reach the fewest people per 100 in
 need. A local authority is high need when its count is in the top quarter of
@@ -608,6 +609,8 @@ Choose the need with the `need` option:
 | `"households_in_fuel_poverty"` | Households in fuel poverty in one year, England only, from DESNZ. Modelled estimates, published as Official Statistics in Development |
 | `"children_in_low_income_families"` | Children under 16 in relative low income families, before housing costs, in the latest financial year, England and Wales, from DWP. This is DWP's headline measure |
 | `"children_in_low_income_families_after_housing_costs"` | The same children, with income counted after housing costs, so more children count where housing costs more, from DWP |
+| `"children_without_mmr1_by_2"` | Children who turned 2 in the latest year, April to March, without a first dose of the measles, mumps and rubella (MMR) vaccine, England only, from UKHSA. Published for upper-tier councils and shared out to councils |
+| `"children_without_mmr2_by_5"` | Children who turned 5 in the latest year without both doses of MMR, England only, from UKHSA. Published for upper-tier councils and shared out to councils |
 | `{"dataset": ..., "label": ..., "filters": {...}}` | Any table Nomis publishes by local authority. The filters are the category codes to add up. Counts are asked for (`measures` 20100) unless the filters name another measure |
 
 The three unemployment needs count the census group "Economically active
@@ -654,6 +657,20 @@ the latest financial year DWP has published, and the result cites it, such as
 "FYE 2025". DWP gives councils their codes of April 2023, and Barnsley's and
 Sheffield's figures move to today's codes.
 
+The two vaccination needs count **children** not vaccinated against measles,
+mumps and rubella: those who turned 2 during the year without a first dose,
+or turned 5 without both. They are UKHSA's children who reached the age less
+those vaccinated, so the result says "children without a first MMR dose" or
+"children without both MMR doses", never "not vaccinated" for a child with one
+dose, and sets the people you helped per 100 of them. They are the latest year UKHSA has
+published, April to March, and the result cites it. UKHSA publishes them for
+upper-tier councils, so they are shared out to councils, as below. UKHSA
+counts the City of London in Hackney's figures, the Isles of Scilly in
+Cornwall's and Rutland in Leicestershire's, so each pair's figure is shared
+out as one area, by residents. UKHSA says the children recorded are uncertain
+where people move often, as in London, so coverage there may be
+underestimated, and the children not vaccinated overcounted.
+
 **Need figures for bigger areas.** Some figures are published for areas bigger
 than a council: upper-tier councils (counties), community safety partnerships
 or police force areas. A need from one of these is shared out to the councils
@@ -672,15 +689,19 @@ what it costs and when to think again.
   in them.
 - A council with any part in an area the figures have no figure for is left
   out, never part-counted. The warning names the area and the council.
+- An area the source counts in another's figures, such as the City of London
+  in Hackney's, shares that figure with it as one area, by residents. A
+  need defined in code lists such areas with `Measure.included_in`. If the
+  figures give the area a figure of its own, it takes that.
 - The working says how many areas the figures were for and how they were
   shared, and the result cites the lookup.
 
 Only counts are shared. A rate, such as the share of children vaccinated, is
 turned into a count first where its source gives the number it is a share of:
 children not vaccinated are the children less those vaccinated. A rate without
-that number isn't supported yet. None of the built-in needs is published for
-bigger areas yet. A need defined in code says which kind of area its figures
-are for with `Measure.area`.
+that number isn't supported yet. The two vaccination needs are published for
+upper-tier councils. A need defined in code says which kind of area its
+figures are for with `Measure.area`.
 
 The need figures are public. They are fetched once for each need and then kept
 in memory for as long as the program runs;
