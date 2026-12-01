@@ -601,6 +601,30 @@ revises earlier years, so the loader reads only the latest release.
 
 ---
 
+## UKHSA childhood vaccinations (COVER)
+
+UKHSA publishes the
+[COVER programme's statistics](https://www.gov.uk/government/collections/cover-of-vaccination-evaluated-rapidly-cover-programme-statistics)
+once a year, as one spreadsheet of tables on a new release page each time,
+with no API of its own. The loader finds the release through the gov.uk content
+API, as for [DWP's statistics](#dwp-children-in-low-income-families): the
+collection at
+`https://www.gov.uk/api/content/government/collections/cover-of-vaccination-evaluated-rapidly-cover-programme-statistics`
+names its groups' documents, and the release page lists its files.
+
+| Item | Value |
+|---|---|
+| Release read | The first document in the group titled "COVER annual reports" whose path starts `/government/statistics/`, such as "Cover of vaccination evaluated rapidly (COVER) programme: April 2025 to March 2026". The year is read from that title. The group "COVER quarterly reports" is not read |
+| File read | The release's ODS file whose address holds `data-tables`, such as `cover-annual-data-tables-2025-to-2026.ods`. Its other files are a page of commentary and the figures by GP practice |
+| Tables read | `T4b_UTLA12m`, `T5b_UTLA24m` and `T6b_UTLA5y`: the numbers by upper-tier council at 12 months, 24 months and 5 years. The `a` tables beside them give the same as percentages |
+| Header | The row whose first cell is "Code", below a title and a few notes. The loader takes marks such as `[note n]` out of the headings |
+| Columns | `Code`, `Upper tier local authority`, `Region name`, `Organisation data service code`, `Note`, then "Number of children aged <age>" and "Number of children aged <age> vaccinated <vaccine>" for each vaccine. The loader reads the vaccines from these headings |
+| Rows | England (`E92`), its regions (`E12`), then each upper-tier council (`E06`, `E08`, `E09` and `E10`). Barnsley and Sheffield have their codes before April 2025 |
+| Areas counted in another's | Notes 18 to 20: the City of London in Hackney, the Isles of Scilly in Cornwall, and Rutland in Leicestershire. They have no rows |
+| Markers | `[x]` not available, `[c]` confidential, `[z]` not applicable. A figure corrected after release is text with a note, such as "4,647 [note 25]" for County Durham's 6-in-1 at 24 months in 2025 to 2026. The loader reads it as its number |
+
+---
+
 ## Dataset Aliases
 
 Instead of remembering NOMIS dataset IDs like `NM_2002_1`, you can use

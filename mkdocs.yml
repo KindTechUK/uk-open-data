@@ -104,6 +104,7 @@ nav:
     - Fuel poverty: api/fuel-poverty.md
     - Education statistics: api/education.md
     - Children in low income families: api/low-income.md
+    - Childhood vaccinations: api/vaccinations.md
     - Council codes and areas: api/areas.md
     - Analyses: api/analyses.md
     - Command Line: api/cli.md

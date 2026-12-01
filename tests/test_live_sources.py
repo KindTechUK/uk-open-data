@@ -39,6 +39,7 @@ from uk_open_data.postcodes import (
     lookup_postcodes,
     postcode_to_lsoa,
 )
+from uk_open_data.vaccinations import api as vaccinations_api
 
 # A public building's postcode, so nothing about a person is sent.
 PUBLIC_POSTCODE = "SW1A 1AA"
@@ -122,6 +123,20 @@ def _low_income() -> list[int | None]:
     return [councils[column].count() or None for column in low_income_api.COLUMNS]
 
 
+def _vaccinations() -> list[int | None]:
+    """How many councils have a figure for each vaccine at each age.
+
+    Both needs' figures are kept too, so a vaccine renamed is caught.
+    """
+    table = nw.from_native(vaccinations_api.load_vaccinations(), eager_only=True)
+    counted = table.group_by("age", "vaccine").agg(nw.col("not_vaccinated").count())
+    return [
+        *(count or None for count in counted["not_vaccinated"].to_list()),
+        *_kept(download_need_figures("children_without_mmr1_by_2"), "figures"),
+        *_kept(download_need_figures("children_without_mmr2_by_5"), "figures"),
+    ]
+
+
 def _council_codes() -> list[str]:
     """ONS's newest council codes, which the shipped table must hold."""
     if not code_history_answers():
@@ -194,6 +209,7 @@ PROBES: dict[str, Callable[[], Any]] = {
     "desnz-fuel-poverty": _fuel_poverty,
     "dfe-education-statistics": _education,
     "dwp-children-low-income": _low_income,
+    "ukhsa-childhood-vaccinations": _vaccinations,
 }
 
 

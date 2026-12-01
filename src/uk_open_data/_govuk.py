@@ -8,11 +8,14 @@ the file it wants without knowing its address.
 
 from collections.abc import Mapping
 from typing import Any
+from urllib.parse import urljoin
 
 from uk_open_data import _http
 
 _PAGES = "www.gov.uk/"
 _CONTENT = "www.gov.uk/api/content/"
+# The path on gov.uk that a page of statistics starts with.
+_STATISTICS = "/government/statistics/"
 
 
 def content_url(page_url: str) -> str:
@@ -35,6 +38,40 @@ def page(page_url: str) -> dict[str, Any]:
     """
     described = _http.get(content_url(page_url)).json()
     return described if isinstance(described, dict) else {}
+
+
+def latest_release(collection_page: str, group: str) -> dict[str, Any] | None:
+    """Fetch the release a gov.uk collection lists first in one of its groups.
+
+    A collection's groups name documents by their ids, and its links give each
+    document's path. The first document in the group that is a page of
+    statistics is the release, such as the latest of a yearly series.
+
+    Args:
+        collection_page: The collection's address on gov.uk.
+        group: The title of the group that lists the release first.
+
+    Returns:
+        The release's page, as :func:`page` describes it, or None when the
+        group lists no page of statistics.
+
+    Raises:
+        requests.RequestException: If a page cannot be fetched.
+    """
+    collection = page(collection_page)
+    paths = {
+        str(document.get("content_id")): str(document.get("base_path") or "")
+        for document in listed(collection, "links", "documents")
+        if isinstance(document, dict)
+    }
+    releases = [
+        path
+        for listed_group in listed(collection, "details", "collection_groups")
+        if isinstance(listed_group, dict) and listed_group.get("title") == group
+        for document in listed(listed_group, "documents")
+        if (path := paths.get(str(document), "")).startswith(_STATISTICS)
+    ]
+    return page(urljoin(collection_page, releases[0])) if releases else None
 
 
 def attachments(described: Mapping[str, Any]) -> list[dict[str, Any]]:

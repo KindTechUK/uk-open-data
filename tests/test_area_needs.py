@@ -41,6 +41,7 @@ DORSET_PARTNERSHIP_FIGURES = (
 )
 BCP, DORSET, HARTLEPOOL = "E06000058", "E06000059", "E06000001"
 CAMBRIDGESHIRE, PETERBOROUGH = "E10000003", "E06000031"
+HACKNEY, CITY_OF_LONDON = "E09000012", "E09000001"
 CAMBRIDGESHIRE_DISTRICTS = [
     "E07000008",  # Cambridge
     "E07000009",  # East Cambridgeshire
@@ -48,7 +49,15 @@ CAMBRIDGESHIRE_DISTRICTS = [
     "E07000011",  # Huntingdonshire
     "E07000012",  # South Cambridgeshire
 ]
-COUNCILS = [BCP, DORSET, HARTLEPOOL, PETERBOROUGH, *CAMBRIDGESHIRE_DISTRICTS]
+COUNCILS = [
+    BCP,
+    DORSET,
+    HARTLEPOOL,
+    PETERBOROUGH,
+    *CAMBRIDGESHIRE_DISTRICTS,
+    HACKNEY,
+    CITY_OF_LONDON,
+]
 
 
 @pytest.fixture(autouse=True)
@@ -67,6 +76,7 @@ def _offer(
     area: str,
     rows: tuple[tuple[str, str, float], ...],
     missing: tuple[tuple[str, str], ...] = (),
+    included_in: tuple[tuple[str, str], ...] = (),
 ) -> None:
     """Offer a need whose invented figures are for a bigger kind of area."""
     measure = _need.Measure(
@@ -79,6 +89,7 @@ def _offer(
         reason="It counts the people the charity helps.",
         caveat="The figures are invented.",
         area=area,
+        included_in=included_in,
     )
     monkeypatch.setitem(_need.MEASURES, STAND_IN, measure)
 
@@ -189,3 +200,33 @@ def test_shared_figures_are_shown_and_cited(monkeypatch: pytest.MonkeyPatch) -> 
     )
     assert shared.detail.endswith("The figures of 2 councils are estimates.")
     assert "ons-local-authority-lookups" in [source.id for source in result.sources]
+
+
+def test_a_figure_that_includes_another_area_is_shared_with_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    hackney = (HACKNEY, "Hackney", 1000.0)
+    city_in_hackney = ((CITY_OF_LONDON, HACKNEY),)
+    _offer(monkeypatch, "county", (hackney,), included_in=city_in_hackney)
+    shared = _run([HACKNEY, CITY_OF_LONDON])
+    _offer(
+        monkeypatch,
+        "county",
+        (hackney, (CITY_OF_LONDON, "City of London", 40.0)),
+        included_in=city_in_hackney,
+    )
+    listed = _run([HACKNEY, CITY_OF_LONDON])
+
+    # Hackney's 259,146 residents and the City of London's 8,583, of 267,729.
+    assert _need_by_council(shared) == {HACKNEY: 968, CITY_OF_LONDON: 32}
+    assert (
+        f"{ORIGIN}'s figures count City of London in Hackney, so each pair was "
+        "shared out as one area."
+    ) in next(
+        step.detail
+        for step in shared.working
+        if step.title == "Shared the figures out to councils"
+    )
+    # A City of London with a figure of its own takes it, so no one is
+    # counted twice.
+    assert _need_by_council(listed) == {HACKNEY: 1000, CITY_OF_LONDON: 40}
