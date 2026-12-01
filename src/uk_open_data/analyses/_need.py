@@ -1360,11 +1360,30 @@ def download_need_figures(need: str = "unemployed") -> Path:
         ValueError: If the need is not one the analysis has built in, or its
             source does not return a count for each local authority.
     """
+    clear_need_cache()
+    return keep_fetched_need_figures(need)
+
+
+def keep_fetched_need_figures(need: str) -> Path:
+    """Keep a need's figures, fetching them only if they are not held in memory.
+
+    Needs from one source then share one fetch. Call :func:`clear_need_cache`
+    first for fresh figures.
+
+    Args:
+        need: One of the needs the analysis has built in, such as ``unemployed``.
+
+    Returns:
+        The path of the file written.
+
+    Raises:
+        ValueError: If the need is not one the analysis has built in, or its
+            source does not return a count for each local authority.
+    """
     if need not in MEASURES:
         msg = f"No need called '{need}'. Known needs: {', '.join(MEASURES)}."
         raise ValueError(msg)
     measure = MEASURES[need]
-    clear_need_cache()
     figures = _in_nations(measure.fetch(), measure)
     note = f"fetched from {measure.origin} on {date.today().isoformat()}."
     return keep_need_figures(

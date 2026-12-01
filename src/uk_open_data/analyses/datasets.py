@@ -17,7 +17,11 @@ from pathlib import Path
 from uk_open_data._nations import NATIONS
 from uk_open_data.analyses._centres import _LEVELS, download_centres
 from uk_open_data.analyses._model import Source
-from uk_open_data.analyses._need import MEASURES, download_need_figures
+from uk_open_data.analyses._need import (
+    MEASURES,
+    clear_need_cache,
+    keep_fetched_need_figures,
+)
 from uk_open_data.analyses._steps import ENGLAND_AND_WALES
 from uk_open_data.analyses.sources import (
     CENSUS_ETHNIC_GROUP,
@@ -106,6 +110,8 @@ def download_datasets(
     The analyses then read the copies instead of the network, so a server or
     a demonstration works offline. Run this once when a server is built, and
     again when new figures are published. Only public figures are fetched.
+    Need figures held in memory are forgotten first, so they are fetched
+    afresh, and a file that several needs come from is fetched once.
     The copies live in the data folder (see
     :func:`uk_open_data.postcodes.offline.data_dir`).
 
@@ -121,10 +127,12 @@ def download_datasets(
         ValueError: If no id is given in a list, or an id is not a dataset that
             can be kept. Nothing is fetched then.
     """
+    to_keep = _to_keep(ids)
+    clear_need_cache()
     # Two datasets kept in one file share its download, which runs once.
     written: dict[Callable[[], Path], Path] = {}
     kept: dict[str, list[Path]] = {}
-    for dataset in _to_keep(ids):
+    for dataset in to_keep:
         fresh = [download for download in dataset.downloads if download not in written]
         if fresh:
             logger.info("Fetching %s.", dataset.source.id)
@@ -178,7 +186,7 @@ def _kept_for_analyses(source: Source) -> tuple[Callable[[], Path], ...]:
     """
     return (
         *(
-            partial(download_need_figures, need)
+            partial(keep_fetched_need_figures, need)
             for need, measure in MEASURES.items()
             if measure.source.id == source.id
         ),

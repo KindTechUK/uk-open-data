@@ -6,12 +6,14 @@ which ship with the package.
 """
 
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
 from need_fakes import COUNCIL_COUNTS, RUNS, area, keep_places, serve_gov_uk
 from spreadsheets import ods
 
 from uk_open_data.analyses import AnalysisInputError, AnalysisResult, run_analysis
+from uk_open_data.analyses.datasets import download_datasets
 from uk_open_data.vaccinations import api
 
 RELEASE_PATH = "/government/statistics/cover-programme-april-2025-to-march-2026"
@@ -91,8 +93,12 @@ def _table(age: str, vaccines: list[str], figures: list[list[float]]) -> list[An
     return [[f"Children aged {age}"], header, *rows]
 
 
-def _serve(monkeypatch: pytest.MonkeyPatch, at_24_months: str = "MMR1") -> None:
-    """Serve UKHSA's statistics, naming the vaccine at 24 months as given."""
+def _serve(monkeypatch: pytest.MonkeyPatch, at_24_months: str = "MMR1") -> MagicMock:
+    """Serve UKHSA's statistics, naming the vaccine at 24 months as given.
+
+    Returns:
+        The stand-in for the web request, to see what was asked.
+    """
     workbook = ods(
         {
             "T4b_UTLA12m": _table("12 months", ["MenB"], AT_24_MONTHS),
@@ -100,7 +106,7 @@ def _serve(monkeypatch: pytest.MonkeyPatch, at_24_months: str = "MMR1") -> None:
             "T6b_UTLA5y": _table("5 years", ["MMR1", "MMR2"], AT_5_YEARS),
         }
     )
-    serve_gov_uk(monkeypatch, PAGES, {RELEASE_FILE: workbook})
+    return serve_gov_uk(monkeypatch, PAGES, {RELEASE_FILE: workbook})
 
 
 @pytest.fixture(autouse=True)
@@ -191,6 +197,25 @@ def test_a_result_counts_children_without_both_mmr_doses() -> None:
     cited = [source.id for source in result.sources]
     assert "ukhsa-childhood-vaccinations" in cited
     assert "ons-local-authority-lookups" in cited
+
+
+def test_keeping_both_needs_fetches_ukhsa_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Both needs come from one file, so keeping them fetches it once (#238)."""
+    asked = _serve(monkeypatch)
+
+    kept = download_datasets("ukhsa-childhood-vaccinations")
+
+    assert [path.name for path in kept["ukhsa-childhood-vaccinations"]] == [
+        "children_without_mmr1_by_2.json",
+        "children_without_mmr2_by_5.json",
+    ]
+    assert [call.args[0] for call in asked.call_args_list] == [
+        api.CONTENT_API_URL,
+        RELEASE,
+        RELEASE_FILE,
+    ]
 
 
 def test_a_renamed_vaccine_says_ukhsa_changed(monkeypatch: pytest.MonkeyPatch) -> None:
