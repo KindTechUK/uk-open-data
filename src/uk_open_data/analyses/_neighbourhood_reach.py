@@ -15,7 +15,14 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from uk_open_data._nations import nation_of, nations_label
-from uk_open_data.analyses._answers import AREA, HIDDEN, number, sentence_case, values
+from uk_open_data.analyses._answers import (
+    AREA,
+    HIDDEN,
+    LARGE_SHARE_LEFT_OUT,
+    number,
+    sentence_case,
+    values,
+)
 from uk_open_data.analyses._deprivation import (
     Area,
     Index,
@@ -63,9 +70,6 @@ from uk_open_data.analyses._steps import (
     read_neighbourhood_counts,
     use_postcode_table,
 )
-
-# When this share of the people located live outside the area, the answer says so.
-LARGE_SHARE_OUTSIDE = 0.2
 
 ROLES = (
     Role(
@@ -223,16 +227,22 @@ def read_index(
     return areas_from(loaded), note
 
 
-def note_kept_index(note: str | None, trail: Trail) -> None:
-    """Say in the working that the index was a copy kept on this machine."""
+def note_kept_index(note: str | None, trail: Trail, index: Index | None = None) -> None:
+    """Say in the working that the index was a copy kept on this machine.
+
+    Args:
+        index: The index, to name it when a result reads more than one.
+    """
     if note is None:
         return
+    name = "" if index is None else f"{index.adjective} "
+    spared = "nothing was downloaded" if index is None else "it was not downloaded"
     trail.working.append(
         Step(
-            title="Read the deprivation index kept on this machine",
+            title=f"Read the {name}deprivation index kept on this machine",
             detail=(
-                "A copy of the index kept on this machine was used, so "
-                f"nothing was downloaded. The copy was {note}"
+                f"A copy of the {name}index kept on this machine was used, so "
+                f"{spared}. The copy was {note}"
             ),
         )
     )
@@ -351,7 +361,7 @@ def note_catchment(
             detail=(
                 f"Area: {catchment.label}. {catchment.reason} "
                 f"{n_inside} {of_the} people located live in it. "
-                f"The {about} and the map cover these people."
+                f"The {about}{_and_the_map(catchment)} cover these people."
             ),
             rows_in=shown,
             rows_out=n_inside,
@@ -364,6 +374,11 @@ def note_catchment(
             f"authority table but not in the {about}. Change "
             f"{said('catchment')} to include them."
         )
+
+
+def _and_the_map(catchment: Catchment) -> str:
+    """Name the map with the figures, when there is one: not for a whole nation."""
+    return "" if catchment.whole_country else " and the map"
 
 
 # --- totals by band --------------------------------------------------------
@@ -852,7 +867,7 @@ def left_out(shown: dict[str, Any]) -> str:
     if shown["people_located"] is None:
         return ""
     outside = shown["people_located"] - shown["people_in_catchment"]
-    if outside < LARGE_SHARE_OUTSIDE * shown["people_located"]:
+    if outside < LARGE_SHARE_LEFT_OUT * shown["people_located"]:
         return ""
     return (
         f" {number(outside)} of your people live outside that area and are not "

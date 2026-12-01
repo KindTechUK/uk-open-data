@@ -564,7 +564,7 @@ result = run_analysis(
 neighbourhoods? It sets your people against the Department for Transport's
 [transport connectivity metric](connectivity.md): how easily people in each
 2021 neighbourhood (LSOA) of England and Wales can reach work, education,
-healthcare, shops and other homes. It works like
+healthcare, leisure and community places, shops and other homes. It works like
 [reach against deprivation](#reach-against-deprivation), with connectivity
 fifths in place of deprivation deciles.
 
@@ -589,6 +589,8 @@ with Nomis's mid-2022 residents. Only the nations your people were placed in,
 or that the area you serve names, are read, so an English charity downloads
 nothing Welsh. The connectivity scores are downloaded from gov.uk, or read
 from a [copy kept on your machine](connectivity.md#keeping-the-scores-on-this-machine).
+A result that used a kept copy, of the scores or of an index, says so in its
+`sources` and its `working`.
 
 People are placed, counted and hidden as in reach against deprivation, with
 the same input modes and the same rules for the area you serve and for small

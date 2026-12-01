@@ -12,6 +12,7 @@ import connector_fakes as fakes
 import pytest
 from working_checks import check_working
 
+from uk_open_data._kept import kept_file, table_columns, write_kept
 from uk_open_data.analyses import (
     AnalysisInputError,
     AnalysisResult,
@@ -19,6 +20,7 @@ from uk_open_data.analyses import (
     reach_connectivity,
     run_analysis,
 )
+from uk_open_data.connectivity import api as connectivity_api
 
 pytestmark = pytest.mark.usefixtures("england", "connectivity")
 
@@ -112,10 +114,10 @@ def test_counts_in_one_council_are_compared_with_its_residents() -> None:
         },
     ]
     assert result.answer == (
-        "Of your people in the area you serve, 80.0% live in the 20% "
-        "least-connected neighbourhoods of England and Wales by public "
-        "transport. Of everyone who lives in that area, 45.7% do, so you reach "
-        "those neighbourhoods more than their share."
+        "Of your people in the area you serve, 80.0% live in the "
+        "least-connected fifth of neighbourhoods in England and Wales by "
+        "public transport. Of everyone who lives in that area, 45.7% do, so "
+        "you reach those neighbourhoods more than their share."
     )
     assert _source_ids(result) == ["dft-connectivity-2025", "iod-2025"]
     assert result.map is not None
@@ -136,6 +138,10 @@ def test_mode_chooses_the_score_ranked() -> None:
     with pytest.raises(AnalysisInputError) as caught:
         _run(LEWISHAM, mode="boat")
     assert caught.value.option == "mode"
+    # A list, as a call through the connector can send, is refused the same way.
+    with pytest.raises(AnalysisInputError) as listed:
+        _run(LEWISHAM, mode=["walking"])
+    assert listed.value.option == "mode"
     assert str(caught.value) == (
         "'How people travel' must be one of: walking, cycling, "
         "public_transport, driving, all_modes."
@@ -265,3 +271,50 @@ def test_result_never_holds_a_postcode() -> None:
     assert fakes.SECRET_POSTCODE not in dumped
     assert fakes.SECRET_POSTCODE.replace(" ", "") not in dumped
     assert _value(result, "people_located") == 12
+
+
+def _read_kept_scores(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Read the scores as the package does, from a copy kept on this machine."""
+    monkeypatch.setattr(
+        reach_connectivity, "load_connectivity", connectivity_api.load_connectivity
+    )
+
+
+def test_scores_kept_on_this_machine_are_cited_as_kept(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _read_kept_scores(monkeypatch)
+    write_kept(
+        connectivity_api.CONNECTIVITY_FOLDER,
+        connectivity_api.KEPT_NAME,
+        connectivity_api.CONNECTIVITY_FILE_FORMAT,
+        "invented for a test.",
+        {"columns": table_columns(fakes.connectivity_frame())},
+    )
+
+    result = _run(LEWISHAM)
+
+    connectivity = next(s for s in result.sources if s.id == "dft-connectivity-2025")
+    assert connectivity.edition.endswith(
+        "A copy kept on this machine, invented for a test."
+    )
+    assert "Read the connectivity scores kept on this machine" in [
+        step.title for step in result.working
+    ]
+
+
+def test_scores_kept_on_this_machine_that_cannot_be_read_are_an_input_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _read_kept_scores(monkeypatch)
+    path = kept_file(connectivity_api.CONNECTIVITY_FOLDER, connectivity_api.KEPT_NAME)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{not json", encoding="utf-8")
+
+    with pytest.raises(AnalysisInputError) as caught:
+        _run(LEWISHAM)
+
+    assert str(caught.value) == (
+        "The connectivity scores kept on this machine could not be read. Fetch "
+        "them again with uk_open_data.connectivity.download_connectivity()."
+    )

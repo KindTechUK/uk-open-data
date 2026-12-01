@@ -55,6 +55,9 @@ download_connectivity()
 
 From then on `load_connectivity()` reads the copy, from the data folder beside
 the postcode table (see [Postcodes](postcodes.md)), and uses no network.
+`connectivity_path()` says where the copy is, or `None` when there is none, and
+`kept_connectivity_note()` gives the note it was kept with, such as when it was
+fetched, so a result can cite it.
 
 ## What is left out
 
