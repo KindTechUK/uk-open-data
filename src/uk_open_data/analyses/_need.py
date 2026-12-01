@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 import narwhals as nw
+import requests
 
 from uk_open_data import _caches
 from uk_open_data._kept import kept_file, read_kept, write_kept
@@ -94,6 +95,9 @@ RESERVED_FILTERS = ("geography", "geography_type", "select")
 # The Nomis code for a count, as opposed to a percentage.
 COUNT_MEASURE = 20100
 NEED_FOLDER = "need"
+# Answers that say what was asked for is not there, Not Found and Gone. Like
+# a changed table layout, they will be the same next time.
+GONE = frozenset({404, 410})
 NEED_FILE_FORMAT = "kindtech-need-1"
 # Figures by local authority: code, name and a count of people.
 _Rows = tuple[tuple[str, str, float], ...]
@@ -878,7 +882,13 @@ def _kept_or_fetched(
         return _in_nations(figures, measure), cited, KEPT_COPY_USED
     try:
         figures = _in_nations(measure.fetch(), measure)
-    except (TypeError, ValueError, KeyError) as error:
+    except (TypeError, ValueError, KeyError, requests.HTTPError) as error:
+        if isinstance(error, requests.HTTPError) and (
+            getattr(error.response, "status_code", None) not in GONE
+        ):
+            # A source that is down, busy or turns the request away may
+            # answer next time, so the error is let out, as for every source.
+            raise
         # The error's own text can name the table a person gave, so it is
         # left out and the message says what to check instead.
         msg = f"The need figures could not be loaded from {measure.origin}."
