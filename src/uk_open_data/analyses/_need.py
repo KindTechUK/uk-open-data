@@ -24,7 +24,7 @@ from typing import Any
 import narwhals as nw
 import requests
 
-from uk_open_data import _caches
+from uk_open_data import _caches, _http
 from uk_open_data._kept import kept_file, read_kept, write_kept
 from uk_open_data._nations import nations_label
 from uk_open_data.analyses._answers import (
@@ -110,9 +110,6 @@ RESERVED_FILTERS = (
 # The Nomis code for a count, as opposed to a percentage.
 COUNT_MEASURE = 20100
 NEED_FOLDER = "need"
-# Answers that say what was asked for is not there, Not Found and Gone. Like
-# a changed table layout, they will be the same next time.
-GONE = frozenset({404, 410})
 NEED_FILE_FORMAT = "kindtech-need-1"
 # Figures by local authority: code, name and a count of people.
 _Rows = tuple[tuple[str, str, float], ...]
@@ -1063,11 +1060,11 @@ def _kept_or_fetched(
     try:
         figures = _in_nations(measure.fetch(), measure)
     except (TypeError, ValueError, KeyError, requests.HTTPError) as error:
-        if isinstance(error, requests.HTTPError) and (
-            getattr(error.response, "status_code", None) not in GONE
-        ):
+        if isinstance(error, requests.HTTPError) and not _http.gone(error):
             # A source that is down, busy or turns the request away may
             # answer next time, so the error is let out, as for every source.
+            # One that answers that the figures are not there will answer the
+            # same next time, like a table whose layout has changed.
             raise
         # The error's own text can name the table a person gave, so it is
         # left out and the message says what to check instead.

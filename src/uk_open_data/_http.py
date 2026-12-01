@@ -25,6 +25,9 @@ WAIT_SECONDS = 1.0
 MAX_WAIT_SECONDS = 30.0
 # Answers that mean the source is busy or briefly down, so it is asked again.
 RETRY_STATUS = frozenset({429, 500, 502, 503, 504})
+# Answers that say what was asked for is not there, Not Found and Gone. Unlike
+# those above, they will be the same next time.
+GONE = frozenset({404, 410})
 TIMEOUT = 60
 HOME = "https://github.com/KindTechUK/uk-open-data"
 # Names the package and its version, so a source can tell who is asking.
@@ -66,6 +69,14 @@ def post(url: str, *, json: Any, timeout: float = TIMEOUT) -> requests.Response:
             with an error status, after every attempt.
     """
     return _ask(requests.post, url, (), json=json, timeout=timeout)
+
+
+def gone(error: requests.RequestException) -> bool:
+    """Whether a source answered that what was asked for is not there.
+
+    Asking again will not help, unlike when a source is busy or down.
+    """
+    return getattr(error.response, "status_code", None) in GONE
 
 
 def _ask(
