@@ -9,12 +9,8 @@ import pytest
 from need_fakes import serve_gov_uk
 from spreadsheets import ods
 
-from uk_open_data.low_income import clear_cache, load_low_income
+from uk_open_data.low_income import api, clear_cache, load_low_income
 
-COLLECTION = (
-    "https://www.gov.uk/api/content/government/collections/"
-    "children-in-low-income-families-local-area-statistics"
-)
 LATEST_PATH = (
     "/government/statistics/children-in-low-income-families-local-area-statistics-"
     "2022-to-2025"
@@ -112,7 +108,7 @@ def _serve(
 ) -> mock.MagicMock:
     """Answer for the collection and the release through the content API."""
     pages = {
-        COLLECTION: {
+        api.CONTENT_API_URL: {
             "details": {"collection_groups": groups},
             "links": {"documents": DOCUMENTS},
         },
@@ -177,7 +173,8 @@ def test_the_latest_release_is_found_from_the_collection(
     load_low_income()
 
     assert [call.args[0] for call in get.call_args_list] == [
-        COLLECTION,
+        "https://www.gov.uk/api/content/government/collections/"
+        "children-in-low-income-families-local-area-statistics",
         LATEST_PAGE,
         LATEST_FILE,
     ]

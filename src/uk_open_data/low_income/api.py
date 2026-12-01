@@ -27,6 +27,7 @@ https://www.gov.uk/government/collections/children-in-low-income-families-local-
 import re
 from functools import lru_cache
 from typing import Any
+from urllib.parse import urljoin
 
 import narwhals.stable.v2 as nw
 
@@ -38,15 +39,14 @@ from uk_open_data._frames import (
     text_or_blank,
 )
 
-GOV_UK = "https://www.gov.uk"
 COLLECTION_PAGE = (
-    f"{GOV_UK}/government/collections/"
+    "https://www.gov.uk/government/collections/"
     "children-in-low-income-families-local-area-statistics"
 )
-# The same page, as the gov.uk content API describes it.
-COLLECTION_API_URL = _govuk.content_url(COLLECTION_PAGE)
-# The collection's group that holds the latest release, and where on gov.uk a
-# release's page is.
+# The same page, as the gov.uk content API describes it, with its documents.
+CONTENT_API_URL = _govuk.content_url(COLLECTION_PAGE)
+# The collection's group that holds the latest release, and the path on gov.uk
+# that a release's page starts with.
 LATEST_RELEASE = "Latest release"
 RELEASES = "/government/statistics/"
 # The files the loader can read.
@@ -119,7 +119,7 @@ def _latest() -> nw.DataFrame:
 
 def _latest_file() -> str:
     """Find the address of the latest release's spreadsheet."""
-    release = _govuk.page(f"{GOV_UK}{_latest_release()}")
+    release = _govuk.page(urljoin(COLLECTION_PAGE, _latest_release()))
     files = _govuk.attachment_urls(release, SPREADSHEETS)
     if not files:
         raise ValueError(_changed("the latest release has no spreadsheet"))
@@ -134,12 +134,6 @@ def _latest_release() -> str:
     a page of statistics is the release.
     """
     collection = _govuk.page(COLLECTION_PAGE)
-    latest = [
-        str(document)
-        for group in _govuk.listed(collection, "details", "collection_groups")
-        if isinstance(group, dict) and group.get("title") == LATEST_RELEASE
-        for document in _govuk.listed(group, "documents")
-    ]
     paths = {
         str(document.get("content_id")): str(document.get("base_path") or "")
         for document in _govuk.listed(collection, "links", "documents")
@@ -147,8 +141,10 @@ def _latest_release() -> str:
     }
     releases = [
         path
-        for document in latest
-        if (path := paths.get(document, "")).startswith(RELEASES)
+        for group in _govuk.listed(collection, "details", "collection_groups")
+        if isinstance(group, dict) and group.get("title") == LATEST_RELEASE
+        for document in _govuk.listed(group, "documents")
+        if (path := paths.get(str(document), "")).startswith(RELEASES)
     ]
     if not releases:
         raise ValueError(_changed(f"{COLLECTION_PAGE} lists no latest release"))
@@ -158,7 +154,7 @@ def _latest_release() -> str:
 def _read_councils(content: bytes) -> Any:
     """Read each table for the latest year they all have, by council."""
     tables = {name: _table(content, sheet) for name, sheet in TABLES.items()}
-    years = set.intersection(*(_years(rows) for rows in tables.values()))
+    years = set.intersection(*(set(_by_year(rows, COUNT)) for rows in tables.values()))
     if not years:
         raise ValueError(_changed("the tables have no year in common"))
     year = max(years)
@@ -178,12 +174,9 @@ def _read_councils(content: bytes) -> Any:
 def _table(content: bytes, sheet: str) -> list[dict[str, Any]]:
     """Read the rows of one table, below its header."""
     try:
-        rows = read_spreadsheet_rows(content, sheet, _is_header)
+        return read_spreadsheet_rows(content, sheet, _is_header)
     except ValueError as error:
         raise ValueError(_changed(f"table {sheet} could not be found")) from error
-    if not rows:
-        raise ValueError(_changed(f"table {sheet} lists no council"))
-    return rows
 
 
 def _is_header(cells: list[Any]) -> bool:
@@ -191,16 +184,14 @@ def _is_header(cells: list[Any]) -> bool:
     return bool(cells) and _plain(text_or_blank(cells[0])) == NAME
 
 
-def _years(rows: list[dict[str, Any]]) -> set[str]:
-    """The financial years a table has a count for, such as "FYE 2025"."""
-    return set(_by_year(rows, COUNT))
-
-
 def _by_year(rows: list[dict[str, Any]], start: str) -> dict[str, str]:
-    """Each heading that starts with ``start``, as it is, by the year it names."""
+    """Each heading that starts with ``start``, as it is, by the year it names.
+
+    A year is named as "FYE 2025".
+    """
     return {
         match[0]: heading
-        for heading in rows[0]
+        for heading in (rows[0] if rows else {})
         if (plain := _plain(heading)).startswith(start)
         and (match := _YEAR.search(plain))
     }
@@ -212,19 +203,18 @@ def _figures(
     """Read one year of a table: each council's code, name, count and share.
 
     DWP gives a share as a fraction, such as 0.272. It becomes a percentage,
-    27.2, as every share in the package is.
+    27.2, as every share in the package is. The name and the year's count
+    are there: the header row was found by the name, and the year by the
+    count.
     """
-    headings = {_plain(heading): heading for heading in rows[0]}
-    for heading in (NAME, CODE):
-        if heading not in headings:
-            raise ValueError(_changed(f"table {sheet} has no column '{heading}'"))
-    columns = []
-    for start in (COUNT, SHARE):
-        found = _by_year(rows, start)
-        if year not in found:
-            raise ValueError(_changed(f"table {sheet} has no column '{start} {year}'"))
-        columns.append(found[year])
-    name, code, (count, share) = headings[NAME], headings[CODE], columns
+    headings = {_plain(heading): heading for heading in (rows[0] if rows else {})}
+    shares = _by_year(rows, SHARE)
+    if CODE not in headings:
+        raise ValueError(_changed(f"table {sheet} has no column '{CODE}'"))
+    if year not in shares:
+        raise ValueError(_changed(f"table {sheet} has no column '{SHARE} {year}'"))
+    name, code = headings[NAME], headings[CODE]
+    count, share = _by_year(rows, COUNT)[year], shares[year]
     councils = [
         (
             text_or_blank(row[code]),

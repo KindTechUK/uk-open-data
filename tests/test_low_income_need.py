@@ -4,30 +4,17 @@ import json
 from typing import Any
 
 import pytest
-from need_fakes import (
-    CENTRES,
-    COUNCIL_COUNTS,
-    NOTE,
-    RESIDENTS,
-    RUNS,
-    area,
-    serve_gov_uk,
-)
+from need_fakes import COUNCIL_COUNTS, RUNS, area, keep_places, serve_gov_uk
 from spreadsheets import ods
 
 from uk_open_data.analyses import AnalysisResult, run_analysis
-from uk_open_data.analyses.access_distance import keep_centres
-from uk_open_data.analyses.need_reach import keep_need_figures
+from uk_open_data.low_income import api
 
-COLLECTION = (
-    "https://www.gov.uk/api/content/government/collections/"
-    "children-in-low-income-families-local-area-statistics"
-)
 RELEASE_PATH = "/government/statistics/children-in-low-income-families-2022-to-2025"
 RELEASE = f"https://www.gov.uk/api/content{RELEASE_PATH}"
 RELEASE_FILE = "https://assets.publishing.service.gov.uk/media/r/cilif-2022-2025.ods"
 PAGES = {
-    COLLECTION: {
+    api.CONTENT_API_URL: {
         "details": {
             "collection_groups": [{"title": "Latest release", "documents": ["r"]}]
         },
@@ -67,8 +54,8 @@ AFTER = [
 ]
 # The shared places are in England. These figures cover Wales too, so Cardiff
 # joins them.
-CARDIFF_RESIDENTS = ("W06000015", "Cardiff", 360000)
-CARDIFF_CENTRE = ("W06000015", 51.50, -3.20)
+CARDIFF_RESIDENTS = (("W06000015", "Cardiff", 360000),)
+CARDIFF_CENTRE = (("W06000015", 51.50, -3.20),)
 NEEDS = [
     "children_in_low_income_families",
     "children_in_low_income_families_after_housing_costs",
@@ -85,8 +72,7 @@ def gov_uk(monkeypatch: pytest.MonkeyPatch) -> None:
         }
     )
     serve_gov_uk(monkeypatch, PAGES, {RELEASE_FILE: workbook})
-    keep_need_figures("residents", (*RESIDENTS, CARDIFF_RESIDENTS), NOTE)
-    keep_centres((*CENTRES, CARDIFF_CENTRE), NOTE)
+    keep_places(CARDIFF_RESIDENTS, CARDIFF_CENTRE)
 
 
 def _low_income(result: AnalysisResult) -> Any:
@@ -110,8 +96,7 @@ def test_each_need_analysis_takes_the_low_income_measures(
 
     assert _low_income(result).edition == "FYE 2025"
     assert area(result) == "England and Wales"
-    counted = next(f for f in result.figures if f.id == "people_in_need")
-    assert counted.unit == "children"
+    assert result.figure("people_in_need").unit == "children"
 
 
 def test_councils_outside_england_and_wales_are_left_out() -> None:

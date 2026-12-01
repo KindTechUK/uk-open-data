@@ -50,10 +50,19 @@ RUNS = [
 ]
 
 
-def keep_places() -> None:
-    """Keep the residents and centres the need analyses read, so none is fetched."""
-    keep_need_figures("residents", RESIDENTS, NOTE)
-    keep_centres(CENTRES, NOTE)
+def keep_places(
+    residents: tuple[tuple[str, str, int], ...] = (),
+    centres: tuple[tuple[str, float, float], ...] = (),
+) -> None:
+    """Keep the residents and centres the need analyses read, so none is fetched.
+
+    Args:
+        residents: More places' residents, as code, name and count, for need
+            figures that cover places beyond the shared ones.
+        centres: Those places' centres, as code, latitude and longitude.
+    """
+    keep_need_figures("residents", (*RESIDENTS, *residents), NOTE)
+    keep_centres((*CENTRES, *centres), NOTE)
 
 
 def area(result: AnalysisResult) -> str:
