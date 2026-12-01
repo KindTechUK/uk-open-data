@@ -4,7 +4,15 @@ import json
 from typing import Any
 
 import pytest
-from need_fakes import CENTRES, COUNCIL_COUNTS, NOTE, RESIDENTS, RUNS, serve_gov_uk
+from need_fakes import (
+    CENTRES,
+    COUNCIL_COUNTS,
+    NOTE,
+    RESIDENTS,
+    RUNS,
+    area,
+    serve_gov_uk,
+)
 from spreadsheets import ods
 
 from uk_open_data.analyses import AnalysisResult, run_analysis
@@ -86,11 +94,6 @@ def _low_income(result: AnalysisResult) -> Any:
     return next(s for s in result.sources if s.id == "dwp-children-low-income")
 
 
-def _area(result: AnalysisResult) -> str:
-    """The area the result compared, as it names it."""
-    return next(choice.value for choice in result.choices if choice.id == "catchment")
-
-
 def _compared(result: AnalysisResult, table: str) -> dict[str, int]:
     """The children counted in each local authority compared, by its code."""
     return {
@@ -106,7 +109,7 @@ def test_each_need_analysis_takes_the_low_income_measures(
     result = run_analysis(analysis_id, rows, options={"need": need, **options})
 
     assert _low_income(result).edition == "FYE 2025"
-    assert _area(result) == "England and Wales"
+    assert area(result) == "England and Wales"
     counted = next(f for f in result.figures if f.id == "people_in_need")
     assert counted.unit == "children"
 

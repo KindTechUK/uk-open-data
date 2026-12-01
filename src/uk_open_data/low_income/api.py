@@ -31,7 +31,12 @@ from typing import Any
 import narwhals.stable.v2 as nw
 
 from uk_open_data import _caches, _govuk, _http
-from uk_open_data._frames import dicts_to_frame, number_or_none, read_spreadsheet_rows
+from uk_open_data._frames import (
+    dicts_to_frame,
+    number_or_none,
+    read_spreadsheet_rows,
+    text_or_blank,
+)
 
 GOV_UK = "https://www.gov.uk"
 COLLECTION_PAGE = (
@@ -115,11 +120,7 @@ def _latest() -> nw.DataFrame:
 def _latest_file() -> str:
     """Find the address of the latest release's spreadsheet."""
     release = _govuk.page(f"{GOV_UK}{_latest_release()}")
-    files = [
-        url
-        for attachment in _govuk.attachments(release)
-        if (url := str(attachment.get("url") or "")).lower().endswith(SPREADSHEETS)
-    ]
+    files = _govuk.attachment_urls(release, SPREADSHEETS)
     if not files:
         raise ValueError(_changed("the latest release has no spreadsheet"))
     return files[0]
@@ -135,13 +136,13 @@ def _latest_release() -> str:
     collection = _govuk.page(COLLECTION_PAGE)
     latest = [
         str(document)
-        for group in _listed(collection, "details", "collection_groups")
+        for group in _govuk.listed(collection, "details", "collection_groups")
         if isinstance(group, dict) and group.get("title") == LATEST_RELEASE
-        for document in _listed(group, "documents")
+        for document in _govuk.listed(group, "documents")
     ]
     paths = {
         str(document.get("content_id")): str(document.get("base_path") or "")
-        for document in _listed(collection, "links", "documents")
+        for document in _govuk.listed(collection, "links", "documents")
         if isinstance(document, dict)
     }
     releases = [
@@ -152,16 +153,6 @@ def _latest_release() -> str:
     if not releases:
         raise ValueError(_changed(f"{COLLECTION_PAGE} lists no latest release"))
     return releases[0]
-
-
-def _listed(answer: Any, *keys: str) -> list[Any]:
-    """A list in a content API answer, found by its keys, or none."""
-    try:
-        for key in keys:
-            answer = answer[key]
-        return list(answer)
-    except (KeyError, TypeError):
-        return []
 
 
 def _read_councils(content: bytes) -> Any:
@@ -197,7 +188,7 @@ def _table(content: bytes, sheet: str) -> list[dict[str, Any]]:
 
 def _is_header(cells: list[Any]) -> bool:
     """Whether a row is a table's header, whatever note its first cell has."""
-    return bool(cells) and _plain(_text(cells[0])) == NAME
+    return bool(cells) and _plain(text_or_blank(cells[0])) == NAME
 
 
 def _years(rows: list[dict[str, Any]]) -> set[str]:
@@ -236,13 +227,13 @@ def _figures(
     name, code, (count, share) = headings[NAME], headings[CODE], columns
     councils = [
         (
-            _text(row[code]),
-            _text(row[name]).split(WELSH_NAME)[0].strip(),
+            text_or_blank(row[code]),
+            text_or_blank(row[name]).split(WELSH_NAME)[0].strip(),
             number_or_none(row[count]),
             _percent(number_or_none(row[share])),
         )
         for row in rows
-        if _text(row[code]).startswith(COUNCILS)
+        if text_or_blank(row[code]).startswith(COUNCILS)
     ]
     if not councils:
         raise ValueError(_changed(f"table {sheet} lists no council"))
@@ -252,11 +243,6 @@ def _figures(
 def _plain(heading: str) -> str:
     """A heading without its line breaks and its marks, such as "[note 2]"."""
     return " ".join(_MARK.sub("", heading).split())
-
-
-def _text(value: Any) -> str:
-    """A cell as text, stripped, with an empty cell as blank text."""
-    return "" if value is None else str(value).strip()
 
 
 def _percent(fraction: float | None) -> float | None:

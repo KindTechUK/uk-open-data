@@ -10,6 +10,7 @@ from unittest import mock
 import pytest
 import requests
 
+from uk_open_data.analyses import AnalysisResult
 from uk_open_data.analyses.access_distance import keep_centres
 from uk_open_data.analyses.need_reach import keep_need_figures
 
@@ -53,6 +54,11 @@ def keep_places() -> None:
     """Keep the residents and centres the need analyses read, so none is fetched."""
     keep_need_figures("residents", RESIDENTS, NOTE)
     keep_centres(CENTRES, NOTE)
+
+
+def area(result: AnalysisResult) -> str:
+    """The area a result compared, as it names it."""
+    return next(choice.value for choice in result.choices if choice.id == "catchment")
 
 
 def serve_gov_uk(

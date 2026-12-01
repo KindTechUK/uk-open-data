@@ -51,6 +51,37 @@ class NeedWords:
         return dict(self.column_headings)
 
 
+def _counted_in(noun: str, unit: str, one: str) -> NeedWords:
+    """The words for a need counted in something other than people.
+
+    Args:
+        noun: What is counted, such as "households in need".
+        unit: What one count is in, such as "households".
+        one: One of them, such as "household".
+    """
+    counted = sentence_case(noun)
+    return NeedWords(
+        f"the {noun}",
+        noun,
+        "high need",
+        noun=noun,
+        counted=counted,
+        unit=unit,
+        one=one,
+        column_headings=(
+            ("people_in_need", counted),
+            ("people_per_100_in_need", f"Your people per 100 {noun}"),
+            ("volume_per_1000_in_need", f"Provision per 1,000 {noun}"),
+            ("people_in_need_per_1000_residents", f"{counted} per 1,000 residents"),
+        ),
+    )
+
+
+def sentence_case(text: str) -> str:
+    """Start a label with a capital letter and leave the rest as it is."""
+    return text[:1].upper() + text[1:]
+
+
 IN_NEED = NeedWords("the people in need", "in need", "high need")
 # Every resident is not a need, so no sentence, label or heading calls it one.
 ALL_RESIDENTS = NeedWords(
@@ -72,56 +103,13 @@ ALL_RESIDENTS = NeedWords(
     ),
 )
 # A need counted in households, such as those owed a homelessness duty.
-HOUSEHOLDS_IN_NEED = NeedWords(
-    "the households in need",
-    "households in need",
-    "high need",
-    noun="households in need",
-    counted="Households in need",
-    unit="households",
-    one="household",
-    column_headings=(
-        ("people_in_need", "Households in need"),
-        ("people_per_100_in_need", "Your people per 100 households in need"),
-        ("volume_per_1000_in_need", "Provision per 1,000 households in need"),
-        (
-            "people_in_need_per_1000_residents",
-            "Households in need per 1,000 residents",
-        ),
-    ),
-)
+HOUSEHOLDS_IN_NEED = _counted_in("households in need", "households", "household")
 # A need counted in children, from DWP's children in low income families. It is
 # never called "children in need": that is the DfE's term for children's social
 # care.
-CHILDREN_IN_LOW_INCOME_FAMILIES = NeedWords(
-    "the children in low income families",
-    "children in low income families",
-    "high need",
-    noun="children in low income families",
-    counted="Children in low income families",
-    unit="children",
-    one="child",
-    column_headings=(
-        ("people_in_need", "Children in low income families"),
-        (
-            "people_per_100_in_need",
-            "Your people per 100 children in low income families",
-        ),
-        (
-            "volume_per_1000_in_need",
-            "Provision per 1,000 children in low income families",
-        ),
-        (
-            "people_in_need_per_1000_residents",
-            "Children in low income families per 1,000 residents",
-        ),
-    ),
+CHILDREN_IN_LOW_INCOME_FAMILIES = _counted_in(
+    "children in low income families", "children", "child"
 )
-
-
-def sentence_case(text: str) -> str:
-    """Start a label with a capital letter and leave the rest as it is."""
-    return text[:1].upper() + text[1:]
 
 
 def shown_first(figures: Sequence[Figure], wanted: Sequence[str]) -> tuple[str, ...]:

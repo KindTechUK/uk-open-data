@@ -29,7 +29,12 @@ from typing import Any
 import narwhals.stable.v2 as nw
 
 from uk_open_data import _caches, _govuk, _http
-from uk_open_data._frames import dicts_to_frame, number_or_none, read_spreadsheet_rows
+from uk_open_data._frames import (
+    dicts_to_frame,
+    number_or_none,
+    read_spreadsheet_rows,
+    text_or_blank,
+)
 
 # The edition read: the 2026 release, of figures for 2024.
 RELEASE_PAGE = (
@@ -103,11 +108,7 @@ def _release() -> tuple[int, str]:
     year = _YEAR.search(str(page.get("title", "")))
     if year is None:
         raise ValueError(_changed(f"{RELEASE_PAGE} names no year of data"))
-    urls = [
-        url
-        for attachment in _govuk.attachments(page)
-        if (url := str(attachment.get("url") or "")).lower().endswith(SPREADSHEET)
-    ]
+    urls = _govuk.attachment_urls(page, SPREADSHEET)
     if not urls:
         raise ValueError(_changed(f"{RELEASE_PAGE} lists no {SPREADSHEET} file"))
     return int(year["year"]), urls[0]
@@ -125,7 +126,9 @@ def _read_councils(content: bytes, year: int) -> Any:
         if heading not in headings:
             raise ValueError(_changed(f"'{SHEET}' has no column '{heading}'"))
     councils = [
-        _council(row, year) for row in rows if _text(row[HEADER]).startswith(COUNCILS)
+        _council(row, year)
+        for row in rows
+        if text_or_blank(row[HEADER]).startswith(COUNCILS)
     ]
     if not councils:
         raise ValueError(_changed(f"'{SHEET}' lists no council"))
@@ -137,15 +140,10 @@ def _read_councils(content: bytes, year: int) -> Any:
 def _council(row: dict[str, Any], year: int) -> dict[str, Any]:
     """One council's code, name and figures, from its row of the table."""
     return {
-        "geography_code": _text(row[HEADER]),
-        "geography_name": _text(row[NAMES[0]]) or _text(row[NAMES[1]]),
+        "geography_code": text_or_blank(row[HEADER]),
+        "geography_name": text_or_blank(row[NAMES[0]]) or text_or_blank(row[NAMES[1]]),
         "year": year,
     } | {column: number_or_none(row[heading]) for column, heading in FIGURES.items()}
-
-
-def _text(value: Any) -> str:
-    """A cell as text, with an empty cell blank."""
-    return "" if value is None else str(value).strip()
 
 
 def _changed(what: str) -> str:
