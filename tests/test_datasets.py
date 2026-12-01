@@ -98,19 +98,24 @@ def _for_areas(
 ) -> tuple[tuple[str, str, int], ...]:
     """The figures given by council, as a need of a bigger area keeps them.
 
-    Each council's figure is given to the area it is in, so a need published
+    Each council's figure is added to the area it is in, so a need published
     for partnerships, say, has figures for the partnerships of these councils.
+    A council the lookup does not hold by today's code, such as Sheffield's
+    code before April 2025, is left out: moving old codes is covered by the
+    needs given by council.
     """
     if area == "council":
         return by_council
     counts = {code: count for code, _, count in by_council}
-    return tuple(
-        {
-            part.area_code: (part.area_code, part.area_name, counts[part.lad_code])
-            for part in local_authority_lookup(area)
-            if part.lad_code in counts
-        }.values()
-    )
+    totals: dict[str, int] = {}
+    names: dict[str, str] = {}
+    for part in local_authority_lookup(area):
+        if part.lad_code in counts:
+            totals[part.area_code] = (
+                totals.get(part.area_code, 0) + counts[part.lad_code]
+            )
+            names[part.area_code] = part.area_name
+    return tuple((code, names[code], total) for code, total in totals.items())
 
 
 def _tables_asked(nomis: mock.Mock) -> list[str]:

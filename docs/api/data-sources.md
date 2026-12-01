@@ -641,7 +641,7 @@ each page as JSON at the page's address followed by `/data`.
 | Header | The row whose first cell is "Police Force Area code", below the title and notes. Headings hold line breaks and marks such as "(excluding fraud)", which the loader takes out |
 | Columns | The force's code and name, the partnership's code and name, the council's code and name (or "Combined Local Authorities"), then one column per kind of offence |
 | Rows | Each force's total (no partnership code), its partnerships (`E22` and `W14`), and its "Unassigned" offences (no code). The loader keeps the partnerships |
-| Marked rows | A partnership ONS marks with a note, on its force's name, has incomplete figures. In the year ending June 2026 these are five Kent partnerships, marked "Kent [note 5]", whose crimes are recorded under "Unassigned Kent". The note's number changes between editions. The loader gives them no figures |
+| Marked rows | A partnership ONS marks with a note, on its force's name, such as "Kent [note 5]". The notes are in the sheet `Notes - CSP`, by number. When a row's note says offences are recorded as "Unassigned", as note 5 does of five Kent partnerships in the year ending June 2026, the loader gives the partnership no figures. The note's number changes between editions. Notes about other things, such as Northumbria's undercount of robbery in the year ending March 2025, have been on a force's total, not its partnerships |
 | Codes | The partnerships' codes match `local_authority_lookup("community_safety_partnership")`: all 314 in the year ending June 2026 |
 
 ---

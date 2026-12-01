@@ -89,7 +89,11 @@ def _table(noted: tuple[str, ...] = ()) -> bytes:
         ]
         for code, name in sorted(names.items())
     ]
-    return ods({"Table C2": [["Table C2"], HEADER, *rows]})
+    notes = [
+        ["Note number", "Note text"],
+        [5.0, "Crime data for these are recorded under an unassigned CSP group."],
+    ]
+    return ods({"Notes - CSP": notes, "Table C2": [["Table C2"], HEADER, *rows]})
 
 
 def _serve(monkeypatch: pytest.MonkeyPatch, noted: tuple[str, ...] = ()) -> None:

@@ -95,34 +95,60 @@ MEDWAY = [
     29.0,
     1.0,
 ]
-ROWS = [FORCE_TOTAL, LEWISHAM, UNASSIGNED, CARDIFF, MEDWAY]
+# A partnership marked with a note about something else keeps its figures.
+NEWCASTLE = [
+    "E23000007",
+    "Northumbria [note 4]",
+    "E22000185",
+    "Newcastle upon Tyne",
+    "E08000021",
+    "Newcastle upon Tyne",
+    2800.0,
+    900.0,
+    40.0,
+]
+ROWS = [FORCE_TOTAL, LEWISHAM, UNASSIGNED, CARDIFF, MEDWAY, NEWCASTLE]
+# The notes, as ONS words them: note 5 says Medway's offences are recorded as
+# "Unassigned".
+NOTES = [
+    ["CSP notes"],
+    ["Note number", "Note text"],
+    [1.0, "Caution must be taken when interpreting small numbers of offences."],
+    [4.0, "Northumbria has an undercount of robbery offences by 24%."],
+    [
+        5.0,
+        "Due to ongoing IT issues, crime data for Medway are recorded under an "
+        "unassigned CSP group from 2024 onwards.",
+    ],
+]
+EDITIONS = [{"uri": EDITION}, {"uri": OLDER}]
+DOWNLOADS = [{"file": "pfatablesyejune2026.xlsx"}]
 
 
 def _workbook(
-    header: list[str] = HEADER, rows: list[list[Any]] = ROWS, sheet: str = "Table C2"
+    header: list[str] = HEADER,
+    rows: list[list[Any]] = ROWS,
+    sheet: str = "Table C2",
+    notes: str = "Notes - CSP",
 ) -> bytes:
     """The edition's file, with the table of offences by partnership."""
-    return ods({"Table C1": [["Table C1"]], sheet: [*TITLE, header, *rows]})
+    return ods(
+        {notes: NOTES, "Table C1": [["Table C1"]], sheet: [*TITLE, header, *rows]}
+    )
 
 
 def _serve(
     monkeypatch: pytest.MonkeyPatch,
     workbook: bytes,
-    editions: list[dict[str, str]] | None = None,
-    downloads: list[dict[str, str]] | None = None,
+    editions: list[dict[str, str]] = EDITIONS,
+    downloads: list[dict[str, str]] = DOWNLOADS,
 ) -> mock.MagicMock:
     """Answer as the ONS website does, for the dataset, its edition and the file."""
     pages = {
-        DATASET_JSON: {
-            "datasets": [{"uri": EDITION}, {"uri": OLDER}]
-            if editions is None
-            else editions
-        },
+        DATASET_JSON: {"datasets": editions},
         EDITION_JSON: {
             "description": {"edition": "year ending June 2026"},
-            "downloads": [{"file": "pfatablesyejune2026.xlsx"}]
-            if downloads is None
-            else downloads,
+            "downloads": downloads,
         },
     }
     return serve_gov_uk(monkeypatch, pages, {FILE: workbook})
@@ -144,7 +170,7 @@ def test_each_partnership_has_its_offences(monkeypatch: pytest.MonkeyPatch) -> N
     ]
     # The force's total and its unassigned offences are left out.
     rows = {row[0]: row for row in table.rows()}
-    assert set(rows) == {"E22000208", "W14000015", "E22000143"}
+    assert set(rows) == {"E22000208", "W14000015", "E22000143", "E22000185"}
     assert rows["E22000208"] == (
         "E22000208",
         "Lewisham",
@@ -155,11 +181,20 @@ def test_each_partnership_has_its_offences(monkeypatch: pytest.MonkeyPatch) -> N
         150.0,
     )
     assert rows["W14000015"][4:] == (3600.0, 1100.0, 30.0)
-    # A partnership ONS marks as incomplete has no figures, not its few.
+    # A partnership whose offences ONS notes are recorded as "Unassigned" has
+    # no figures, not its few.
     medway = table.filter(nw.col("geography_code") == "E22000143")
     assert medway["police_force_area"].to_list() == ["Kent"]
     assert medway["total_recorded_crime"].is_null().to_list() == [True]
     assert medway["violence_against_the_person"].is_null().to_list() == [True]
+    # A note about something else leaves the figures as they are.
+    assert rows["E22000185"][2:] == (
+        "Northumbria",
+        "year ending June 2026",
+        2800.0,
+        900.0,
+        40.0,
+    )
 
 
 def test_the_latest_edition_is_found_from_the_dataset_page(
@@ -180,9 +215,18 @@ def test_the_latest_edition_is_found_from_the_dataset_page(
 @pytest.mark.parametrize(
     ("workbook", "editions", "downloads"),
     [
-        pytest.param(_workbook(), [], None, id="no editions"),
-        pytest.param(_workbook(), None, [{"file": "tables.csv"}], id="no xlsx"),
-        pytest.param(_workbook(sheet="Table C3"), None, None, id="no table C2"),
+        pytest.param(_workbook(), [], DOWNLOADS, id="no editions"),
+        pytest.param(_workbook(), EDITIONS, [{"file": "tables.csv"}], id="no xlsx"),
+        pytest.param(
+            _workbook(sheet="Table C3"), EDITIONS, DOWNLOADS, id="no table C2"
+        ),
+        pytest.param(_workbook(notes="Notes"), EDITIONS, DOWNLOADS, id="no notes"),
+        pytest.param(
+            _workbook([*HEADER[:7], "Violence", *HEADER[8:]]),
+            EDITIONS,
+            DOWNLOADS,
+            id="violence renamed",
+        ),
         pytest.param(
             _workbook(
                 [
@@ -191,20 +235,23 @@ def test_the_latest_edition_is_found_from_the_dataset_page(
                     *HEADER[3:],
                 ]
             ),
-            None,
-            None,
+            EDITIONS,
+            DOWNLOADS,
             id="code renamed",
         ),
         pytest.param(
-            _workbook(rows=[FORCE_TOTAL, UNASSIGNED]), None, None, id="no partnerships"
+            _workbook(rows=[FORCE_TOTAL, UNASSIGNED]),
+            EDITIONS,
+            DOWNLOADS,
+            id="no partnerships",
         ),
     ],
 )
 def test_a_changed_layout_says_which_source_changed(
     monkeypatch: pytest.MonkeyPatch,
     workbook: bytes,
-    editions: list[dict[str, str]] | None,
-    downloads: list[dict[str, str]] | None,
+    editions: list[dict[str, str]],
+    downloads: list[dict[str, str]],
 ) -> None:
     _serve(monkeypatch, workbook, editions, downloads)
 

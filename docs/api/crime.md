@@ -42,12 +42,14 @@ different ways, so a difference between forces may be one of recording.
 - Offences the police could not place in a partnership, which ONS lists as
   "Unassigned" under each force. They are about 3% of offences across England
   and Wales, more in some forces in some quarters.
-- **A partnership whose row ONS marks with a note**, such as "Kent [note 5]",
-  has missing figures (null), never the published number. ONS marks a row so
-  when its figures are incomplete: in the year ending June 2026, ONS says the
-  crimes of five Kent partnerships (Dartford and Gravesham, Maidstone, Medway,
-  Tonbridge and Malling, and Tunbridge Wells) are recorded under "Unassigned
-  Kent". Their published figures are a few dozen offences each.
+- **A partnership ONS marks with a note that says its offences are recorded
+  as "Unassigned"**, such as "Kent [note 5]", has missing figures (null),
+  never the published number. In the year ending June 2026, ONS says so of
+  five Kent partnerships (Dartford and Gravesham, Maidstone, Medway, Tonbridge
+  and Malling, and Tunbridge Wells), whose published figures are a few dozen
+  offences each. The loader reads the notes from the "Notes - CSP" sheet, so
+  a note about anything else, such as an undercount of one kind of offence,
+  leaves a partnership's figures as they are.
 
 The [analyses](analyses.md#need-against-reach) take two of these counts as
 needs, `recorded_crime` and `violence_against_the_person`, for England and
