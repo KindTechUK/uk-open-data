@@ -40,6 +40,7 @@
 - [Geographic Data](https://kindtechuk.github.io/uk-open-data/api/geo/index.md)
 - [Homelessness](https://kindtechuk.github.io/uk-open-data/api/homelessness/index.md)
 - [Deprivation (IMD)](https://kindtechuk.github.io/uk-open-data/api/imd/index.md)
+- [Children in low income families](https://kindtechuk.github.io/uk-open-data/api/low-income/index.md)
 - [ONS Data](https://kindtechuk.github.io/uk-open-data/api/ons/index.md)
 - [Postcodes](https://kindtechuk.github.io/uk-open-data/api/postcodes/index.md)
 - [Package FAQ](https://kindtechuk.github.io/uk-open-data/faq/index.md)

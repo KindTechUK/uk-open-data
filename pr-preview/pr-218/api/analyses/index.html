@@ -1013,6 +1013,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../low-income/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Children in low income families
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../areas/" class="md-nav__link">
         
   
@@ -2602,8 +2630,9 @@ A council that any older part has no figure for is left out whole, never
 part-counted. When the figures compared move, the working says which and the result cites
 ONS's Code History Database.</p>
 <p>The analysis loads a count of <strong>people in need</strong> in every local authority, from
-<a href="../ons/">Nomis</a>, from <a href="../homelessness/">MHCLG's homelessness tables</a> or from
-<a href="../fuel-poverty/">DESNZ's fuel poverty statistics</a>, divides
+<a href="../ons/">Nomis</a>, from <a href="../homelessness/">MHCLG's homelessness tables</a>, from
+<a href="../fuel-poverty/">DESNZ's fuel poverty statistics</a> or from
+<a href="../low-income/">DWP's children in low income families</a>, divides
 the people you helped in each one by it, and lists
 the high-need local authorities where you reach the fewest people per 100 in
 need. A local authority is high need when its count is in the top quarter of
@@ -2647,6 +2676,14 @@ is high need.</p>
 <td>Households in fuel poverty in one year, England only, from DESNZ. Modelled estimates, published as Official Statistics in Development</td>
 </tr>
 <tr>
+<td><code>"children_in_low_income_families"</code></td>
+<td>Children under 16 in relative low income families, before housing costs, in the latest financial year, England and Wales, from DWP. This is DWP's headline measure</td>
+</tr>
+<tr>
+<td><code>"children_in_low_income_families_after_housing_costs"</code></td>
+<td>The same children, with income counted after housing costs, so more children count where housing costs more, from DWP</td>
+</tr>
+<tr>
 <td><code>{"dataset": ..., "label": ..., "filters": {...}}</code></td>
 <td>Any table Nomis publishes by local authority. The filters are the category codes to add up. Counts are asked for (<code>measures</code> 20100) unless the filters name another measure</td>
 </tr>
@@ -2681,6 +2718,15 @@ are DESNZ's modelled estimates for one year, by the Low Income Low Energy
 Efficiency measure, and the result cites the year. DESNZ publishes them as
 Official Statistics in Development, for general patterns and to find places of
 particularly high or low fuel poverty, and the result's caveats say so.</p>
+<p>The two low income needs count <strong>children</strong> under 16 in families whose income
+is below 60% of the UK's median that year, so the result says "children in low
+income families" and sets the people you helped per 100 of them. Read that as
+more or less reach between places too. DWP counts a family only if it claimed
+Child Benefit and Universal Credit, tax credits or Housing Benefit during the
+year, so a family on low income that claimed none of these is missed. They are
+the latest financial year DWP has published, and the result cites it, such as
+"FYE 2025". DWP gives councils their codes of April 2023, and Barnsley's and
+Sheffield's figures move to today's codes.</p>
 <p><strong>Need figures for bigger areas.</strong> Some figures are published for areas bigger
 than a council: upper-tier councils (counties), community safety partnerships
 or police force areas. A need from one of these is shared out to the councils
@@ -3172,10 +3218,10 @@ to correct. Postcodes are placed as in the first analysis: on your machine when
 the postcode table is installed, and with postcodes.io otherwise. Councils are
 compared in today's codes, as in <a href="#need-against-reach">need against reach</a>.</p>
 <p>The analysis loads a count of people in every local authority from
-<a href="../ons/">Nomis</a>, or of households from <a href="../homelessness/">MHCLG</a> or
-<a href="../fuel-poverty/">DESNZ</a>, divides the
+<a href="../ons/">Nomis</a>, of households from <a href="../homelessness/">MHCLG</a> or
+<a href="../fuel-poverty/">DESNZ</a>, or of children from <a href="../low-income/">DWP</a>, divides the
 provision in each one by it, and lists the high-need local authorities with the
-least provision per 1,000 people or households. A local authority is high need when its count is in the top quarter
+least provision per 1,000 people, households or children. A local authority is high need when its count is in the top quarter
 of the area you serve, as in the second analysis.</p>
 <p>The <code>need</code> option takes the same values as in the second analysis, and the same
 kept copies (<code>keep_need_figures</code>, <code>download_need_figures</code>) are used. It has

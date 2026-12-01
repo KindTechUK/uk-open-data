@@ -1041,6 +1041,18 @@ list_publications()  # then list_data_sets(publication) to find a data set
 absence = load_education("019d209c-08dc-74b6-9edb-52d521406fcf")  # by council
 ```
 
+### [Children in low income families](low-income.md) — `uk_open_data.low_income`
+
+Load the latest year of DWP's children in low income families statistics for
+every council in the United Kingdom: children under 16 in relative low income
+families, before and after housing costs.
+
+```python
+from uk_open_data.low_income import load_low_income
+
+councils = load_low_income()  # join on `geography_code`
+```
+
 ### [Council codes and areas](areas.md) — `uk_open_data.areas`
 
 Bring a council code from any year to today's, so figures from sources made in
@@ -1662,8 +1674,9 @@ part-counted. When the figures compared move, the working says which and the res
 ONS's Code History Database.
 
 The analysis loads a count of **people in need** in every local authority, from
-[Nomis](ons.md), from [MHCLG's homelessness tables](homelessness.md) or from
-[DESNZ's fuel poverty statistics](fuel-poverty.md), divides
+[Nomis](ons.md), from [MHCLG's homelessness tables](homelessness.md), from
+[DESNZ's fuel poverty statistics](fuel-poverty.md) or from
+[DWP's children in low income families](low-income.md), divides
 the people you helped in each one by it, and lists
 the high-need local authorities where you reach the fewest people per 100 in
 need. A local authority is high need when its count is in the top quarter of
@@ -1681,6 +1694,8 @@ Choose the need with the `need` option:
 | `"owed_a_homelessness_duty"` | Households a council assessed as owed a homelessness prevention or relief duty in the latest quarter, England only, from MHCLG |
 | `"in_temporary_accommodation"` | Households in temporary accommodation on the last day of the latest quarter, England only, from MHCLG. A household placed in another council's area is counted by the council that placed it |
 | `"households_in_fuel_poverty"` | Households in fuel poverty in one year, England only, from DESNZ. Modelled estimates, published as Official Statistics in Development |
+| `"children_in_low_income_families"` | Children under 16 in relative low income families, before housing costs, in the latest financial year, England and Wales, from DWP. This is DWP's headline measure |
+| `"children_in_low_income_families_after_housing_costs"` | The same children, with income counted after housing costs, so more children count where housing costs more, from DWP |
 | `{"dataset": ..., "label": ..., "filters": {...}}` | Any table Nomis publishes by local authority. The filters are the category codes to add up. Counts are asked for (`measures` 20100) unless the filters name another measure |
 
 The three unemployment needs count the census group "Economically active
@@ -1716,6 +1731,16 @@ are DESNZ's modelled estimates for one year, by the Low Income Low Energy
 Efficiency measure, and the result cites the year. DESNZ publishes them as
 Official Statistics in Development, for general patterns and to find places of
 particularly high or low fuel poverty, and the result's caveats say so.
+
+The two low income needs count **children** under 16 in families whose income
+is below 60% of the UK's median that year, so the result says "children in low
+income families" and sets the people you helped per 100 of them. Read that as
+more or less reach between places too. DWP counts a family only if it claimed
+Child Benefit and Universal Credit, tax credits or Housing Benefit during the
+year, so a family on low income that claimed none of these is missed. They are
+the latest financial year DWP has published, and the result cites it, such as
+"FYE 2025". DWP gives councils their codes of April 2023, and Barnsley's and
+Sheffield's figures move to today's codes.
 
 **Need figures for bigger areas.** Some figures are published for areas bigger
 than a council: upper-tier councils (counties), community safety partnerships
@@ -2031,10 +2056,10 @@ the postcode table is installed, and with postcodes.io otherwise. Councils are
 compared in today's codes, as in [need against reach](#need-against-reach).
 
 The analysis loads a count of people in every local authority from
-[Nomis](ons.md), or of households from [MHCLG](homelessness.md) or
-[DESNZ](fuel-poverty.md), divides the
+[Nomis](ons.md), of households from [MHCLG](homelessness.md) or
+[DESNZ](fuel-poverty.md), or of children from [DWP](low-income.md), divides the
 provision in each one by it, and lists the high-need local authorities with the
-least provision per 1,000 people or households. A local authority is high need when its count is in the top quarter
+least provision per 1,000 people, households or children. A local authority is high need when its count is in the top quarter
 of the area you serve, as in the second analysis.
 
 The `need` option takes the same values as in the second analysis, and the same
@@ -3589,6 +3614,36 @@ again, as it does for every source.
 
 ---
 
+## DWP children in low income families
+
+DWP publishes the
+[children in low income families: local area statistics](https://www.gov.uk/government/collections/children-in-low-income-families-local-area-statistics)
+once a year, as one spreadsheet on a new release page each time, with no API
+of its own. The gov.uk content API lists the collection:
+`https://www.gov.uk/api/content/government/collections/children-in-low-income-families-local-area-statistics`
+returns JSON whose `details.collection_groups` name each group's documents by
+their `content_id`, and whose `links.documents` give each document's
+`base_path`. The release page, at `https://www.gov.uk/api/content<base_path>`,
+lists its files in `details.attachments`.
+
+| Item | Value |
+|---|---|
+| Release read | The first document in the group titled "Latest release" whose path starts `/government/statistics/`, such as "Children in low income families: local area statistics 2022 to 2025". Today the group holds only that one |
+| File read | The release's ODS spreadsheet. Its other attachment is a page of commentary |
+| Tables read | `7_BHC_Relative_LA` (before housing costs, from FYE 2022) and `2_AHC_Relative_LA` (after housing costs, from FYE 2024), one sheet each |
+| Header | The row whose first cell is "Local Authority [note 2]", below eight lines of title. Headings hold line breaks and marks such as `[note n]` and `(%)`. The loader takes the marks out, so a renumbered note or a new mark such as `[p]` does not stop it |
+| Columns | The name, `Area Code`, then "Number of children FYE <year>" and "Percentage of children FYE <year> (%)" for each year |
+| Rows | The United Kingdom (`K02`), then each council (`E06`, `E07`, `E08`, `E09`, `W06`, `S12` and `N09`), on the codes of April 2023 |
+| Names | A Welsh council has its English and Welsh names, such as "Cardiff / Caerdydd". The loader keeps the English one, as ONS gives it |
+| Shares | Fractions, such as 0.272. The loader turns them into percentages, such as 27.2, as every share in the package is |
+| Markers | `[x]` not available, `[low]` nil or negligible. Neither appears in the council tables of 2022 to 2025 |
+
+The loader takes the latest year that both tables have. The tables are
+calibrated to DWP's Households Below Average Income survey, and the release
+revises earlier years, so the loader reads only the latest release.
+
+---
+
 ## Dataset Aliases
 
 Instead of remembering NOMIS dataset IDs like `NM_2002_1`, you can use
@@ -3920,6 +3975,7 @@ Open Geography Portal.
 | [TS008 - Sex (NM_2028_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2028_1.def.sdmx.json) | `nomis-nm_2028_1` | Office for National Statistics, through Nomis | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2023) | England and Wales | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance`, `who-we-miss` | Yes |
 | [Statutory homelessness: detailed local authority-level tables](https://www.gov.uk/government/statistical-data-sets/live-tables-on-homelessness) | `mhclg-homelessness` | Ministry of Housing, Communities and Local Government | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2025) | England | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | Yes |
 | [Sub-regional fuel poverty statistics](https://www.gov.uk/government/statistics/sub-regional-fuel-poverty-data-2026-2024-data) | `desnz-fuel-poverty` | Department for Energy Security and Net Zero | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2025) | England | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | Yes |
+| [Children in low income families: local area statistics](https://www.gov.uk/government/collections/children-in-low-income-families-local-area-statistics) | `dwp-children-low-income` | Department for Work and Pensions | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2023) | England, Wales, Scotland and Northern Ireland | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | Yes |
 | [TS021 - Ethnic group (NM_2041_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2041_1.def.sdmx.json) | `nomis-nm_2041_1` | Office for National Statistics, through Nomis | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2023) | England and Wales | Open Government Licence v3.0 | `who-we-miss` | Yes |
 | [postcodes.io](https://postcodes.io) | `postcodes-io` | postcodes.io, built on the ONS Postcode Directory | [land-and-property](https://www.data.gov.uk/collections/land-and-property) | Postcodes | England, Wales, Scotland and Northern Ireland | Open Government Licence v3.0 | `reach-deprivation`, `who-we-miss`, `need-reach`, `provision-gap`, `access-distance` | No |
 | [Postcode to OA (2021) to LSOA to MSOA to LAD Best Fit Lookup in the UK](https://geoportal.statistics.gov.uk) | `ons-postcode-lookup` | Office for National Statistics | [land-and-property](https://www.data.gov.uk/collections/land-and-property) | Postcodes | England and Wales | Open Government Licence v3.0 | `reach-deprivation`, `who-we-miss`, `need-reach`, `provision-gap`, `access-distance` | Yes |
@@ -4127,8 +4183,9 @@ text.
 | Licence | [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/), unless a data set says otherwise |
 | Credit | Source: Department for Education, Explore education statistics, <publication>. Contains public sector information licensed under the Open Government Licence v3.0. |
 
-The loader fails with a `ValueError` naming DfE and the data set if the API's
-answers lose a field it reads, or the data set has no published version.
+The loader fails with a `ValueError` naming DfE and the data set if DfE has no
+data set with that id, if the API's answers lose a field it reads, or if the
+data set has no published version.
 `list_datasets()` lists it as `dfe-education-statistics`, and a weekly check
 lists the publications and loads one data set to make sure the API still
 answers.
@@ -4655,6 +4712,91 @@ The composite dataset is licensed
 [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) by mySociety; the
 underlying national indices are Open Government Licence v3.0. See
 [Data Sources](data-sources.md#composite-uk-imd) for details and attribution.
+
+
+## Children in low income families
+
+# Children in low income families
+
+The `uk_open_data.low_income` module loads the Department for Work and
+Pensions'
+[children in low income families: local area statistics](https://www.gov.uk/government/collections/children-in-low-income-families-local-area-statistics)
+for every council in the United Kingdom. It reads the latest financial year.
+
+## `load_low_income()`
+
+```python
+from uk_open_data.low_income import load_low_income
+
+councils = load_low_income()
+councils[["geography_name", "children_before_housing_costs"]]
+```
+
+It returns one row per council, 361 in all, as a pandas or polars table,
+whichever you have:
+
+| Column | What it holds |
+|---|---|
+| `geography_code` | The council's code in April 2023, which joins to [boundaries](geo.md) and [statistics](ons.md) |
+| `geography_name` | The council's name, as DWP gives it. For a Welsh council DWP gives the English and Welsh names, such as "Cardiff / Caerdydd", and only the English one is kept |
+| `year` | The financial year the figures are for, such as "FYE 2025", the year ending in March 2025 |
+| `children_before_housing_costs` | Children under 16 in relative low income families, before housing costs |
+| `share_before_housing_costs` | The same children as a percentage of all the council's children under 16, from 0 to 100, such as 27.2 |
+| `children_after_housing_costs` | Children under 16 in relative low income families, after housing costs |
+| `share_after_housing_costs` | The same children as a percentage of all the council's children under 16, from 0 to 100 |
+
+A family is on **relative low income** when its income, adjusted for the size
+of the family, is below 60% of the UK's median income that year. **Before
+housing costs** is DWP's headline measure, with the longer series. **After
+housing costs** takes rent or mortgage out of income first, so more children
+count where housing costs more. DWP gives after housing costs figures from the
+financial year ending 2024.
+
+The figures count children under 16, not people of every age. A family is
+counted only if it claimed Child Benefit and Universal Credit, tax credits or
+Housing Benefit at some point in the year, so a family on low income that
+claimed none of these is missed. DWP calibrates the counts to its national
+survey, Households Below Average Income, and works out the shares from ONS's
+mid-year population estimates. Both are provisional, and DWP may revise them in
+the next release.
+
+Councils have the codes of April 2023, as DWP gives them. Since then, Barnsley
+and Sheffield have new codes. To join the figures to today's councils, bring
+them forward with [`uk_open_data.areas`](areas.md). The
+[analyses](analyses.md#need-against-reach) take these counts as the needs
+`children_in_low_income_families` and
+`children_in_low_income_families_after_housing_costs`, for England and Wales,
+and bring the codes forward for you.
+
+A figure DWP marks as not available is missing (null), never zero. In the
+release for 2022 to 2025, every council had every figure.
+
+The figures are fetched once and held for the rest of the session.
+`clear_cache()` forgets them, to fetch a new release.
+
+## How the latest release is found
+
+DWP publishes a new release every March, at a new address. The loader asks the
+[gov.uk content API](https://content-api.publishing.service.gov.uk/) for the
+collection, takes the first page of statistics in its "Latest release" group,
+and reads that release's spreadsheet. Each table's title runs to a few lines,
+so the loader finds its header by its first cell, "Local Authority", whatever
+note mark it has. It reads the latest year that both tables have.
+
+If the collection lists no latest release, or a table or column the loader
+reads has changed, it fails with a `ValueError` naming DWP's statistics. A
+weekly check fetches the latest release to make sure it still reads.
+
+## The source and how to credit it
+
+| | |
+|---|---|
+| Publisher | Department for Work and Pensions |
+| Coverage | United Kingdom, yearly |
+| Licence | [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/) |
+| Credit | Source: Department for Work and Pensions, children in low income families: local area statistics, financial year ending 2025. Contains public sector information licensed under the Open Government Licence v3.0. |
+
+`list_datasets()` lists it as `dwp-children-low-income`.
 
 
 ## ONS Data

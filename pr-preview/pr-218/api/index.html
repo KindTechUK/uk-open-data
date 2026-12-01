@@ -893,6 +893,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#children-in-low-income-families-uk_open_datalow_income" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Children in low income families — uk_open_data.low_income
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#council-codes-and-areas-uk_open_dataareas" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1178,6 +1189,34 @@
     
   
     Education statistics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="low-income/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Children in low income families
   
 
     
@@ -1779,6 +1818,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#children-in-low-income-families-uk_open_datalow_income" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Children in low income families — uk_open_data.low_income
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#council-codes-and-areas-uk_open_dataareas" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1905,6 +1955,14 @@ other areas in England.</p>
 
 <span class="n">list_publications</span><span class="p">()</span>  <span class="c1"># then list_data_sets(publication) to find a data set</span>
 <span class="n">absence</span> <span class="o">=</span> <span class="n">load_education</span><span class="p">(</span><span class="s2">&quot;019d209c-08dc-74b6-9edb-52d521406fcf&quot;</span><span class="p">)</span>  <span class="c1"># by council</span>
+</code></pre></div>
+<h3 id="children-in-low-income-families-uk_open_datalow_income"><a href="low-income/">Children in low income families</a> — <code>uk_open_data.low_income</code></h3>
+<p>Load the latest year of DWP's children in low income families statistics for
+every council in the United Kingdom: children under 16 in relative low income
+families, before and after housing costs.</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">uk_open_data.low_income</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_low_income</span>
+
+<span class="n">councils</span> <span class="o">=</span> <span class="n">load_low_income</span><span class="p">()</span>  <span class="c1"># join on `geography_code`</span>
 </code></pre></div>
 <h3 id="council-codes-and-areas-uk_open_dataareas"><a href="areas/">Council codes and areas</a> — <code>uk_open_data.areas</code></h3>
 <p>Bring a council code from any year to today's, so figures from sources made in

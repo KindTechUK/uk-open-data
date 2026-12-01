@@ -581,8 +581,9 @@ part-counted. When the figures compared move, the working says which and the res
 ONS's Code History Database.
 
 The analysis loads a count of **people in need** in every local authority, from
-[Nomis](ons.md), from [MHCLG's homelessness tables](homelessness.md) or from
-[DESNZ's fuel poverty statistics](fuel-poverty.md), divides
+[Nomis](ons.md), from [MHCLG's homelessness tables](homelessness.md), from
+[DESNZ's fuel poverty statistics](fuel-poverty.md) or from
+[DWP's children in low income families](low-income.md), divides
 the people you helped in each one by it, and lists
 the high-need local authorities where you reach the fewest people per 100 in
 need. A local authority is high need when its count is in the top quarter of
@@ -600,6 +601,8 @@ Choose the need with the `need` option:
 | `"owed_a_homelessness_duty"` | Households a council assessed as owed a homelessness prevention or relief duty in the latest quarter, England only, from MHCLG |
 | `"in_temporary_accommodation"` | Households in temporary accommodation on the last day of the latest quarter, England only, from MHCLG. A household placed in another council's area is counted by the council that placed it |
 | `"households_in_fuel_poverty"` | Households in fuel poverty in one year, England only, from DESNZ. Modelled estimates, published as Official Statistics in Development |
+| `"children_in_low_income_families"` | Children under 16 in relative low income families, before housing costs, in the latest financial year, England and Wales, from DWP. This is DWP's headline measure |
+| `"children_in_low_income_families_after_housing_costs"` | The same children, with income counted after housing costs, so more children count where housing costs more, from DWP |
 | `{"dataset": ..., "label": ..., "filters": {...}}` | Any table Nomis publishes by local authority. The filters are the category codes to add up. Counts are asked for (`measures` 20100) unless the filters name another measure |
 
 The three unemployment needs count the census group "Economically active
@@ -635,6 +638,16 @@ are DESNZ's modelled estimates for one year, by the Low Income Low Energy
 Efficiency measure, and the result cites the year. DESNZ publishes them as
 Official Statistics in Development, for general patterns and to find places of
 particularly high or low fuel poverty, and the result's caveats say so.
+
+The two low income needs count **children** under 16 in families whose income
+is below 60% of the UK's median that year, so the result says "children in low
+income families" and sets the people you helped per 100 of them. Read that as
+more or less reach between places too. DWP counts a family only if it claimed
+Child Benefit and Universal Credit, tax credits or Housing Benefit during the
+year, so a family on low income that claimed none of these is missed. They are
+the latest financial year DWP has published, and the result cites it, such as
+"FYE 2025". DWP gives councils their codes of April 2023, and Barnsley's and
+Sheffield's figures move to today's codes.
 
 **Need figures for bigger areas.** Some figures are published for areas bigger
 than a council: upper-tier councils (counties), community safety partnerships
@@ -950,10 +963,10 @@ the postcode table is installed, and with postcodes.io otherwise. Councils are
 compared in today's codes, as in [need against reach](#need-against-reach).
 
 The analysis loads a count of people in every local authority from
-[Nomis](ons.md), or of households from [MHCLG](homelessness.md) or
-[DESNZ](fuel-poverty.md), divides the
+[Nomis](ons.md), of households from [MHCLG](homelessness.md) or
+[DESNZ](fuel-poverty.md), or of children from [DWP](low-income.md), divides the
 provision in each one by it, and lists the high-need local authorities with the
-least provision per 1,000 people or households. A local authority is high need when its count is in the top quarter
+least provision per 1,000 people, households or children. A local authority is high need when its count is in the top quarter
 of the area you serve, as in the second analysis.
 
 The `need` option takes the same values as in the second analysis, and the same
