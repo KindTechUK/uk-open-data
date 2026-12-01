@@ -1915,7 +1915,10 @@ with its own nation: an English place from the English Indices of Deprivation
 residents from Nomis. <code>place.coverage</code> names that nation, and the comparison
 figure is <code>england_share_residents_most_deprived_20</code> or
 <code>wales_share_residents_most_deprived_20</code>. A place in Scotland or Northern
-Ireland gives <code>not_covered</code>.</p>
+Ireland gives <code>not_covered</code>, whether it is given by its code, by a postcode
+district or by its council's name or part of it, such as "Glasgow City
+Council" or "Orkney". A council's older name finds the council it is today, as
+in the analyses: Allerdale finds Cumberland.</p>
 <p>The deprivation index is read from a copy kept on this machine when there is
 one, and the source in the answer then says so. When you host the connector,
 keep both nations' indices when the image is built, so the first call does not
