@@ -179,8 +179,12 @@ def test_every_dataset_an_analysis_uses_can_be_kept() -> None:
         for dataset in list_datasets()
         if dataset.used_by and not dataset.downloads
     }
-    # A live service, and a table that comes with the package.
-    assert not_kept == {"postcodes-io", "ons-code-history"}
+    # A live service, and tables that come with the package.
+    assert not_kept == {
+        "postcodes-io",
+        "ons-code-history",
+        "ons-local-authority-lookups",
+    }
 
 
 def test_clearing_caches_fetches_the_figures_again(nomis) -> None:

@@ -11,8 +11,11 @@ from importlib import import_module
 from io import BytesIO, StringIO
 from typing import Any
 
-# A mark in a heading, such as "[note 3]", "[p]", "(%)" or "(provisional)".
+# A mark in a heading or a cell, such as "[note 3]", "[p]", "(%)" or
+# "(provisional)".
 _HEADING_MARK = re.compile(r"\[[^\]]*\]|\([^)]*\)")
+# A number written as text, once its marks and commas are taken out.
+_NUMBER_TEXT = re.compile(r"\d+(?:\.\d+)?")
 
 
 def get_native_namespace() -> Any:
@@ -51,6 +54,20 @@ def dicts_to_frame(rows: list[dict]) -> Any:
         return native_ns.DataFrame()
     columns = {key: [row.get(key) for row in rows] for key in rows[0]}
     return native_ns.DataFrame(columns)
+
+
+def marked_number_or_none(value: Any) -> float | None:
+    """A spreadsheet cell as a number, reading a number written as text too.
+
+    A publisher may write a figure it corrected after release as text with a
+    mark, such as "4,647 [note 25]", which is read as 4647. A mark alone, such
+    as "[x]" for a figure held back, or other text is None, never zero, as for
+    :func:`number_or_none`.
+    """
+    if not isinstance(value, str):
+        return number_or_none(value)
+    text = _HEADING_MARK.sub("", value).replace(",", "").strip()
+    return float(text) if _NUMBER_TEXT.fullmatch(text) else None
 
 
 def number_or_none(value: Any) -> float | None:

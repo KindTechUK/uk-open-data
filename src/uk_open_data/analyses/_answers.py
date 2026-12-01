@@ -110,6 +110,14 @@ HOUSEHOLDS_IN_NEED = _counted_in("households in need", "households", "household"
 CHILDREN_IN_LOW_INCOME_FAMILIES = _counted_in(
     "children in low income families", "children", "child"
 )
+# Needs counted in children, from UKHSA's childhood vaccinations. A child
+# with one dose of MMR is not called "not vaccinated".
+CHILDREN_WITHOUT_MMR1 = _counted_in(
+    "children without a first MMR dose", "children", "child"
+)
+CHILDREN_WITHOUT_MMR2 = _counted_in(
+    "children without both MMR doses", "children", "child"
+)
 
 
 def shown_first(figures: Sequence[Figure], wanted: Sequence[str]) -> tuple[str, ...]:

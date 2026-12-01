@@ -35,6 +35,9 @@ from uk_open_data.ons._catalog import find_tables
 from uk_open_data.ons.api import NOMIS_BASE_URL
 from uk_open_data.postcodes.api import POSTCODES_BASE_URL
 from uk_open_data.postcodes.offline import SOURCE_NAME, SOURCE_URL
+from uk_open_data.vaccinations.api import (
+    COLLECTION_PAGE as VACCINATIONS_PAGE,
+)
 
 # The 2021 Census tables the analyses read from Nomis.
 CENSUS_UNEMPLOYMENT = "NM_2124_1"  # RM024, economic activity status by sex by age
@@ -270,6 +273,19 @@ DWP_CHILDREN_LOW_INCOME = Source(
     used_for=(
         "Children under 16 in relative low income families, before and after "
         "housing costs, in each council."
+    ),
+)
+
+UKHSA_CHILDHOOD_VACCINATIONS = Source(
+    id="ukhsa-childhood-vaccinations",
+    name="Childhood vaccination coverage statistics (COVER programme)",
+    publisher="UK Health Security Agency",
+    url=VACCINATIONS_PAGE,
+    licence=OGL,
+    edition="Yearly, April to March. A result names the year it used",
+    used_for=(
+        "Children who reached 12 months, 24 months and 5 years old, and those "
+        "vaccinated with each routine vaccine by then, in each upper-tier council."
     ),
 )
 

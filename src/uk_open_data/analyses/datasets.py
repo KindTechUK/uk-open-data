@@ -38,6 +38,7 @@ from uk_open_data.analyses.sources import (
     POSTCODES_IO,
     SIMD_2020,
     UK_COMPOSITE_IMD,
+    UKHSA_CHILDHOOD_VACCINATIONS,
     WALES_RESIDENTS,
     WIMD_2019,
     WIMD_2025,
@@ -283,6 +284,16 @@ DATASETS = (
         _NEED,
         downloads=_kept_for_analyses(DWP_CHILDREN_LOW_INCOME),
     ),
+    # Published for upper-tier councils, as they were in 2023. The needs share
+    # the figures out to councils.
+    Dataset(
+        UKHSA_CHILDHOOD_VACCINATIONS,
+        "people",
+        "Counties and unitary authorities (2023)",
+        ("E",),
+        _NEED,
+        downloads=_kept_for_analyses(UKHSA_CHILDHOOD_VACCINATIONS),
+    ),
     Dataset(
         _BY_ETHNIC_GROUP,
         "people",
@@ -365,6 +376,7 @@ DATASETS = (
         f"{_TODAYS_COUNCILS}, with their counties, community safety partnerships "
         "and police force areas",
         ENGLAND_AND_WALES,
+        _NEED,
     ),
     # A live service, so there is nothing to keep.
     Dataset(

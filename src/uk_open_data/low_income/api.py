@@ -27,7 +27,6 @@ https://www.gov.uk/government/collections/children-in-low-income-families-local-
 import re
 from functools import lru_cache
 from typing import Any
-from urllib.parse import urljoin
 
 import narwhals.stable.v2 as nw
 
@@ -46,10 +45,8 @@ COLLECTION_PAGE = (
 )
 # The same page, as the gov.uk content API describes it, with its documents.
 CONTENT_API_URL = _govuk.content_url(COLLECTION_PAGE)
-# The collection's group that holds the latest release, and the path on gov.uk
-# that a release's page starts with.
+# The collection's group that holds the latest release.
 LATEST_RELEASE = "Latest release"
-RELEASES = "/government/statistics/"
 # The files the loader can read.
 SPREADSHEETS = (".ods", ".xlsx")
 # The tables read, of children in relative low income families by council, by
@@ -118,36 +115,13 @@ def _latest() -> nw.DataFrame:
 
 def _latest_file() -> str:
     """Find the address of the latest release's spreadsheet."""
-    release = _govuk.page(urljoin(COLLECTION_PAGE, _latest_release()))
+    release = _govuk.latest_release(COLLECTION_PAGE, LATEST_RELEASE)
+    if release is None:
+        raise ValueError(_changed(f"{COLLECTION_PAGE} lists no latest release"))
     files = _govuk.attachment_urls(release, SPREADSHEETS)
     if not files:
         raise ValueError(_changed("the latest release has no spreadsheet"))
     return files[0]
-
-
-def _latest_release() -> str:
-    """Find the latest release's page in the collection, as a path on gov.uk.
-
-    The collection's "Latest release" group names documents by their ids,
-    and the collection's links give each document's path. The first that is
-    a page of statistics is the release.
-    """
-    collection = _govuk.page(COLLECTION_PAGE)
-    paths = {
-        str(document.get("content_id")): str(document.get("base_path") or "")
-        for document in _govuk.listed(collection, "links", "documents")
-        if isinstance(document, dict)
-    }
-    releases = [
-        path
-        for group in _govuk.listed(collection, "details", "collection_groups")
-        if isinstance(group, dict) and group.get("title") == LATEST_RELEASE
-        for document in _govuk.listed(group, "documents")
-        if (path := paths.get(str(document), "")).startswith(RELEASES)
-    ]
-    if not releases:
-        raise ValueError(_changed(f"{COLLECTION_PAGE} lists no latest release"))
-    return releases[0]
 
 
 def _read_councils(content: bytes) -> Any:

@@ -487,6 +487,14 @@ def test_built_in_needs_can_be_picked_from_a_list():
             "children_in_low_income_families_after_housing_costs",
             "Children under 16 in low income families, after housing costs",
         ),
+        (
+            "children_without_mmr1_by_2",
+            "Children without a first dose of MMR vaccine by age 2",
+        ),
+        (
+            "children_without_mmr2_by_5",
+            "Children without a second dose of MMR vaccine by age 5",
+        ),
     ]
 
 

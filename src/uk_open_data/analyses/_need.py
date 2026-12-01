@@ -2,16 +2,18 @@
 
 A need measure says where its figures come from, which nations they cover and
 what they count. The built-in measures come from Nomis, from MHCLG's
-homelessness tables, from DESNZ's fuel poverty statistics and from DWP's
-children in low income families. Figures are held in memory once fetched, and
-can be kept as a file on this machine. The helpers here also choose the local
-authorities an analysis compares and put them in bands by need.
+homelessness tables, from DESNZ's fuel poverty statistics, from DWP's
+children in low income families and from UKHSA's childhood vaccinations, whose
+figures for upper-tier councils are shared out to councils. Figures are held
+in memory once fetched, and can be kept as a file on this machine. The helpers
+here also choose the local authorities an analysis compares and put them in
+bands by need.
 """
 
 from __future__ import annotations
 
 import json
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
@@ -28,9 +30,12 @@ from uk_open_data._nations import nations_label
 from uk_open_data.analyses._answers import (
     ALL_RESIDENTS,
     CHILDREN_IN_LOW_INCOME_FAMILIES,
+    CHILDREN_WITHOUT_MMR1,
+    CHILDREN_WITHOUT_MMR2,
     HOUSEHOLDS_IN_NEED,
     IN_NEED,
     NeedWords,
+    names,
 )
 from uk_open_data.analyses._inputs import is_blank
 from uk_open_data.analyses._labels import LABELS, said
@@ -54,6 +59,7 @@ from uk_open_data.analyses.sources import (
     KEPT_COPY_USED,
     MHCLG_HOMELESSNESS,
     ONS_LOCAL_AUTHORITY_LOOKUPS,
+    UKHSA_CHILDHOOD_VACCINATIONS,
     kept_copy,
     nomis_table,
 )
@@ -70,6 +76,7 @@ from uk_open_data.fuel_poverty import api as fuel_poverty
 from uk_open_data.homelessness import api as homelessness
 from uk_open_data.low_income import api as low_income
 from uk_open_data.ons import load_ons
+from uk_open_data.vaccinations import api as vaccinations
 
 DEFAULT_TOP = 10
 MAX_TOP = 50
@@ -158,6 +165,11 @@ class Measure:
             ``"community_safety_partnership"`` or ``"police_force_area"``.
             Figures for a bigger area are shared out to the councils in it,
             by their residents.
+        included_in: Areas the source counts in another's figures, as (the
+            area, the area whose figures include it), such as the City of
+            London in Hackney. When the figures give such an area no figure
+            of its own, it takes its share of the other's figure, by
+            residents. Only for figures of a bigger area.
     """
 
     id: str
@@ -172,6 +184,7 @@ class Measure:
     words: NeedWords = IN_NEED
     edition: str = "{}"
     area: str = COUNCIL
+    included_in: tuple[tuple[str, str], ...] = ()
 
     def __post_init__(self) -> None:
         if not self.nations or not set(self.nations) <= set(COUNTRIES.values()):
@@ -181,6 +194,12 @@ class Measure:
             msg = (
                 f"A need measure's figures are for '{COUNCIL}' or one of "
                 f"{', '.join(AREA_KINDS)}, not '{self.area}'."
+            )
+            raise ValueError(msg)
+        if self.included_in and self.area == COUNCIL:
+            msg = (
+                "Only a need measure of areas bigger than councils can share "
+                "one area's figures with another it includes."
             )
             raise ValueError(msg)
 
@@ -270,6 +289,7 @@ def council_measure(
     words: NeedWords = HOUSEHOLDS_IN_NEED,
     edition: str = "{}",
     area: str = COUNCIL,
+    included_in: tuple[tuple[str, str], ...] = (),
 ) -> Measure:
     """Describe a count from a loader's table of councils as a need.
 
@@ -297,6 +317,8 @@ def council_measure(
         words: The words a result uses for what is counted.
         edition: How a result cites the period, as for :class:`Measure`.
         area: The kind of area the table is of, as for :class:`Measure`.
+        included_in: Areas the table counts in another's figures, as for
+            :class:`Measure`.
     """
     return Measure(
         id=measure_id,
@@ -311,6 +333,7 @@ def council_measure(
         words=words,
         edition=edition,
         area=area,
+        included_in=included_in,
     )
 
 
@@ -357,6 +380,79 @@ _DWP_ADVICE = (
     "DWP's statistics may have moved or changed. They are listed at "
     f"{low_income.COLLECTION_PAGE}."
 )
+_NOT_VACCINATED = (
+    "UKHSA publishes the figures for upper-tier councils: counties, and "
+    "councils that are their own upper tier. A district takes its share of "
+    "its county's figure, by its residents at the 2021 Census, so districts "
+    "in one county differ only in their residents. UKHSA counts the City of "
+    "London in Hackney's figures, the Isles of Scilly in Cornwall's and "
+    "Rutland in Leicestershire's, so each of those is shared between both "
+    "areas in the same way. UKHSA says the children recorded are uncertain "
+    "where people move often, as in London, so coverage there may be "
+    "underestimated, and children not vaccinated overcounted. Setting the "
+    "people you help, or what you provide, against these children shows "
+    "where you do more or less between places, not a share of them."
+)
+
+
+def _not_vaccinated(
+    measure_id: str,
+    label: str,
+    vaccine: str,
+    age: str,
+    without: str,
+    words: NeedWords,
+) -> Measure:
+    """Describe the children not vaccinated with one vaccine at one age as a need.
+
+    UKHSA publishes the figures for upper-tier councils, so they are shared out
+    to councils.
+
+    Args:
+        measure_id: The name the need option takes.
+        label: What is counted, in a few words.
+        vaccine: The vaccine, as UKHSA names it, such as "MMR1".
+        age: The age the children reached, as UKHSA gives it, such as "24
+            months".
+        without: Which children are counted, such as "who turned 2 during the
+            year without a first dose".
+        words: The words a result uses for the children counted.
+    """
+
+    def load() -> Any:
+        table = nw.from_native(vaccinations.load_vaccinations(), eager_only=True)
+        chosen = table.filter(nw.col("vaccine") == vaccine, nw.col("age") == age)
+        if chosen.is_empty():
+            msg = f"UKHSA's tables have no {vaccine} at {age}."
+            raise ValueError(msg)
+        return chosen.to_native()
+
+    return council_measure(
+        measure_id=measure_id,
+        label=label,
+        source=UKHSA_CHILDHOOD_VACCINATIONS,
+        load=load,
+        column="not_vaccinated",
+        period="year",
+        origin="UKHSA",
+        nations=("E",),
+        reason=(
+            "UKHSA counts every child in England who reaches the age during the "
+            "year, from child health records."
+        ),
+        caveat=(
+            f"The figures count children, not people of every age: those {without} "
+            f"of the measles, mumps and rubella (MMR) vaccine. {_NOT_VACCINATED}"
+        ),
+        advice=(
+            "UKHSA's statistics may have moved or changed. They are listed at "
+            f"{vaccinations.COLLECTION_PAGE}."
+        ),
+        words=words,
+        area="county",
+        included_in=vaccinations.INCLUDED_IN,
+    )
+
 
 MEASURES = {
     measure.id: measure
@@ -460,6 +556,22 @@ MEASURES = {
             ),
             advice=_DWP_ADVICE,
             words=CHILDREN_IN_LOW_INCOME_FAMILIES,
+        ),
+        _not_vaccinated(
+            "children_without_mmr1_by_2",
+            "Children without a first dose of MMR vaccine by age 2",
+            "MMR1",
+            "24 months",
+            "who turned 2 during the year without a first dose",
+            CHILDREN_WITHOUT_MMR1,
+        ),
+        _not_vaccinated(
+            "children_without_mmr2_by_5",
+            "Children without a second dose of MMR vaccine by age 5",
+            "MMR2",
+            "5 years",
+            "who turned 5 during the year without both doses",
+            CHILDREN_WITHOUT_MMR2,
         ),
     )
 }
@@ -672,6 +784,8 @@ class _Shared:
         estimated: How many councils took a share of an area's figure.
         no_figure: The names of areas that hold a council but have no figure.
         unplaced: The names of areas the figures list that hold no council.
+        included: Each area the figures counted in another's, as "City of
+            London in Hackney".
     """
 
     areas: int
@@ -679,24 +793,40 @@ class _Shared:
     estimated: int
     no_figure: tuple[str, ...]
     unplaced: tuple[str, ...]
+    included: tuple[str, ...]
 
 
 def _shared_to_councils(figures: Figures, measure: Measure) -> tuple[Figures, _Shared]:
     """Share figures for bigger areas out to the councils in them, by residents.
 
     Each council takes the figure of each area it lies in, times its share of
-    that area's residents at the 2021 Census, in whole people. A council made
-    of whole areas takes their figures as published. A council with any part
-    in an area with no figure is missing whole, so it is never part-counted.
+    that area's residents at the 2021 Census, in whole people. An area the
+    source counts in another's figures (:attr:`Measure.included_in`), with no
+    figure of its own, shares that figure as if the two were one area. A
+    council made of whole areas takes their figures as published. A council
+    with any part in an area with no figure is missing whole, so it is never
+    part-counted.
 
     Returns:
         The figures by council, and how they were shared.
     """
     counts = {code: count for code, _, count in figures.rows}
+    lookup = [
+        part
+        for part in local_authority_lookup(measure.area)
+        if part.lad_code[:1] in measure.nations
+    ]
+    area_names = {part.area_code: part.area_name for part in lookup}
+    # Only into an area the lookup has, so an area is never given the whole
+    # of a figure it shares with one that cannot be placed.
+    into = {
+        area: whole
+        for area, whole in measure.included_in
+        if area not in counts and whole in area_names
+    }
     parts: dict[str, list[CouncilPart]] = defaultdict(list)
-    for part in local_authority_lookup(measure.area):
-        if part.lad_code[:1] in measure.nations:
-            parts[part.lad_code].append(part)
+    for part in _merged(lookup, into):
+        parts[part.lad_code].append(part)
     rows: list[tuple[str, str, float]] = []
     missing: list[tuple[str, str]] = []
     no_figure: dict[str, str] = {}
@@ -713,18 +843,54 @@ def _shared_to_councils(figures: Figures, measure: Measure) -> tuple[Figures, _S
         share = sum(counts[part.area_code] * part.share_of_area for part in council)
         rows.append((code, name, float(round(share))))
         published += all(part.share_of_area == 1 for part in council)
-    held = {part.area_code for council in parts.values() for part in council}
     listed = figures.names
     shared = _Shared(
-        areas=len(counts.keys() & held),
+        areas=len(counts.keys() & area_names.keys()),
         published=published,
         estimated=len(rows) - published,
         no_figure=tuple(sorted(no_figure.values())),
         unplaced=tuple(
-            sorted(name for code, name in listed.items() if code not in held)
+            sorted(name for code, name in listed.items() if code not in area_names)
+        ),
+        included=tuple(
+            f"{area_names[area]} in {area_names[whole]}"
+            for area, whole in into.items()
+            if area in area_names and whole in counts
         ),
     )
     return replace(figures, rows=tuple(rows), missing=tuple(missing)), shared
+
+
+def _merged(parts: list[CouncilPart], into: Mapping[str, str]) -> list[CouncilPart]:
+    """Join each area counted in another's figures to that other, by residents.
+
+    Args:
+        parts: The parts of councils in areas.
+        into: Each area to join, with the area it joins.
+
+    Returns:
+        The parts, with those of joined areas under the code and name of the
+        area they join, and their share of the two areas' residents together.
+    """
+    joined = set(into.values())
+    area_names = {part.area_code: part.area_name for part in parts}
+    residents: Counter[str] = Counter()
+    for part in parts:
+        residents[into.get(part.area_code, part.area_code)] += part.residents
+    merged = []
+    for part in parts:
+        area = into.get(part.area_code, part.area_code)
+        merged.append(
+            replace(
+                part,
+                area_code=area,
+                area_name=area_names.get(area, part.area_name),
+                share_of_area=part.residents / residents[area],
+            )
+            if area in joined
+            else part
+        )
+    return merged
 
 
 def _note_shared(trail: Trail, measure: Measure, shared: _Shared) -> None:
@@ -747,6 +913,12 @@ def _note_shared(trail: Trail, measure: Measure, shared: _Shared) -> None:
         if shared.estimated
         else ""
     )
+    included = (
+        f" {measure.origin}'s figures count {names(shared.included)}, so each "
+        "pair was shared out as one area."
+        if shared.included
+        else ""
+    )
     trail.working.append(
         Step(
             title="Shared the figures out to councils",
@@ -754,7 +926,7 @@ def _note_shared(trail: Trail, measure: Measure, shared: _Shared) -> None:
                 f"The need figures are for {plural(shared.areas, one)}. Each "
                 f"council took its share of the figure for each {one} it lies "
                 f"in, by its share of that {one}'s residents at the 2021 "
-                f"Census, in whole people.{published}{estimated}"
+                f"Census, in whole people.{included}{published}{estimated}"
             ),
         )
     )
@@ -1054,9 +1226,9 @@ def keep_need_figures(
 ) -> Path:
     """Keep a need's figures on this machine, so the analysis does not fetch them.
 
-    The analysis reads the copy instead of asking Nomis, MHCLG or DWP, so a
-    server or a demonstration works without the network. The copy lives in the data
-    folder (see :func:`uk_open_data.postcodes.offline.data_dir`).
+    The analysis reads the copy instead of asking Nomis, MHCLG, DESNZ, DWP or
+    UKHSA, so a server or a demonstration works without the network. The copy
+    lives in the data folder (see :func:`uk_open_data.postcodes.offline.data_dir`).
 
     Args:
         need: One of the needs the analysis has built in, such as ``unemployed``.
@@ -1099,9 +1271,10 @@ def download_need_figures(need: str = "unemployed") -> Path:
     """Fetch a need's figures and keep them on this machine.
 
     The figures come from where the need says: Nomis for the census needs,
-    MHCLG for the homelessness ones, DESNZ for fuel poverty and DWP for the
-    low income ones. Run this once when a server is built, and again when new
-    figures are published. Only public figures are fetched.
+    MHCLG for the homelessness ones, DESNZ for fuel poverty, DWP for the low
+    income ones and UKHSA for the vaccination ones. Run this once when a
+    server is built, and again when new figures are published. Only public
+    figures are fetched.
 
     Args:
         need: One of the needs the analysis has built in, such as ``unemployed``.
@@ -1137,6 +1310,7 @@ def clear_need_cache() -> None:
     homelessness.clear_cache()
     fuel_poverty.clear_cache()
     low_income.clear_cache()
+    vaccinations.clear_cache()
 
 
 # --- the area compared -----------------------------------------------------
