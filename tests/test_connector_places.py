@@ -113,6 +113,18 @@ def test_ambiguous_name_asks_the_person_to_choose() -> None:
     assert "figures" not in answer
 
 
+@pytest.mark.parametrize("name", ["London", "Greater London"])
+def test_london_as_a_whole_asks_which_of_its_councils(name: str) -> None:
+    answer = describe_place(name)
+
+    assert answer["status"] == "choose"
+    names = [match["name"] for match in answer["matches"]]
+    assert len(names) == 33
+    assert names[:3] == ["Barking and Dagenham", "Barnet", "Bexley"]
+    assert {"City of London", "Westminster"} <= set(names)
+    assert "figures" not in answer
+
+
 def test_unknown_name_is_not_found_and_not_repeated() -> None:
     answer = describe_place("Atlantis-on-Sea")
 

@@ -56,6 +56,9 @@ _AREAS = [
     ("E01000008", "Bristol 001A", "E06000023", "Bristol, City of", 4, 4, 1900),
     ("E01000009", "Bristol 001B", "E06000023", "Bristol, City of", 5, 5, 2100),
     ("E01000010", "County Durham 001A", "E06000047", "County Durham", 9, 9, 1200),
+    # Here so "London" has a council whose name holds it. It has no residents,
+    # so the shares of England's residents are those of the ten above.
+    ("E01000011", "City of London 001A", "E09000001", "City of London", 11, 10, 0),
 ]
 
 # A postcode that must never appear in any tool result.
@@ -134,7 +137,7 @@ def need_frame(*args: object, **kwargs: object) -> pd.DataFrame:
 
 
 def england_frame() -> pd.DataFrame:
-    """A ten-neighbourhood England in the shape ``load_imd`` returns."""
+    """An eleven-neighbourhood England in the shape ``load_imd`` returns."""
     rows = []
     for code, name, lad_code, lad_name, rank, decile, residents in _AREAS:
         row: dict[str, Any] = {
@@ -151,7 +154,7 @@ def england_frame() -> pd.DataFrame:
         for position, domain in enumerate(ENGLAND.domains):
             # Income follows the overall decile; later domains drift less deprived.
             row[f"{domain}_decile"] = min(10, decile + position)
-            row[f"{domain}_rank"] = min(10, rank + position)
+            row[f"{domain}_rank"] = min(len(_AREAS), rank + position)
         rows.append(row)
     return pd.DataFrame(rows)
 
