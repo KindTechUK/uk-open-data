@@ -1,6 +1,5 @@
 """Tests for the UKHSA childhood vaccinations (COVER) loader."""
 
-from collections.abc import Iterator
 from typing import Any
 from unittest import mock
 
@@ -9,7 +8,7 @@ import pytest
 from need_fakes import serve_gov_uk
 from spreadsheets import ods
 
-from uk_open_data.vaccinations import api, clear_cache, load_vaccinations
+from uk_open_data.vaccinations import api, load_vaccinations
 
 ANNUAL_PATH = (
     "/government/statistics/"
@@ -143,14 +142,6 @@ def _serve(
         ANNUAL_PAGE: {"title": TITLE, "details": {"attachments": attachments}},
     }
     return serve_gov_uk(monkeypatch, pages, {DATA_FILE: workbook, GP_FILE: b""})
-
-
-@pytest.fixture(autouse=True)
-def fetched_afresh() -> Iterator[None]:
-    """Forget the figures read by another test."""
-    clear_cache()
-    yield
-    clear_cache()
 
 
 def test_each_council_has_each_vaccine_at_each_age(

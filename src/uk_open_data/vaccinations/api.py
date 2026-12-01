@@ -35,7 +35,7 @@ import narwhals.stable.v2 as nw
 from uk_open_data import _caches, _govuk, _http
 from uk_open_data._frames import (
     dicts_to_frame,
-    number_or_none,
+    marked_number_or_none,
     plain_heading,
     read_spreadsheet_rows,
     text_or_blank,
@@ -64,17 +64,6 @@ NAME = "Upper tier local authority"
 # count of those vaccinated with each vaccine adds its name, as "Number of
 # children aged 24 months vaccinated MMR1".
 _CHILDREN = re.compile(r"Number of children aged (?P<age>\d+ (?:months|years))")
-VACCINATED = " vaccinated "
-COLUMNS = (
-    "geography_code",
-    "geography_name",
-    "year",
-    "age",
-    "vaccine",
-    "children",
-    "vaccinated",
-    "not_vaccinated",
-)
 # Upper-tier councils' codes: unitary authorities, metropolitan districts,
 # London boroughs and counties. Rows for England and its regions are left out.
 COUNCILS = ("E06", "E08", "E09", "E10")
@@ -85,8 +74,6 @@ INCLUDED_IN = (
     ("E06000053", "E06000052"),  # Isles of Scilly, in Cornwall
     ("E06000017", "E10000018"),  # Rutland, in Leicestershire
 )
-# A figure UKHSA corrected after release is text, as "4,647 [note 25]".
-_NUMBER = re.compile(r"\d+(?:\.\d+)?")
 
 
 def load_vaccinations() -> Any:
@@ -154,9 +141,43 @@ def _release() -> tuple[str, str]:
 def _table(content: bytes, sheet: str, year: str) -> list[dict[str, Any]]:
     """Read one table: each council's children, and those vaccinated, by vaccine."""
     try:
-        rows = read_spreadsheet_rows(content, sheet, _is_header)
+        rows = read_spreadsheet_rows(content, sheet, CODE)
     except ValueError as error:
         raise ValueError(_changed(f"table {sheet} could not be found")) from error
+    name, age, children, vaccines = _columns(rows, sheet)
+    councils = []
+    for row in rows:
+        code = text_or_blank(row[CODE])
+        if not code.startswith(COUNCILS):
+            continue
+        reached = marked_number_or_none(row[children])
+        for vaccine, heading in vaccines.items():
+            vaccinated = marked_number_or_none(row[heading])
+            councils.append(
+                {
+                    "geography_code": code,
+                    "geography_name": text_or_blank(row[name]),
+                    "year": year,
+                    "age": age,
+                    "vaccine": vaccine,
+                    "children": reached,
+                    "vaccinated": vaccinated,
+                    "not_vaccinated": _less(reached, vaccinated),
+                }
+            )
+    return councils
+
+
+def _columns(
+    rows: list[dict[str, Any]], sheet: str
+) -> tuple[str, str, str, dict[str, str]]:
+    """Find a table's columns: the council's name, and the children counted.
+
+    Returns:
+        The heading of the name, the age the table is of, the heading of the
+        children who reached it, and the heading of those vaccinated by each
+        vaccine.
+    """
     headings = {
         plain_heading(heading): heading for heading in (rows[0] if rows else {})
     }
@@ -165,54 +186,17 @@ def _table(content: bytes, sheet: str, year: str) -> list[dict[str, Any]]:
         raise ValueError(
             _changed(f"table {sheet} has no column of councils or of children")
         )
+    prefix = f"{cohort[0]} vaccinated "
     vaccines = {
-        plain.removeprefix(f"{cohort[0]}{VACCINATED}"): heading
+        plain.removeprefix(prefix): heading
         for plain, heading in headings.items()
-        if plain.startswith(f"{cohort[0]}{VACCINATED}")
+        if plain.startswith(prefix)
     }
     if not vaccines:
         raise ValueError(
             _changed(f"table {sheet} has no column of children vaccinated")
         )
-    councils = []
-    for row in rows:
-        code = text_or_blank(row[headings[CODE]])
-        if not code.startswith(COUNCILS):
-            continue
-        children = _count(row[headings[cohort[0]]])
-        for vaccine, heading in vaccines.items():
-            vaccinated = _count(row[heading])
-            councils.append(
-                dict.fromkeys(COLUMNS)
-                | {
-                    "geography_code": code,
-                    "geography_name": text_or_blank(row[headings[NAME]]),
-                    "year": year,
-                    "age": cohort["age"],
-                    "vaccine": vaccine,
-                    "children": children,
-                    "vaccinated": vaccinated,
-                    "not_vaccinated": _less(children, vaccinated),
-                }
-            )
-    return councils
-
-
-def _is_header(cells: list[Any]) -> bool:
-    """Whether a row is a table's header, whatever note its first cell has."""
-    return bool(cells) and plain_heading(text_or_blank(cells[0])) == CODE
-
-
-def _count(cell: Any) -> float | None:
-    """A cell as a count, or None where it holds none, such as "[x]".
-
-    A figure corrected after release is text with a mark, as "4,647 [note
-    25]", and is read as its number.
-    """
-    if not isinstance(cell, str):
-        return number_or_none(cell)
-    text = plain_heading(cell).replace(",", "")
-    return float(text) if _NUMBER.fullmatch(text) else None
+    return headings[NAME], cohort["age"], headings[cohort[0]], vaccines
 
 
 def _less(children: float | None, vaccinated: float | None) -> float | None:

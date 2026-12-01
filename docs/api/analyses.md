@@ -690,7 +690,7 @@ what it costs and when to think again.
 - An area the source counts in another's figures, such as the City of London
   in Hackney's, shares that figure with it as one area, by residents. A
   need defined in code lists such areas with `Measure.included_in`. If the
-  figures list the area themselves, it takes its own.
+  figures give the area a figure of its own, it takes that.
 - The working says how many areas the figures were for and how they were
   shared, and the result cites the lookup.
 
