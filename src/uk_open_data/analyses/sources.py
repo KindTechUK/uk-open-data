@@ -16,6 +16,7 @@ from uk_open_data.areas.api import (
     SOURCE_PAGE,
 )
 from uk_open_data.connectivity.api import CONNECTIVITY_PAGE
+from uk_open_data.crime.api import DATASET_PAGE as CRIME_PAGE
 from uk_open_data.education.api import API_DOCS
 from uk_open_data.fuel_poverty.api import RELEASE_PAGE as FUEL_POVERTY_PAGE
 from uk_open_data.homelessness.api import LIVE_TABLES_PAGE
@@ -286,6 +287,19 @@ UKHSA_CHILDHOOD_VACCINATIONS = Source(
     used_for=(
         "Children who reached 12 months, 24 months and 5 years old, and those "
         "vaccinated with each routine vaccine by then, in each upper-tier council."
+    ),
+)
+
+ONS_POLICE_RECORDED_CRIME = Source(
+    id="ons-police-recorded-crime",
+    name="Crime in England and Wales: Police Force Area data tables",
+    publisher="Office for National Statistics, from Home Office police recorded crime",
+    url=CRIME_PAGE,
+    licence=OGL,
+    edition="Quarterly, for the latest year. A result names the year it used",
+    used_for=(
+        "Offences recorded by the police, of each kind, in each community safety "
+        "partnership."
     ),
 )
 

@@ -34,6 +34,7 @@ from uk_open_data.analyses._answers import (
     CHILDREN_WITHOUT_MMR2,
     HOUSEHOLDS_IN_NEED,
     IN_NEED,
+    OFFENCES_RECORDED,
     NeedWords,
     names,
 )
@@ -59,6 +60,7 @@ from uk_open_data.analyses.sources import (
     KEPT_COPY_USED,
     MHCLG_HOMELESSNESS,
     ONS_LOCAL_AUTHORITY_LOOKUPS,
+    ONS_POLICE_RECORDED_CRIME,
     UKHSA_CHILDHOOD_VACCINATIONS,
     kept_copy,
     nomis_table,
@@ -72,6 +74,7 @@ from uk_open_data.areas import (
     retired,
     todays_codes,
 )
+from uk_open_data.crime import api as crime
 from uk_open_data.fuel_poverty import api as fuel_poverty
 from uk_open_data.homelessness import api as homelessness
 from uk_open_data.low_income import api as low_income
@@ -459,6 +462,58 @@ def _not_vaccinated(
     )
 
 
+_OFFENCES = (
+    "The figures count offences the police recorded in one year, not people "
+    "or victims: one person can be the victim of many offences, and many "
+    "offences have no one victim. An offence is counted where it was "
+    "recorded, not where its victim lives, and forces record crime in "
+    "different ways. Fraud is not included. Offences the police could not "
+    "place in a partnership, which ONS lists as 'Unassigned', are left out, "
+    "so some forces' partnerships are undercounted, and a partnership whose "
+    "figures ONS marks as incomplete is left out and named. ONS publishes "
+    "the figures for community safety partnerships, most of them one council; "
+    "a partnership of several councils is shared out among them by their "
+    "residents at the 2021 Census. Setting the people you help, or what you "
+    "provide, against offences shows where you do more or less between "
+    "places, not a share of anyone."
+)
+
+
+def _offences(measure_id: str, label: str, column: str) -> Measure:
+    """Describe the offences of one kind the police recorded as a need.
+
+    ONS publishes them for community safety partnerships, so they are shared
+    out to councils.
+
+    Args:
+        measure_id: The name the need option takes.
+        label: What is counted, in a few words.
+        column: The column of :func:`uk_open_data.crime.load_crime` it reads.
+    """
+    return council_measure(
+        measure_id=measure_id,
+        label=label,
+        source=ONS_POLICE_RECORDED_CRIME,
+        load=crime.load_crime,
+        column=column,
+        period="year",
+        origin="ONS",
+        nations=("E", "W"),
+        reason=(
+            "Police forces record every crime reported to them, and ONS "
+            "publishes the count for every community safety partnership each "
+            "quarter."
+        ),
+        caveat=_OFFENCES,
+        advice=(
+            "ONS's tables may have moved or changed. They are listed at "
+            f"{crime.DATASET_PAGE}."
+        ),
+        words=OFFENCES_RECORDED,
+        area="community_safety_partnership",
+    )
+
+
 MEASURES = {
     measure.id: measure
     for measure in (
@@ -577,6 +632,16 @@ MEASURES = {
             "5 years",
             "who turned 5 during the year without both doses",
             CHILDREN_WITHOUT_MMR2,
+        ),
+        _offences(
+            "recorded_crime",
+            "Crimes recorded by the police, excluding fraud",
+            "total_recorded_crime",
+        ),
+        _offences(
+            "violence_against_the_person",
+            "Violence against the person recorded by the police",
+            "violence_against_the_person",
         ),
     )
 }
@@ -805,7 +870,8 @@ def _shared_to_councils(figures: Figures, measure: Measure) -> tuple[Figures, _S
     """Share figures for bigger areas out to the councils in them, by residents.
 
     Each council takes the figure of each area it lies in, times its share of
-    that area's residents at the 2021 Census, in whole people. An area the
+    that area's residents at the 2021 Census, rounded to a whole number of
+    what the need counts, such as people or offences. An area the
     source counts in another's figures (:attr:`Measure.included_in`), with no
     figure of its own, shares that figure as if the two were one area. A
     council made of whole areas takes their figures as published. A council
@@ -931,7 +997,8 @@ def _note_shared(trail: Trail, measure: Measure, shared: _Shared) -> None:
                 f"The need figures are for {plural(shared.areas, one)}. Each "
                 f"council took its share of the figure for each {one} it lies "
                 f"in, by its share of that {one}'s residents at the 2021 "
-                f"Census, in whole people.{included}{published}{estimated}"
+                f"Census, in whole {measure.words.unit}."
+                f"{included}{published}{estimated}"
             ),
         )
     )
@@ -1316,6 +1383,7 @@ def clear_need_cache() -> None:
     fuel_poverty.clear_cache()
     low_income.clear_cache()
     vaccinations.clear_cache()
+    crime.clear_cache()
 
 
 # --- the area compared -----------------------------------------------------

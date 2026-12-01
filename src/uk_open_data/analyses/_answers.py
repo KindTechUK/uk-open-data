@@ -118,6 +118,9 @@ CHILDREN_WITHOUT_MMR1 = _counted_in(
 CHILDREN_WITHOUT_MMR2 = _counted_in(
     "children without both MMR doses", "children", "child"
 )
+# A need counted in offences, from police recorded crime. Offences are not
+# people: one person can be the victim of many.
+OFFENCES_RECORDED = _counted_in("offences recorded", "offences", "offence")
 
 
 def shown_first(figures: Sequence[Figure], wanted: Sequence[str]) -> tuple[str, ...]:

@@ -1,0 +1,206 @@
+"""
+Police recorded crime by community safety partnership
+
+Loads the latest year of police recorded crime for every community safety
+partnership in England and Wales, as the Office for National Statistics
+publishes it in its "Crime in England and Wales: Police Force Area data
+tables": the number of offences of each kind.
+
+    >>> from uk_open_data.crime import load_crime
+    >>> partnerships = load_crime()
+    >>> partnerships[["geography_name", "total_recorded_crime"]]
+
+A community safety partnership is a council, or a few councils, working with
+the police on crime. Most are one council. The figures count offences the
+police recorded, not victims, and leave out fraud. Offences the police could
+not place in a partnership, which ONS lists as "Unassigned", are left out.
+
+Where ONS marks a partnership's row with a note, its figures are incomplete:
+in the year ending June 2026, ONS says the crimes of five Kent partnerships are
+recorded under "Unassigned Kent". Such a partnership's figures are missing
+(null), never the published number.
+
+ONS publishes a new edition each quarter, so the loader finds the latest
+through the JSON the ONS website gives for each page.
+
+Published under the Open Government Licence v3.0:
+https://www.ons.gov.uk/peoplepopulationandcommunity/crimeandjustice/datasets/policeforceareadatatables
+"""
+
+import re
+from functools import lru_cache
+from typing import Any
+
+import narwhals.stable.v2 as nw
+
+from uk_open_data import _caches, _http
+from uk_open_data._frames import (
+    dicts_to_frame,
+    number_or_none,
+    plain_heading,
+    read_spreadsheet_rows,
+    text_or_blank,
+)
+
+ONS_WEBSITE = "https://www.ons.gov.uk"
+DATASET_PAGE = (
+    f"{ONS_WEBSITE}/peoplepopulationandcommunity/crimeandjustice/datasets/"
+    "policeforceareadatatables"
+)
+# The ONS website gives each page as JSON at this address under it.
+JSON = "/data"
+SPREADSHEET = ".xlsx"
+# The table of offences by partnership, under a title and notes. Its header
+# row starts with this.
+SHEET = "Table C2"
+HEADER = "Police Force Area code"
+FORCE = "Police Force Area name"
+CODE = "Community Safety Partnership code"
+NAME = "Community Safety Partnership name"
+# The last column before the offences.
+BEFORE_OFFENCES = "Local Authority name"
+# Partnerships' codes in England and Wales. Each force's total, and its
+# "Unassigned" row, have none.
+PARTNERSHIPS = ("E22", "W14")
+# A mark, such as "[note 5]", on a partnership's row.
+_MARK = re.compile(r"\[[^\]]*\]")
+
+
+def load_crime() -> Any:
+    """Load the latest year's police recorded crime in each partnership.
+
+    The figures are fetched once and held in memory for the rest of the
+    session: :func:`clear_cache` forgets them.
+
+    Returns:
+        A pandas or polars DataFrame, whichever is installed, with one row per
+        community safety partnership in England and Wales:
+        ``geography_code``, ``geography_name``, ``police_force_area``,
+        ``year`` (such as "year ending June 2026"), then one column per kind
+        of offence, named from ONS's heading: ``total_recorded_crime`` (which
+        leaves out fraud), ``violence_against_the_person``, ``robbery``,
+        ``shoplifting`` and the rest. A figure is missing (null) where ONS
+        gives none, or marks the partnership's figures as incomplete.
+
+    Raises:
+        ValueError: If the dataset lists no edition, the edition has no
+            spreadsheet, or the table or a column this reads has moved or
+            changed.
+        requests.RequestException: If a page or the file cannot be fetched.
+    """
+    # A copy, so a caller that changes its table does not change the next one.
+    return _latest().clone().to_native()
+
+
+@_caches.register
+def clear_cache() -> None:
+    """Forget the figures fetched earlier in this session, to fetch them again."""
+    _latest.cache_clear()
+
+
+@lru_cache(maxsize=1)
+def _latest() -> nw.DataFrame:
+    """Fetch the latest year's figures, once until the cache is cleared."""
+    year, url = _latest_file()
+    partnerships = _read_partnerships(_http.get(url).content, year)
+    return nw.from_native(dicts_to_frame(partnerships), eager_only=True)
+
+
+def _latest_file() -> tuple[str, str]:
+    """Find the latest edition's name and the address of its spreadsheet."""
+    editions = _json(DATASET_PAGE).get("datasets")
+    uri = editions[0].get("uri") if isinstance(editions, list) and editions else None
+    if not isinstance(uri, str):
+        raise ValueError(_changed(f"{DATASET_PAGE} lists no edition"))
+    edition = _json(f"{ONS_WEBSITE}{uri}")
+    year = str(edition.get("description", {}).get("edition") or "")
+    files = [
+        name
+        for download in edition.get("downloads") or []
+        if isinstance(download, dict)
+        and (name := str(download.get("file") or "")).lower().endswith(SPREADSHEET)
+    ]
+    if not year or not files:
+        raise ValueError(_changed(f"the edition at {uri} has no spreadsheet"))
+    return year, f"{ONS_WEBSITE}/file?uri={uri}/{files[0]}"
+
+
+def _json(page: str) -> dict[str, Any]:
+    """A page of the ONS website, as the JSON the website gives for it."""
+    described = _http.get(f"{page}{JSON}").json()
+    return described if isinstance(described, dict) else {}
+
+
+def _read_partnerships(content: bytes, year: str) -> list[dict[str, Any]]:
+    """Read each partnership's offences from the table."""
+    try:
+        rows = read_spreadsheet_rows(content, SHEET, _is_header)
+    except ValueError as error:
+        raise ValueError(_changed(f"'{SHEET}' could not be found")) from error
+    headings = {
+        plain_heading(heading): heading for heading in (rows[0] if rows else {})
+    }
+    for heading in (FORCE, CODE, NAME, BEFORE_OFFENCES):
+        if heading not in headings:
+            raise ValueError(_changed(f"'{SHEET}' has no column '{heading}'"))
+    plain = list(headings)
+    offences = {
+        _column(heading): headings[heading]
+        for heading in plain[plain.index(BEFORE_OFFENCES) + 1 :]
+    }
+    partnerships = [
+        _partnership(row, headings, offences, year)
+        for row in rows
+        if text_or_blank(row[headings[CODE]]).startswith(PARTNERSHIPS)
+    ]
+    if not partnerships:
+        raise ValueError(_changed(f"'{SHEET}' lists no partnership"))
+    return partnerships
+
+
+def _partnership(
+    row: dict[str, Any],
+    headings: dict[str, str],
+    offences: dict[str, str],
+    year: str,
+) -> dict[str, Any]:
+    """One partnership's code, name and offences, missing where ONS marks them."""
+    force = text_or_blank(row[headings[FORCE]])
+    name = text_or_blank(row[headings[NAME]])
+    marked = bool(_MARK.search(force) or _MARK.search(name))
+    return {
+        "geography_code": text_or_blank(row[headings[CODE]]),
+        "geography_name": _unmarked(name),
+        "police_force_area": _unmarked(force),
+        "year": year,
+    } | {
+        column: None if marked else number_or_none(row[heading])
+        for column, heading in offences.items()
+    }
+
+
+def _unmarked(text: str) -> str:
+    """A name without its marks, such as "Kent [note 5]" for Kent."""
+    return " ".join(_MARK.sub("", text).split())
+
+
+def _is_header(cells: list[Any]) -> bool:
+    """Whether a row is the table's header, whatever marks its first cell has."""
+    return bool(cells) and plain_heading(text_or_blank(cells[0])) == HEADER
+
+
+def _column(heading: str) -> str:
+    """The column an offence becomes, from its heading without marks.
+
+    Example: "Violence against the person" becomes
+    ``violence_against_the_person``.
+    """
+    return re.sub(r"[^a-z0-9]+", "_", heading.lower()).strip("_")
+
+
+def _changed(what: str) -> str:
+    """Say that ONS's tables have changed, and what was found."""
+    return (
+        "ONS's police recorded crime tables could not be read: "
+        f"{what}. They may have moved or changed."
+    )

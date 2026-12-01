@@ -1,0 +1,212 @@
+"""Tests for the police recorded crime loader."""
+
+from typing import Any
+from unittest import mock
+
+import narwhals as nw
+import pytest
+from need_fakes import serve_gov_uk
+from spreadsheets import ods
+
+from uk_open_data.crime import api, load_crime
+
+EDITION = (
+    "/peoplepopulationandcommunity/crimeandjustice/datasets/"
+    "policeforceareadatatables/yearendingjune2026"
+)
+OLDER = (
+    "/peoplepopulationandcommunity/crimeandjustice/datasets/"
+    "policeforceareadatatables/yearendingmarch2026"
+)
+DATASET_JSON = f"{api.DATASET_PAGE}/data"
+EDITION_JSON = f"https://www.ons.gov.uk{EDITION}/data"
+FILE = f"https://www.ons.gov.uk/file?uri={EDITION}/pfatablesyejune2026.xlsx"
+TITLE = [
+    ["Table C2: Number of police recorded crimes by Community Safety Partnership"],
+    ["This worksheet contains one table. [x] indicates data are unavailable."],
+    ["Source: Police recorded crime from the Home Office"],
+]
+HEADER = [
+    "Police Force\nArea code",
+    "Police Force\nArea name",
+    "Community Safety\nPartnership code",
+    "Community Safety\nPartnership name",
+    "Local Authority code",
+    "Local Authority name",
+    "Total recorded crime\n (excluding fraud)",
+    "Violence against the person",
+    "Robbery",
+]
+# Invented offences, laid out as ONS lays them out: a force's total, its
+# partnerships, and the offences it could not place. Medway's row is marked,
+# as ONS marks partnerships whose crimes it records as "Unassigned".
+FORCE_TOTAL = [
+    "E23000001",
+    "Metropolitan Police",
+    "",
+    "",
+    "",
+    "",
+    9000.0,
+    3000.0,
+    400.0,
+]
+LEWISHAM = [
+    "E23000001",
+    "Metropolitan Police",
+    "E22000208",
+    "Lewisham",
+    "E09000023",
+    "Lewisham",
+    3000.0,
+    1000.0,
+    150.0,
+]
+UNASSIGNED = [
+    "E23000001",
+    "Metropolitan Police",
+    "",
+    "Unassigned Metropolitan Police",
+    "",
+    "",
+    120.0,
+    40.0,
+    3.0,
+]
+CARDIFF = [
+    "W15000003",
+    "South Wales",
+    "W14000015",
+    "Cardiff",
+    "W06000015",
+    "Cardiff",
+    3600.0,
+    1100.0,
+    30.0,
+]
+MEDWAY = [
+    "E23000032",
+    "Kent [note 5]",
+    "E22000143",
+    "Medway",
+    "E06000035",
+    "Medway",
+    96.0,
+    29.0,
+    1.0,
+]
+ROWS = [FORCE_TOTAL, LEWISHAM, UNASSIGNED, CARDIFF, MEDWAY]
+
+
+def _workbook(
+    header: list[str] = HEADER, rows: list[list[Any]] = ROWS, sheet: str = "Table C2"
+) -> bytes:
+    """The edition's file, with the table of offences by partnership."""
+    return ods({"Table C1": [["Table C1"]], sheet: [*TITLE, header, *rows]})
+
+
+def _serve(
+    monkeypatch: pytest.MonkeyPatch,
+    workbook: bytes,
+    editions: list[dict[str, str]] | None = None,
+    downloads: list[dict[str, str]] | None = None,
+) -> mock.MagicMock:
+    """Answer as the ONS website does, for the dataset, its edition and the file."""
+    pages = {
+        DATASET_JSON: {
+            "datasets": [{"uri": EDITION}, {"uri": OLDER}]
+            if editions is None
+            else editions
+        },
+        EDITION_JSON: {
+            "description": {"edition": "year ending June 2026"},
+            "downloads": [{"file": "pfatablesyejune2026.xlsx"}]
+            if downloads is None
+            else downloads,
+        },
+    }
+    return serve_gov_uk(monkeypatch, pages, {FILE: workbook})
+
+
+def test_each_partnership_has_its_offences(monkeypatch: pytest.MonkeyPatch) -> None:
+    _serve(monkeypatch, _workbook())
+
+    table = nw.from_native(load_crime(), eager_only=True)
+
+    assert table.columns == [
+        "geography_code",
+        "geography_name",
+        "police_force_area",
+        "year",
+        "total_recorded_crime",
+        "violence_against_the_person",
+        "robbery",
+    ]
+    # The force's total and its unassigned offences are left out.
+    rows = {row[0]: row for row in table.rows()}
+    assert set(rows) == {"E22000208", "W14000015", "E22000143"}
+    assert rows["E22000208"] == (
+        "E22000208",
+        "Lewisham",
+        "Metropolitan Police",
+        "year ending June 2026",
+        3000.0,
+        1000.0,
+        150.0,
+    )
+    assert rows["W14000015"][4:] == (3600.0, 1100.0, 30.0)
+    # A partnership ONS marks as incomplete has no figures, not its few.
+    medway = table.filter(nw.col("geography_code") == "E22000143")
+    assert medway["police_force_area"].to_list() == ["Kent"]
+    assert medway["total_recorded_crime"].is_null().to_list() == [True]
+    assert medway["violence_against_the_person"].is_null().to_list() == [True]
+
+
+def test_the_latest_edition_is_found_from_the_dataset_page(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    get = _serve(monkeypatch, _workbook())
+
+    load_crime()
+
+    assert [call.args[0] for call in get.call_args_list] == [
+        "https://www.ons.gov.uk/peoplepopulationandcommunity/crimeandjustice/"
+        "datasets/policeforceareadatatables/data",
+        EDITION_JSON,
+        FILE,
+    ]
+
+
+@pytest.mark.parametrize(
+    ("workbook", "editions", "downloads"),
+    [
+        pytest.param(_workbook(), [], None, id="no editions"),
+        pytest.param(_workbook(), None, [{"file": "tables.csv"}], id="no xlsx"),
+        pytest.param(_workbook(sheet="Table C3"), None, None, id="no table C2"),
+        pytest.param(
+            _workbook(
+                [
+                    *HEADER[:2],
+                    "Partnership code",
+                    *HEADER[3:],
+                ]
+            ),
+            None,
+            None,
+            id="code renamed",
+        ),
+        pytest.param(
+            _workbook(rows=[FORCE_TOTAL, UNASSIGNED]), None, None, id="no partnerships"
+        ),
+    ],
+)
+def test_a_changed_layout_says_which_source_changed(
+    monkeypatch: pytest.MonkeyPatch,
+    workbook: bytes,
+    editions: list[dict[str, str]] | None,
+    downloads: list[dict[str, str]] | None,
+) -> None:
+    _serve(monkeypatch, workbook, editions, downloads)
+
+    with pytest.raises(ValueError, match="ONS's police recorded crime tables"):
+        load_crime()
