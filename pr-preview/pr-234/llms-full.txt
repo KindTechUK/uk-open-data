@@ -1192,6 +1192,7 @@ the result's `choices` use the same label for the choice it made:
 | `top` | Places listed |
 | `characteristic` | What people are grouped by |
 | `groups` | How your labels match census groups |
+| `mode` | How people travel |
 | `under_represented_below` | What counts as under-represented |
 | `within_km` | Distance within reach, in kilometres |
 
@@ -1661,6 +1662,87 @@ result = run_analysis(
     Read `result.checks` and `result.caveats`. Deprivation is measured for
     neighbourhoods, not people: someone who lives in a deprived neighbourhood
     is not necessarily deprived.
+
+## Reach against connectivity
+
+`reach-connectivity` answers: are we reaching people in the least-connected
+neighbourhoods? It sets your people against the Department for Transport's
+[transport connectivity metric](connectivity.md): how easily people in each
+2021 neighbourhood (LSOA) of England and Wales can reach work, education,
+healthcare, leisure and community places, shops and other homes. It works like
+[reach against deprivation](#reach-against-deprivation), with connectivity
+fifths in place of deprivation deciles.
+
+**The least-connected fifth.** DfT publishes scores, not groups. So the
+analysis ranks every neighbourhood of England and Wales by its overall score
+for one way of travelling, lowest first, and cuts them into five groups of as
+many neighbourhoods. Fifth 1 is the least connected. Neighbourhoods with the
+same score go in the same fifth, the lower one, so fifth 1 can hold a few more
+than a fifth. The working and the `least_connected` choice say how many it
+holds. Because one ranking covers both nations, a fifth means the same in
+England and in Wales, and one result can cover both.
+
+**The way of travelling** is the `mode` option: `"walking"`, `"cycling"`,
+`"public_transport"` (the default), `"driving"` or `"all_modes"`. DfT's notes
+say to compare a score with the same score elsewhere, not one way of
+travelling with another, so a result uses one.
+
+**Names, councils and residents** of each neighbourhood come from the indices
+of deprivation, as in reach against deprivation: the English Indices of
+Deprivation 2025, and for Wales the Welsh Index of Multiple Deprivation 2025
+with Nomis's mid-2022 residents. Only the nations your people were placed in,
+or that the area you serve names, are read, so an English charity downloads
+nothing Welsh. The connectivity scores are downloaded from gov.uk, or read
+from a [copy kept on your machine](connectivity.md#keeping-the-scores-on-this-machine).
+A result that used a kept copy, of the scores or of an index, says so in its
+`sources` and its `working`.
+
+People are placed, counted and hidden as in reach against deprivation, with
+the same input modes and the same rules for the area you serve and for small
+counts. People in Scotland and Northern Ireland are left out, with a warning.
+
+| Figure | Meaning |
+| --- | --- |
+| `people_supplied` | People in the data you gave |
+| `people_located` | People placed in a neighbourhood of England or Wales with a score |
+| `people_in_catchment` | People who live in the area you serve |
+| `share_least_connected_20` | Share of them in the least-connected fifth of neighbourhoods |
+| `catchment_share_least_connected_20` | Share of residents of the area you serve who live in those neighbourhoods, for comparison |
+| `reach_per_1000_least_connected_20` | People reached per 1,000 residents of those neighbourhoods |
+| `reach_per_1000_elsewhere` | People reached per 1,000 residents in the rest of the area you serve |
+
+The chart `people_by_fifth` sets the share of your people in each fifth
+against the share of residents of the area you serve.
+
+| Table | Rows |
+| --- | --- |
+| `by_fifth` | One per connectivity fifth: people, share of people, residents, share of residents, people per 1,000 |
+| `by_local_authority` | One per local authority; authorities outside the area you serve with few people share one unnamed row |
+| `by_neighbourhood` | One per neighbourhood in the area you serve: fifth, residents, and people in bands. This feeds the map |
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `suppress_below` | `5` | Counts above zero and below this are hidden |
+| `postcode_lookup` | `"auto"` | As in reach against deprivation |
+| `mode` | `"public_transport"` | The way of travelling the neighbourhoods are ranked by |
+| `catchment` | worked out | A local authority name or code, or a list of them, in England and Wales, or `"England"`, `"Wales"` or `"England and Wales"` |
+| `catchment_min_share` | `0.05` | The share a local authority needs to join a worked-out area |
+
+```python
+result = run_analysis(
+    "reach-connectivity",
+    clients,
+    columns={"postcode": "Client postcode"},
+    options={"mode": "public_transport", "catchment": ["Cumberland"]},
+)
+```
+
+!!! note "Before you use the figures"
+    Read `result.checks` and `result.caveats`. Connectivity is measured for
+    neighbourhoods, not people: how easily someone gets about also depends on
+    cost, disability and whether they have a car. The scores are DfT's model
+    of journeys in October to December 2024, which DfT calls experimental
+    statistics, and they say nothing about reaching your own service.
 
 ## Need against reach
 
@@ -2690,6 +2772,13 @@ Each other column is one score, named mode first, then purpose:
 `residential` is travel to other homes, to see people. DfT's notes say to
 compare a score with the same score elsewhere, and not one mode with another.
 
+## In the analyses
+
+[Reach against connectivity](analyses.md#reach-against-connectivity) ranks
+every neighbourhood by one way of travelling's overall score, cuts them into
+fifths, and sets the people a charity reaches in the least-connected fifth
+against the residents there.
+
 ## Keeping the scores on this machine
 
 The published file is 68 MB, so fetching it on every run is slow. Keep the
@@ -2703,6 +2792,9 @@ download_connectivity()
 
 From then on `load_connectivity()` reads the copy, from the data folder beside
 the postcode table (see [Postcodes](postcodes.md)), and uses no network.
+`connectivity_path()` says where the copy is, or `None` when there is none, and
+`kept_connectivity_note()` gives the note it was kept with, such as when it was
+fetched, so a result can cite it.
 
 ## What is left out
 
@@ -2872,6 +2964,7 @@ changes the analysis options.
 | Analysis | One row of `counts` | Options it needs |
 | --- | --- | --- |
 | `reach-deprivation` | `{"lsoa_code": "E01003189", "count": 12}` | none |
+| `reach-connectivity` | `{"lsoa_code": "E01003189", "count": 12}` | none |
 | `need-reach` | `{"local_authority": "Lewisham", "count": 120}` | none |
 | `who-we-miss` | `{"group": "Black Caribbean", "count": 40}` | `catchment`, the area you serve |
 | `provision-gap` | `{"local_authority": "Lewisham", "volume": 1200}` | `need`, the people you are trying to reach |
@@ -3870,7 +3963,7 @@ from uk_open_data.analyses import list_datasets
 
 for dataset in list_datasets():
     print(dataset.source.id, dataset.topic, dataset.nations, dataset.used_by)
-# iod-2025 people ('E',) ('reach-deprivation',)
+# iod-2025 people ('E',) ('reach-deprivation', 'reach-connectivity')
 # nomis-nm_2124_1 business-and-economy ('E', 'W') ('need-reach', ...)
 # ...
 ```
@@ -4040,9 +4133,10 @@ Open Geography Portal.
 <!-- datasets:start -->
 | Dataset | Id | Publisher | Topic | Areas | Nations | Licence | Used by | Can be kept |
 |---|---|---|---|---|---|---|---|---|
-| [English Indices of Deprivation 2025 (File 7)](https://assets.publishing.service.gov.uk/media/691ded56d140bbbaa59a2a7d/File_7_IoD2025_All_Ranks_Scores_Deciles_Population_Denominators.csv) | `iod-2025` | Ministry of Housing, Communities and Local Government | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2021) | England | Open Government Licence v3.0 | `reach-deprivation` | Yes |
-| [Welsh Index of Multiple Deprivation (WIMD) 2025: index and domain ranks and groups, for Lower layer Super Output Areas](https://stats.gov.wales/en-GB/9706edd9-73ad-4902-bb12-7ccd7038626e) | `wimd-2025` | Welsh Government, through StatsWales | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2021) | Wales | Open Government Licence v3.0 | `reach-deprivation` | Yes |
-| [Population estimates - small area (2021 based) by single year of age - England and Wales (NM_2014_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2014_1.def.sdmx.json) | `nomis-nm_2014_1` | Office for National Statistics, through Nomis | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2021) | Wales | Open Government Licence v3.0 | `reach-deprivation` | Yes |
+| [English Indices of Deprivation 2025 (File 7)](https://assets.publishing.service.gov.uk/media/691ded56d140bbbaa59a2a7d/File_7_IoD2025_All_Ranks_Scores_Deciles_Population_Denominators.csv) | `iod-2025` | Ministry of Housing, Communities and Local Government | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2021) | England | Open Government Licence v3.0 | `reach-deprivation`, `reach-connectivity` | Yes |
+| [Welsh Index of Multiple Deprivation (WIMD) 2025: index and domain ranks and groups, for Lower layer Super Output Areas](https://stats.gov.wales/en-GB/9706edd9-73ad-4902-bb12-7ccd7038626e) | `wimd-2025` | Welsh Government, through StatsWales | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2021) | Wales | Open Government Licence v3.0 | `reach-deprivation`, `reach-connectivity` | Yes |
+| [Population estimates - small area (2021 based) by single year of age - England and Wales (NM_2014_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2014_1.def.sdmx.json) | `nomis-nm_2014_1` | Office for National Statistics, through Nomis | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2021) | Wales | Open Government Licence v3.0 | `reach-deprivation`, `reach-connectivity` | Yes |
+| [Transport connectivity metric](https://www.gov.uk/government/publications/transport-connectivity-metric) | `dft-connectivity-2025` | Department for Transport | [transport](https://www.data.gov.uk/collections/transport) | Lower layer Super Output Areas (2021) | England and Wales | Open Government Licence v3.0 | `reach-connectivity` | Yes |
 | [RM024 - Economic activity status by sex by age (NM_2124_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2124_1.def.sdmx.json) | `nomis-nm_2124_1` | Office for National Statistics, through Nomis | [business-and-economy](https://www.data.gov.uk/collections/business-and-economy) | Local authority districts (2023) | England and Wales | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | Yes |
 | [TS008 - Sex (NM_2028_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2028_1.def.sdmx.json) | `nomis-nm_2028_1` | Office for National Statistics, through Nomis | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2023) | England and Wales | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance`, `who-we-miss` | Yes |
 | [Statutory homelessness: detailed local authority-level tables](https://www.gov.uk/government/statistical-data-sets/live-tables-on-homelessness) | `mhclg-homelessness` | Ministry of Housing, Communities and Local Government | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2025) | England | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | Yes |
@@ -4050,8 +4144,8 @@ Open Geography Portal.
 | [Children in low income families: local area statistics](https://www.gov.uk/government/collections/children-in-low-income-families-local-area-statistics) | `dwp-children-low-income` | Department for Work and Pensions | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2023) | England, Wales, Scotland and Northern Ireland | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | Yes |
 | [Childhood vaccination coverage statistics (COVER programme)](https://www.gov.uk/government/collections/cover-of-vaccination-evaluated-rapidly-cover-programme-statistics) | `ukhsa-childhood-vaccinations` | UK Health Security Agency | [people](https://www.data.gov.uk/collections/people) | Counties and unitary authorities (2023) | England | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | Yes |
 | [TS021 - Ethnic group (NM_2041_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2041_1.def.sdmx.json) | `nomis-nm_2041_1` | Office for National Statistics, through Nomis | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2023) | England and Wales | Open Government Licence v3.0 | `who-we-miss` | Yes |
-| [postcodes.io](https://postcodes.io) | `postcodes-io` | postcodes.io, built on the ONS Postcode Directory | [land-and-property](https://www.data.gov.uk/collections/land-and-property) | Postcodes | England, Wales, Scotland and Northern Ireland | Open Government Licence v3.0 | `reach-deprivation`, `who-we-miss`, `need-reach`, `provision-gap`, `access-distance` | No |
-| [Postcode to OA (2021) to LSOA to MSOA to LAD Best Fit Lookup in the UK](https://geoportal.statistics.gov.uk) | `ons-postcode-lookup` | Office for National Statistics | [land-and-property](https://www.data.gov.uk/collections/land-and-property) | Postcodes | England and Wales | Open Government Licence v3.0 | `reach-deprivation`, `who-we-miss`, `need-reach`, `provision-gap`, `access-distance` | Yes |
+| [postcodes.io](https://postcodes.io) | `postcodes-io` | postcodes.io, built on the ONS Postcode Directory | [land-and-property](https://www.data.gov.uk/collections/land-and-property) | Postcodes | England, Wales, Scotland and Northern Ireland | Open Government Licence v3.0 | `reach-deprivation`, `reach-connectivity`, `who-we-miss`, `need-reach`, `provision-gap`, `access-distance` | No |
+| [Postcode to OA (2021) to LSOA to MSOA to LAD Best Fit Lookup in the UK](https://geoportal.statistics.gov.uk) | `ons-postcode-lookup` | Office for National Statistics | [land-and-property](https://www.data.gov.uk/collections/land-and-property) | Postcodes | England and Wales | Open Government Licence v3.0 | `reach-deprivation`, `reach-connectivity`, `who-we-miss`, `need-reach`, `provision-gap`, `access-distance` | Yes |
 | [Local Authority Districts (December 2025) Boundaries UK](https://geoportal.statistics.gov.uk/) | `ons-local-authority-centres` | Office for National Statistics, Open Geography Portal | [environment](https://www.data.gov.uk/collections/environment) | Local authority districts (2025) | England and Wales | Open Government Licence v3.0 | `access-distance` | Yes |
 | [Lower layer Super Output Areas (December 2021) Boundaries EW](https://geoportal.statistics.gov.uk/) | `ons-neighbourhood-centres-2021` | Office for National Statistics, Open Geography Portal | [environment](https://www.data.gov.uk/collections/environment) | Lower layer Super Output Areas (2021) | England and Wales | Open Government Licence v3.0 | `access-distance` | Yes |
 | [Composite UK Index of Multiple Deprivation](https://raw.githubusercontent.com/mysociety/composite_uk_imd/main/data/uk_index/UK_IMD_E.csv) | `mysociety-composite-uk-imd` | mySociety | [people](https://www.data.gov.uk/collections/people) | Neighbourhoods, data zones and super output areas | England, Wales, Scotland and Northern Ireland | Creative Commons Attribution 4.0 | Loader only | No |
@@ -4059,7 +4153,6 @@ Open Geography Portal.
 | [Welsh Index of Multiple Deprivation 2019](https://www.gov.wales/sites/default/files/statistics-and-research/2022-02/welsh-index-multiple-deprivation-2019-index-and-domain-ranks-by-small-area.ods) | `wimd-2019` | Welsh Government | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2011) | Wales | Open Government Licence v3.0 | Loader only | No |
 | [Scottish Index of Multiple Deprivation 2020](https://www.gov.scot/binaries/content/documents/govscot/publications/statistics/2020/01/scottish-index-of-multiple-deprivation-2020-ranks-and-domain-ranks/documents/scottish-index-of-multiple-deprivation-2020-ranks-and-domain-ranks/scottish-index-of-multiple-deprivation-2020-ranks-and-domain-ranks/govscot%3Adocument/SIMD%2B2020v2%2B-%2Branks.xlsx) | `simd-2020` | Scottish Government | [people](https://www.data.gov.uk/collections/people) | Data zones (2011) | Scotland | Open Government Licence v3.0 | Loader only | No |
 | [Northern Ireland Multiple Deprivation Measure 2017](https://admin.opendatani.gov.uk/dataset/e202fde9-7f0b-4d88-8711-e18a8817cff8/resource/60f31f62-53e7-424c-8fb5-d3b1c66ea277/download/nimdm2017-soa.csv) | `nimdm-2017` | Northern Ireland Statistics and Research Agency | [people](https://www.data.gov.uk/collections/people) | Super output areas (2001) | Northern Ireland | Open Government Licence v3.0 | Loader only | No |
-| [Transport connectivity metric](https://www.gov.uk/government/publications/transport-connectivity-metric) | `dft-connectivity-2025` | Department for Transport | [transport](https://www.data.gov.uk/collections/transport) | Lower layer Super Output Areas (2021) | England and Wales | Open Government Licence v3.0 | Loader only | Yes |
 | [Code History Database, with local authority names and codes](https://geoportal.statistics.gov.uk/datasets/e0bc41722b1a4b76a6ecfff14f91cbb4) | `ons-code-history` | Office for National Statistics, Open Geography Portal | [government-and-parliament](https://www.data.gov.uk/collections/government-and-parliament) | Local authorities, by every year's codes | England, Wales, Scotland and Northern Ireland | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance`, `who-we-miss` | No |
 | [Local authority to county, community safety partnership and police force area lookups, with 2021 Census residents](https://geoportal.statistics.gov.uk/) | `ons-local-authority-lookups` | Office for National Statistics, Open Geography Portal and Nomis | [government-and-parliament](https://www.data.gov.uk/collections/government-and-parliament) | Local authority districts (2025), with their counties, community safety partnerships and police force areas | England and Wales | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | No |
 | [Explore education statistics API](https://api.education.gov.uk/statistics/docs/) | `dfe-education-statistics` | Department for Education | [people](https://www.data.gov.uk/collections/people) | Local authorities (upper tier), and others | England | Open Government Licence v3.0 | Loader only | No |
@@ -5568,11 +5661,12 @@ the question with us before you start.
 
 One question, the columns a charity brings, the open data it joins, the
 method, a map, and the checks a person must make before using the figures.
-These five are in the package today. Start from the one closest to yours.
+These six are in the package today. Start from the one closest to yours.
 
 | Analysis | The question | What a charity can bring |
 | --- | --- | --- |
 | `reach-deprivation` | Are we reaching people in the most deprived neighbourhoods? | Postcodes, or counts by neighbourhood |
+| `reach-connectivity` | Are we reaching people in the least-connected neighbourhoods? | Postcodes, or counts by neighbourhood |
 | `need-reach` | Where is need high and our presence low? | Postcodes, or counts by local authority |
 | `who-we-miss` | Who do we reach less than their share of the people who live here? | A group for each person, or counts by group |
 | `provision-gap` | Where is provision thin against need across a region? | Sites, or amounts by local authority |
@@ -5631,7 +5725,7 @@ source](add-a-data-source.md) first.
    do. Stand in for every web request. Call `check_working` from
    `tests/working_checks.py` on a result.
 5. Add a section for it to `docs/api/analyses.md`, in the same shape as the
-   five there.
+   six there.
 6. Add its id to `used_by` of each dataset it cites, in `DATASETS` in
    `src/uk_open_data/analyses/datasets.py`, and update the table on the
    [Datasets](../api/datasets.md) page. A test fails until each is done, and

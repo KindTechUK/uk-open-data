@@ -87,6 +87,7 @@ the result's `choices` use the same label for the choice it made:
 | `top` | Places listed |
 | `characteristic` | What people are grouped by |
 | `groups` | How your labels match census groups |
+| `mode` | How people travel |
 | `under_represented_below` | What counts as under-represented |
 | `within_km` | Distance within reach, in kilometres |
 
@@ -556,6 +557,87 @@ result = run_analysis(
     Read `result.checks` and `result.caveats`. Deprivation is measured for
     neighbourhoods, not people: someone who lives in a deprived neighbourhood
     is not necessarily deprived.
+
+## Reach against connectivity
+
+`reach-connectivity` answers: are we reaching people in the least-connected
+neighbourhoods? It sets your people against the Department for Transport's
+[transport connectivity metric](connectivity.md): how easily people in each
+2021 neighbourhood (LSOA) of England and Wales can reach work, education,
+healthcare, leisure and community places, shops and other homes. It works like
+[reach against deprivation](#reach-against-deprivation), with connectivity
+fifths in place of deprivation deciles.
+
+**The least-connected fifth.** DfT publishes scores, not groups. So the
+analysis ranks every neighbourhood of England and Wales by its overall score
+for one way of travelling, lowest first, and cuts them into five groups of as
+many neighbourhoods. Fifth 1 is the least connected. Neighbourhoods with the
+same score go in the same fifth, the lower one, so fifth 1 can hold a few more
+than a fifth. The working and the `least_connected` choice say how many it
+holds. Because one ranking covers both nations, a fifth means the same in
+England and in Wales, and one result can cover both.
+
+**The way of travelling** is the `mode` option: `"walking"`, `"cycling"`,
+`"public_transport"` (the default), `"driving"` or `"all_modes"`. DfT's notes
+say to compare a score with the same score elsewhere, not one way of
+travelling with another, so a result uses one.
+
+**Names, councils and residents** of each neighbourhood come from the indices
+of deprivation, as in reach against deprivation: the English Indices of
+Deprivation 2025, and for Wales the Welsh Index of Multiple Deprivation 2025
+with Nomis's mid-2022 residents. Only the nations your people were placed in,
+or that the area you serve names, are read, so an English charity downloads
+nothing Welsh. The connectivity scores are downloaded from gov.uk, or read
+from a [copy kept on your machine](connectivity.md#keeping-the-scores-on-this-machine).
+A result that used a kept copy, of the scores or of an index, says so in its
+`sources` and its `working`.
+
+People are placed, counted and hidden as in reach against deprivation, with
+the same input modes and the same rules for the area you serve and for small
+counts. People in Scotland and Northern Ireland are left out, with a warning.
+
+| Figure | Meaning |
+| --- | --- |
+| `people_supplied` | People in the data you gave |
+| `people_located` | People placed in a neighbourhood of England or Wales with a score |
+| `people_in_catchment` | People who live in the area you serve |
+| `share_least_connected_20` | Share of them in the least-connected fifth of neighbourhoods |
+| `catchment_share_least_connected_20` | Share of residents of the area you serve who live in those neighbourhoods, for comparison |
+| `reach_per_1000_least_connected_20` | People reached per 1,000 residents of those neighbourhoods |
+| `reach_per_1000_elsewhere` | People reached per 1,000 residents in the rest of the area you serve |
+
+The chart `people_by_fifth` sets the share of your people in each fifth
+against the share of residents of the area you serve.
+
+| Table | Rows |
+| --- | --- |
+| `by_fifth` | One per connectivity fifth: people, share of people, residents, share of residents, people per 1,000 |
+| `by_local_authority` | One per local authority; authorities outside the area you serve with few people share one unnamed row |
+| `by_neighbourhood` | One per neighbourhood in the area you serve: fifth, residents, and people in bands. This feeds the map |
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `suppress_below` | `5` | Counts above zero and below this are hidden |
+| `postcode_lookup` | `"auto"` | As in reach against deprivation |
+| `mode` | `"public_transport"` | The way of travelling the neighbourhoods are ranked by |
+| `catchment` | worked out | A local authority name or code, or a list of them, in England and Wales, or `"England"`, `"Wales"` or `"England and Wales"` |
+| `catchment_min_share` | `0.05` | The share a local authority needs to join a worked-out area |
+
+```python
+result = run_analysis(
+    "reach-connectivity",
+    clients,
+    columns={"postcode": "Client postcode"},
+    options={"mode": "public_transport", "catchment": ["Cumberland"]},
+)
+```
+
+!!! note "Before you use the figures"
+    Read `result.checks` and `result.caveats`. Connectivity is measured for
+    neighbourhoods, not people: how easily someone gets about also depends on
+    cost, disability and whether they have a car. The scores are DfT's model
+    of journeys in October to December 2024, which DfT calls experimental
+    statistics, and they say nothing about reaching your own service.
 
 ## Need against reach
 

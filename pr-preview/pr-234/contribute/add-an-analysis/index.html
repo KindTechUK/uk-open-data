@@ -1757,7 +1757,7 @@ the question with us before you start.</p>
 <h2 id="what-an-analysis-is">What an analysis is</h2>
 <p>One question, the columns a charity brings, the open data it joins, the
 method, a map, and the checks a person must make before using the figures.
-These five are in the package today. Start from the one closest to yours.</p>
+These six are in the package today. Start from the one closest to yours.</p>
 <table>
 <thead>
 <tr>
@@ -1770,6 +1770,11 @@ These five are in the package today. Start from the one closest to yours.</p>
 <tr>
 <td><code>reach-deprivation</code></td>
 <td>Are we reaching people in the most deprived neighbourhoods?</td>
+<td>Postcodes, or counts by neighbourhood</td>
+</tr>
+<tr>
+<td><code>reach-connectivity</code></td>
+<td>Are we reaching people in the least-connected neighbourhoods?</td>
 <td>Postcodes, or counts by neighbourhood</td>
 </tr>
 <tr>
@@ -1840,7 +1845,7 @@ source</a> first.</p>
    do. Stand in for every web request. Call <code>check_working</code> from
    <code>tests/working_checks.py</code> on a result.</li>
 <li>Add a section for it to <code>docs/api/analyses.md</code>, in the same shape as the
-   five there.</li>
+   six there.</li>
 <li>Add its id to <code>used_by</code> of each dataset it cites, in <code>DATASETS</code> in
    <code>src/uk_open_data/analyses/datasets.py</code>, and update the table on the
    <a href="../../api/datasets/">Datasets</a> page. A test fails until each is done, and

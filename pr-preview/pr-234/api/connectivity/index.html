@@ -972,6 +972,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#in-the-analyses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In the analyses
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#keeping-the-scores-on-this-machine" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1652,6 +1663,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#in-the-analyses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In the analyses
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#keeping-the-scores-on-this-machine" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1748,6 +1770,11 @@ The table is pandas or polars, whichever you have.</p>
 </table>
 <p><code>residential</code> is travel to other homes, to see people. DfT's notes say to
 compare a score with the same score elsewhere, and not one mode with another.</p>
+<h2 id="in-the-analyses">In the analyses</h2>
+<p><a href="../analyses/#reach-against-connectivity">Reach against connectivity</a> ranks
+every neighbourhood by one way of travelling's overall score, cuts them into
+fifths, and sets the people a charity reaches in the least-connected fifth
+against the residents there.</p>
 <h2 id="keeping-the-scores-on-this-machine">Keeping the scores on this machine</h2>
 <p>The published file is 68 MB, so fetching it on every run is slow. Keep the
 scores once, when a server is built:</p>
@@ -1756,7 +1783,10 @@ scores once, when a server is built:</p>
 <span class="n">download_connectivity</span><span class="p">()</span>
 </code></pre></div>
 <p>From then on <code>load_connectivity()</code> reads the copy, from the data folder beside
-the postcode table (see <a href="../postcodes/">Postcodes</a>), and uses no network.</p>
+the postcode table (see <a href="../postcodes/">Postcodes</a>), and uses no network.
+<code>connectivity_path()</code> says where the copy is, or <code>None</code> when there is none, and
+<code>kept_connectivity_note()</code> gives the note it was kept with, such as when it was
+fetched, so a result can cite it.</p>
 <h2 id="what-is-left-out">What is left out</h2>
 <p>The file also holds scores for 2021 output areas, for local authorities and for
 regions. The local authority scores are for the councils of 2022, and are given
