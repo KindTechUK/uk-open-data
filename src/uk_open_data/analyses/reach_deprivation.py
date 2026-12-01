@@ -35,7 +35,6 @@ from uk_open_data.analyses._deprivation import (
     KeptIndexError,
     areas_from,
     load_index,
-    name_key,
     nations_named,
 )
 from uk_open_data.analyses._labels import LABELS, said
@@ -76,17 +75,17 @@ from uk_open_data.analyses._steps import (
     Placed,
     Trail,
     before_rounding,
+    catchment_entries,
     find_postcodes,
-    not_listed,
+    matched_codes,
     note_neighbourhood_counts,
     note_placed,
     percent,
-    place_key,
-    places_by_key,
     read_min_share,
     read_neighbourhood_counts,
     read_threshold,
     use_postcode_table,
+    whole_area,
 )
 
 ANALYSIS_ID = "reach-deprivation"
@@ -340,7 +339,9 @@ def _choose_index(wanted: Any, counts: Counter[str]) -> Index:
     items = [wanted] if isinstance(wanted, str) else wanted
     named = set()
     if isinstance(items, list | tuple):
+        # A place in a nation with no index, such as Scotland, chooses none.
         named = nations_named(item for item in items if isinstance(item, str))
+        named &= INDICES.keys()
     if len(named) > 1:
         msg = (
             f"{said('catchment')} names places in England and in Wales. Each "
@@ -540,26 +541,11 @@ def _choose_catchment(
     )
 
 
-def _catchment_key(place: str) -> str:
-    """What a local authority named in the catchment is matched on."""
-    return name_key(place_key(place))
-
-
 def _named_catchment(wanted: Any, areas: dict[str, Area], index: Index) -> _Catchment:
     """Turn the catchment option into a set of local authorities."""
-    items = [wanted] if isinstance(wanted, str) else wanted
-    if (
-        not isinstance(items, list | tuple)
-        or not items
-        or not all(isinstance(item, str) and item.strip() for item in items)
-    ):
-        msg = (
-            f"{said('catchment')} must be a local authority name or code, a "
-            "list of them, or 'England' or 'Wales'."
-        )
-        raise AnalysisInputError(msg, option="catchment")
-    cleaned = [item.strip() for item in items]
-    if [item.lower() for item in cleaned] == [index.name.lower()]:
+    entries = catchment_entries(wanted, "'England' or 'Wales'")
+    covered = f"{YEAR} indices of deprivation"
+    if whole_area(entries, tuple(INDICES), covered) == (index.nation,):
         return _Catchment(
             lad_codes=frozenset(),
             names=(index.name,),
@@ -567,20 +553,8 @@ def _named_catchment(wanted: Any, areas: dict[str, Area], index: Index) -> _Catc
             whole_country=True,
         )
     lad_names = _authority_names(areas)
-    # Names are matched on the words that tell councils apart, so "Cardiff
-    # Council" finds Cardiff. Any year's code, and an older name such as
-    # Allerdale, finds the council it is today.
-    by_key = places_by_key(lad_names, key=_catchment_key)
-    unknown = [
-        position
-        for position, item in enumerate(cleaned, start=1)
-        if _catchment_key(item) not in by_key
-    ]
-    if unknown:
-        places = f"{index.adjective} local authorities in the {YEAR} index"
-        msg = not_listed(unknown, len(cleaned), places)
-        raise AnalysisInputError(msg, option="catchment")
-    chosen = list(dict.fromkeys(by_key[_catchment_key(item)] for item in cleaned))
+    places = f"{index.adjective} local authorities in the {YEAR} index"
+    chosen = matched_codes(entries, lad_names, tuple(INDICES), covered, places)
     return _Catchment(
         lad_codes=frozenset(chosen),
         names=tuple(lad_names[lad] for lad in chosen),
