@@ -676,7 +676,8 @@ The analysis loads a count of **people in need** in every local authority, from
 [Nomis](ons.md), from [MHCLG's homelessness tables](homelessness.md), from
 [DESNZ's fuel poverty statistics](fuel-poverty.md), from
 [DWP's children in low income families](low-income.md) or from
-[UKHSA's childhood vaccinations](vaccinations.md), divides
+[UKHSA's childhood vaccinations](vaccinations.md) or from
+[ONS's police recorded crime](crime.md), divides
 the people you helped in each one by it, and lists
 the high-need local authorities where you reach the fewest people per 100 in
 need. A local authority is high need when its count is in the top quarter of
@@ -698,6 +699,8 @@ Choose the need with the `need` option:
 | `"children_in_low_income_families_after_housing_costs"` | The same children, with income counted after housing costs, so more children count where housing costs more, from DWP |
 | `"children_without_mmr1_by_2"` | Children who turned 2 in the latest year, April to March, without a first dose of the measles, mumps and rubella (MMR) vaccine, England only, from UKHSA. Published for upper-tier councils and shared out to councils |
 | `"children_without_mmr2_by_5"` | Children who turned 5 in the latest year without both doses of MMR, England only, from UKHSA. Published for upper-tier councils and shared out to councils |
+| `"recorded_crime"` | Offences the police recorded in the latest year, excluding fraud, England and Wales, from ONS. Published for community safety partnerships and shared out to councils |
+| `"violence_against_the_person"` | Offences of violence against the person the police recorded in the latest year, England and Wales, from ONS. Published for community safety partnerships and shared out to councils |
 | `{"dataset": ..., "label": ..., "filters": {...}}` | Any table Nomis publishes by local authority. The filters are the category codes to add up. Counts are asked for (`measures` 20100) unless the filters name another measure |
 
 The three unemployment needs count the census group "Economically active
@@ -758,6 +761,18 @@ out as one area, by residents. UKHSA says the children recorded are uncertain
 where people move often, as in London, so coverage there may be
 underestimated, and the children not vaccinated overcounted.
 
+The two crime needs count **offences**, not people or victims: one person can
+be the victim of many offences, and many offences have no one victim. So the
+result says "offences recorded" and sets the people you helped per 100
+offences. Read that as more or less reach between places, not a share of
+anyone. An offence is counted where it was recorded, and forces record crime
+in different ways. They are the latest year ONS has published, and the result
+cites it, such as "year ending June 2026". ONS publishes them for community
+safety partnerships, most of them one council, so they are shared out to
+councils, as below. Offences the police could not place in a partnership are
+left out, and so is a partnership whose figures ONS marks as incomplete, such
+as five in Kent today: the warning names them and their councils.
+
 **Need figures for bigger areas.** Some figures are published for areas bigger
 than a council: upper-tier councils (counties), community safety partnerships
 or police force areas. A need from one of these is shared out to the councils
@@ -766,7 +781,8 @@ in it, so the analyses still compare councils. This was decided in
 what it costs and when to think again.
 
 - Each council takes its share of the area's count by its share of the area's
-  residents at the 2021 Census, in whole people, from
+  residents at the 2021 Census, rounded to whole people, households,
+  children or offences, as the need counts them, from
   [`local_authority_lookup`](areas.md#a-councils-county-partnership-and-police-force-area).
 - A council made of whole areas takes their figures as published. A unitary
   council is a whole upper-tier council, and Buckinghamshire is four whole

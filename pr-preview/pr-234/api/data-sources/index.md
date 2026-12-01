@@ -625,6 +625,27 @@ names its groups' documents, and the release page lists its files.
 
 ---
 
+## ONS police recorded crime
+
+ONS publishes police recorded crime by community safety partnership in its
+[Crime in England and Wales: Police Force Area data tables](https://www.ons.gov.uk/peoplepopulationandcommunity/crimeandjustice/datasets/policeforceareadatatables),
+a new edition each quarter. Its dataset of figures by partnership alone was
+discontinued in October 2024, when they moved here. The ONS website gives
+each page as JSON at the page's address followed by `/data`.
+
+| Item | Value |
+|---|---|
+| Edition read | The first in the dataset page's `datasets` list, which is the latest, such as `…/policeforceareadatatables/yearendingjune2026`. Its own `/data` gives its name, in `description.edition`, and its files, in `downloads` |
+| File read | The edition's `.xlsx` file, at `https://www.ons.gov.uk/file?uri=<edition>/<file>` |
+| Table read | `Table C2`, the number of offences by partnership. `Table C4` gives rates and `Table C5` the year before |
+| Header | The row whose first cell is "Police Force Area code", below the title and notes. Headings hold line breaks and marks such as "(excluding fraud)", which the loader takes out |
+| Columns | The force's code and name, the partnership's code and name, the council's code and name (or "Combined Local Authorities"), then one column per kind of offence |
+| Rows | Each force's total (no partnership code), its partnerships (`E22` and `W14`), and its "Unassigned" offences (no code). The loader keeps the partnerships |
+| Marked rows | A partnership ONS marks with a note, on its force's name, such as "Kent [note 5]". The notes are in the sheet `Notes - CSP`, by number. When a row's note says offences are recorded as "Unassigned", as note 5 does of five Kent partnerships in the year ending June 2026, the loader gives the partnership no figures. The note's number changes between editions. Notes about other things, such as Northumbria's undercount of robbery in the year ending March 2025, have been on a force's total, not its partnerships |
+| Codes | The partnerships' codes match `local_authority_lookup("community_safety_partnership")`: all 314 in the year ending June 2026 |
+
+---
+
 ## Dataset Aliases
 
 Instead of remembering NOMIS dataset IDs like `NM_2002_1`, you can use

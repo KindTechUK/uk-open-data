@@ -33,6 +33,7 @@
 - [Command Line](https://kindtechuk.github.io/uk-open-data/api/cli/index.md)
 - [Transport connectivity](https://kindtechuk.github.io/uk-open-data/api/connectivity/index.md)
 - [Connector for chat assistants](https://kindtechuk.github.io/uk-open-data/api/connector/index.md)
+- [Police recorded crime](https://kindtechuk.github.io/uk-open-data/api/crime/index.md)
 - [Data Sources](https://kindtechuk.github.io/uk-open-data/api/data-sources/index.md)
 - [Datasets](https://kindtechuk.github.io/uk-open-data/api/datasets/index.md)
 - [Education statistics](https://kindtechuk.github.io/uk-open-data/api/education/index.md)

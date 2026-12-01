@@ -127,6 +127,17 @@ from uk_open_data.vaccinations import load_vaccinations
 table = load_vaccinations()  # a row per council, age and vaccine
 ```
 
+### [Police recorded crime](crime.md) — `uk_open_data.crime`
+
+Load the latest year of police recorded crime for every community safety
+partnership in England and Wales, from ONS: the offences of each kind.
+
+```python
+from uk_open_data.crime import load_crime
+
+partnerships = load_crime()  # join on `geography_code`
+```
+
 ### [Council codes and areas](areas.md) — `uk_open_data.areas`
 
 Bring a council code from any year to today's, so figures from sources made in
