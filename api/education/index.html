@@ -1912,8 +1912,9 @@ text.</p>
 </tr>
 </tbody>
 </table>
-<p>The loader fails with a <code>ValueError</code> naming DfE and the data set if the API's
-answers lose a field it reads, or the data set has no published version.
+<p>The loader fails with a <code>ValueError</code> naming DfE and the data set if DfE has no
+data set with that id, if the API's answers lose a field it reads, or if the
+data set has no published version.
 <code>list_datasets()</code> lists it as <code>dfe-education-statistics</code>, and a weekly check
 lists the publications and loads one data set to make sure the API still
 answers.</p>
