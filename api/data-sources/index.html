@@ -1069,6 +1069,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../crime/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Police recorded crime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../areas/" class="md-nav__link">
         
   
@@ -1616,6 +1644,17 @@
     <span class="md-ellipsis">
       
         UKHSA childhood vaccinations (COVER)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ons-police-recorded-crime" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ONS police recorded crime
       
     </span>
   </a>
@@ -2515,6 +2554,17 @@
     <span class="md-ellipsis">
       
         UKHSA childhood vaccinations (COVER)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ons-police-recorded-crime" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ONS police recorded crime
       
     </span>
   </a>
@@ -3696,6 +3746,55 @@ names its groups' documents, and the release page lists its files.</p>
 <tr>
 <td>Markers</td>
 <td><code>[x]</code> not available, <code>[c]</code> confidential, <code>[z]</code> not applicable. A figure corrected after release is text with a note, such as "4,647 [note 25]" for County Durham's 6-in-1 at 24 months in 2025 to 2026. The loader reads it as its number</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="ons-police-recorded-crime">ONS police recorded crime</h2>
+<p>ONS publishes police recorded crime by community safety partnership in its
+<a href="https://www.ons.gov.uk/peoplepopulationandcommunity/crimeandjustice/datasets/policeforceareadatatables">Crime in England and Wales: Police Force Area data tables</a>,
+a new edition each quarter. Its dataset of figures by partnership alone was
+discontinued in October 2024, when they moved here. The ONS website gives
+each page as JSON at the page's address followed by <code>/data</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Edition read</td>
+<td>The first in the dataset page's <code>datasets</code> list, which is the latest, such as <code>…/policeforceareadatatables/yearendingjune2026</code>. Its own <code>/data</code> gives its name, in <code>description.edition</code>, and its files, in <code>downloads</code></td>
+</tr>
+<tr>
+<td>File read</td>
+<td>The edition's <code>.xlsx</code> file, at <code>https://www.ons.gov.uk/file?uri=&lt;edition&gt;/&lt;file&gt;</code></td>
+</tr>
+<tr>
+<td>Table read</td>
+<td><code>Table C2</code>, the number of offences by partnership. <code>Table C4</code> gives rates and <code>Table C5</code> the year before</td>
+</tr>
+<tr>
+<td>Header</td>
+<td>The row whose first cell is "Police Force Area code", below the title and notes. Headings hold line breaks and marks such as "(excluding fraud)", which the loader takes out</td>
+</tr>
+<tr>
+<td>Columns</td>
+<td>The force's code and name, the partnership's code and name, the council's code and name (or "Combined Local Authorities"), then one column per kind of offence</td>
+</tr>
+<tr>
+<td>Rows</td>
+<td>Each force's total (no partnership code), its partnerships (<code>E22</code> and <code>W14</code>), and its "Unassigned" offences (no code). The loader keeps the partnerships</td>
+</tr>
+<tr>
+<td>Marked rows</td>
+<td>A partnership ONS marks with a note, on its force's name, such as "Kent [note 5]". The notes are in the sheet <code>Notes - CSP</code>, by number. When a row's note says offences are recorded as "Unassigned", as note 5 does of five Kent partnerships in the year ending June 2026, the loader gives the partnership no figures. The note's number changes between editions. Notes about other things, such as Northumbria's undercount of robbery in the year ending March 2025, have been on a force's total, not its partnerships</td>
+</tr>
+<tr>
+<td>Codes</td>
+<td>The partnerships' codes match <code>local_authority_lookup("community_safety_partnership")</code>: all 314 in the year ending June 2026</td>
 </tr>
 </tbody>
 </table>

@@ -915,6 +915,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#police-recorded-crime-uk_open_datacrime" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Police recorded crime — uk_open_data.crime
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#council-codes-and-areas-uk_open_dataareas" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1256,6 +1267,34 @@
     
   
     Childhood vaccinations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="crime/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Police recorded crime
   
 
     
@@ -1879,6 +1918,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#police-recorded-crime-uk_open_datacrime" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Police recorded crime — uk_open_data.crime
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#council-codes-and-areas-uk_open_dataareas" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2021,6 +2071,13 @@ months and 5 years, and those vaccinated with each routine vaccine by then.</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">uk_open_data.vaccinations</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_vaccinations</span>
 
 <span class="n">table</span> <span class="o">=</span> <span class="n">load_vaccinations</span><span class="p">()</span>  <span class="c1"># a row per council, age and vaccine</span>
+</code></pre></div>
+<h3 id="police-recorded-crime-uk_open_datacrime"><a href="crime/">Police recorded crime</a> — <code>uk_open_data.crime</code></h3>
+<p>Load the latest year of police recorded crime for every community safety
+partnership in England and Wales, from ONS: the offences of each kind.</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">uk_open_data.crime</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_crime</span>
+
+<span class="n">partnerships</span> <span class="o">=</span> <span class="n">load_crime</span><span class="p">()</span>  <span class="c1"># join on `geography_code`</span>
 </code></pre></div>
 <h3 id="council-codes-and-areas-uk_open_dataareas"><a href="areas/">Council codes and areas</a> — <code>uk_open_data.areas</code></h3>
 <p>Bring a council code from any year to today's, so figures from sources made in
