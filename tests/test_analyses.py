@@ -942,7 +942,7 @@ def test_a_bad_option_says_which_one_by_its_plain_name(world):
     with pytest.raises(AnalysisInputError) as raised:
         world.run(options={"catchment": ["Narnia"]})
     assert raised.value.option == "catchment"
-    assert "These entries in 'Area you serve'" in str(raised.value)
+    assert str(raised.value).startswith("The entry in 'Area you serve' is not one of")
     assert "for example Lewisham" in str(raised.value)
 
 

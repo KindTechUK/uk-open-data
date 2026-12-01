@@ -99,6 +99,21 @@ def test_naming_wales_with_an_england_only_measure_is_an_input_error(
         )
 
 
+def test_naming_a_welsh_council_with_an_england_only_measure_says_why() -> None:
+    with pytest.raises(AnalysisInputError) as raised:
+        run_analysis(
+            "need-reach",
+            COUNCIL_COUNTS,
+            options={"need": STAND_IN, "catchment": ["Cardiff"]},
+        )
+
+    assert raised.value.option == "catchment"
+    assert str(raised.value) == (
+        "The entry in 'Area you serve' is a council in Wales, which the need "
+        "figures do not cover. Leave it out, or name an area in England."
+    )
+
+
 @pytest.mark.parametrize(
     ("analysis_id", "rows", "options"),
     [

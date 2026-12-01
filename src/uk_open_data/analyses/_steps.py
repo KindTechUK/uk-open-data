@@ -32,7 +32,12 @@ from uk_open_data.analyses.sources import (
     POSTCODES_IO,
     ons_postcode_lookup,
 )
-from uk_open_data.areas import CODES_YEAR, code_changes, current_code
+from uk_open_data.areas import (
+    CODES_YEAR,
+    code_changes,
+    current_code,
+    local_authorities,
+)
 from uk_open_data.postcodes import (
     PostcodeTableError,
     lookup_postcodes,
@@ -218,24 +223,50 @@ def where_rows(positions: list[int]) -> str:
     return f"{listed}, counting from the first row of data"
 
 
-def which_entries(positions: list[int], given: int) -> str:
-    """Say which entries of a list a person gave are meant, by their place in it.
+def which_entries(positions: list[int], given: int, one: str, many: str) -> str:
+    """Say which entries of the area served are meant, and what is true of them.
 
-    A place in the list says nothing of what the entry holds, so a message
-    can point at it without repeating what the person wrote. The first entry
-    is number 1.
+    An entry is pointed at by its place in the list, which says nothing of
+    what it holds, so the message never repeats what the person wrote. The
+    first entry is number 1.
+
+    Args:
+        positions: The places in the list of the entries meant.
+        given: How many entries were given.
+        one: What is true of one entry, such as "is not one of the local
+            authorities in the need figures".
+        many: The same, of several, such as "are not local authorities in the
+            need figures".
     """
+    where = f"in {said('catchment')}"
     if given == 1:
-        return "the only one given"
+        return f"The entry {where} {one}."
+    if len(positions) == given:
+        return f"The entries {where} {many}."
+    if len(positions) == 1:
+        return f"Entry number {positions[0]} of the {given} given {where} {one}."
     shown = [str(position) for position in positions[:ROWS_NAMED]]
     more = len(positions) - len(shown)
     if more:
-        listed = f"numbers {', '.join(shown)} and {more} more"
-    elif len(shown) == 1:
-        listed = f"number {shown[0]}"
+        listed = f"{', '.join(shown)} and {more} more"
     else:
-        listed = f"numbers {', '.join(shown[:-1])} and {shown[-1]}"
-    return f"{listed} of the {given} given"
+        listed = f"{', '.join(shown[:-1])} and {shown[-1]}"
+    return f"Entries {listed} of the {given} given {where} {many}."
+
+
+def not_listed(positions: list[int], given: int, places: str) -> str:
+    """Say which entries of the area served are not among the places listed.
+
+    Args:
+        positions: The places in the list of the entries not found.
+        given: How many entries were given.
+        places: The places listed, in the plural, such as "local authorities
+            in the need figures".
+    """
+    entries = which_entries(
+        positions, given, f"is not one of the {places}", f"are not {places}"
+    )
+    return f"{entries} {HOW_TO_NAME_A_PLACE}"
 
 
 def bad_counts(positions: list[int], what: str) -> str:
@@ -344,14 +375,51 @@ def named_areas(
         position for position, key in enumerate(keys, start=1) if key not in by_key
     ]
     if unknown:
-        msg = (
-            f"These entries in {said('catchment')} are not local authorities "
-            f"in the {listed_in}: {which_entries(unknown, len(cleaned))}. "
-            f"{HOW_TO_NAME_A_PLACE}"
-        )
+        msg = _not_found(keys, unknown, nations, listed_in)
         raise AnalysisInputError(msg, option="catchment")
     chosen = sorted({by_key[key] for key in keys})
     return tuple(chosen), ", ".join(names[code] for code in chosen)
+
+
+def _not_found(
+    keys: Sequence[str], unknown: list[int], nations: Sequence[str], listed_in: str
+) -> str:
+    """Say what is wrong with each entry the figures do not list.
+
+    An entry that is a council in a nation the figures do not cover, such as
+    Cardiff with figures for England, is spelt right, so it is given the
+    reason rather than advice on spelling.
+
+    Args:
+        keys: The entries given, as they are matched.
+        unknown: The places in the list of the entries the figures do not list.
+        nations: The nations the figures cover, as letters.
+        listed_in: What the figures are, such as "need figures".
+    """
+    councils = places_by_key(local_authorities())
+    outside = {
+        position: letter
+        for position in unknown
+        if (letter := councils.get(keys[position - 1], "")[:1])
+        and letter not in nations
+    }
+    misspelt = [position for position in unknown if position not in outside]
+    said_wrong = []
+    if outside:
+        elsewhere = nations_label(outside.values(), "or")
+        where = f"in {elsewhere}, which the {listed_in} do not cover"
+        entries = which_entries(
+            list(outside), len(keys), f"is a council {where}", f"are councils {where}"
+        )
+        them = "it" if len(outside) == 1 else "them"
+        said_wrong.append(
+            f"{entries} Leave {them} out, or name an area in "
+            f"{nations_label(nations, 'or')}."
+        )
+    if misspelt:
+        places = f"local authorities in the {listed_in}"
+        said_wrong.append(not_listed(misspelt, len(keys), places))
+    return " ".join(said_wrong)
 
 
 # --- reading the input -----------------------------------------------------

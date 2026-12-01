@@ -493,7 +493,8 @@ def test_a_table_without_counts_is_an_input_error():
 
 def test_scotland_is_not_in_the_census_figures(nomis):
     with pytest.raises(
-        AnalysisInputError, match="not local authorities in the census figures"
+        AnalysisInputError,
+        match="a council in Scotland, which the census figures do not cover",
     ) as caught:
         _run(CLIENTS, options={"catchment": "City of Edinburgh"})
     assert caught.value.option == "catchment"
