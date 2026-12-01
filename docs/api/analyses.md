@@ -154,7 +154,11 @@ When a public data source the analysis needs cannot be reached, the
 `requests.RequestException` is let out. Its text holds the whole web address
 that was asked for, which can hold a postcode, so show a message of your own
 rather than the text. The command line names the site alone, and says
-whether the source could not be reached or answered with an error. An analysis
+whether the source could not be reached or answered with an error. A source of
+need figures that answers that its page or file is not there, as when a
+publisher moves its tables, is different: asking again will not help, so the
+analysis raises an `AnalysisInputError` about `need` that says where the
+figures are published. An analysis
 needs no network when the public figures it uses are kept on your machine:
 [`download_datasets()`](datasets.md#keeping-the-datasets-on-this-machine) keeps
 them all.

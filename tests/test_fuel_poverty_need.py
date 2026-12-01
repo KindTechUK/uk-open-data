@@ -3,10 +3,11 @@
 from unittest import mock
 
 import pytest
+import requests
 from need_fakes import COUNCIL_COUNTS, RUNS, keep_places, serve_gov_uk
 from spreadsheets import ods
 
-from uk_open_data.analyses import run_analysis
+from uk_open_data.analyses import AnalysisInputError, run_analysis
 from uk_open_data.fuel_poverty import api
 
 TABLES_FILE = "https://assets.publishing.service.gov.uk/media/b/fuel-poverty.xlsx"
@@ -120,3 +121,22 @@ def test_a_result_counts_households() -> None:
     assert caveat.startswith("The figures count households, not people")
     assert "modelled estimates" in caveat
     assert "Official Statistics in Development" in caveat
+
+
+def test_a_source_that_has_moved_gives_the_measures_advice(
+    gov_uk: mock.MagicMock,
+) -> None:
+    moved = requests.Response()
+    moved.status_code = 404
+    gov_uk.side_effect = lambda url, **kwargs: moved
+
+    with pytest.raises(AnalysisInputError) as raised:
+        run_analysis("need-reach", COUNCIL_COUNTS, options={"need": NEED})
+
+    assert raised.value.option == "need"
+    assert str(raised.value) == (
+        "The need figures could not be loaded from DESNZ. DESNZ's tables may "
+        "have moved or changed. The edition read is at "
+        "https://www.gov.uk/government/statistics/"
+        "sub-regional-fuel-poverty-data-2026-2024-data."
+    )
