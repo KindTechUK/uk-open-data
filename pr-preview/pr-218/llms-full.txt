@@ -1725,15 +1725,16 @@ in it, so the analyses still compare councils. This was decided in
 what it costs and when to think again.
 
 - Each council takes its share of the area's count by its share of the area's
-  residents at the 2021 Census, from
+  residents at the 2021 Census, in whole people, from
   [`local_authority_lookup`](areas.md#a-councils-county-partnership-and-police-force-area).
-- A council that is a whole area, such as a unitary council for county
-  figures, takes the figure as published.
+- A council made of whole areas takes their figures as published. A unitary
+  council is a whole upper-tier council, and Buckinghamshire is four whole
+  partnerships.
 - The others' figures are estimates. They take the count to be spread like the
   residents, so councils in one county differ only by how many people live
   in them.
-- A council in an area with no figure is left out and named in a warning,
-  never part-counted.
+- A council with any part in an area the figures have no figure for is left
+  out, never part-counted. The warning names the area and the council.
 - The working says how many areas the figures were for and how they were
   shared, and the result cites the lookup.
 
