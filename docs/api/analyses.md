@@ -659,8 +659,9 @@ Sheffield's figures move to today's codes.
 The two vaccination needs count **children** not vaccinated against measles,
 mumps and rubella: those who turned 2 during the year without a first dose,
 or turned 5 without both. They are UKHSA's children who reached the age less
-those vaccinated, so the result says "children not vaccinated" and sets the
-people you helped per 100 of them. They are the latest year UKHSA has
+those vaccinated, so the result says "children without a first MMR dose" or
+"children without both MMR doses", never "not vaccinated" for a child with one
+dose, and sets the people you helped per 100 of them. They are the latest year UKHSA has
 published, April to March, and the result cites it. UKHSA publishes them for
 upper-tier councils, so they are shared out to councils, as below. UKHSA
 counts the City of London in Hackney's figures, the Isles of Scilly in

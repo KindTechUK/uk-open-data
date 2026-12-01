@@ -11,7 +11,7 @@ import pytest
 from need_fakes import COUNCIL_COUNTS, RUNS, area, keep_places, serve_gov_uk
 from spreadsheets import ods
 
-from uk_open_data.analyses import AnalysisResult, run_analysis
+from uk_open_data.analyses import AnalysisInputError, AnalysisResult, run_analysis
 from uk_open_data.vaccinations import api
 
 RELEASE_PATH = "/government/statistics/cover-programme-april-2025-to-march-2026"
@@ -91,17 +91,22 @@ def _table(age: str, vaccines: list[str], figures: list[list[float]]) -> list[An
     return [[f"Children aged {age}"], header, *rows]
 
 
-@pytest.fixture(autouse=True)
-def gov_uk(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Serve UKHSA's statistics, and keep the residents and centres runs need."""
+def _serve(monkeypatch: pytest.MonkeyPatch, at_24_months: str = "MMR1") -> None:
+    """Serve UKHSA's statistics, naming the vaccine at 24 months as given."""
     workbook = ods(
         {
             "T4b_UTLA12m": _table("12 months", ["MenB"], AT_24_MONTHS),
-            "T5b_UTLA24m": _table("24 months", ["MMR1"], AT_24_MONTHS),
+            "T5b_UTLA24m": _table("24 months", [at_24_months], AT_24_MONTHS),
             "T6b_UTLA5y": _table("5 years", ["MMR1", "MMR2"], AT_5_YEARS),
         }
     )
     serve_gov_uk(monkeypatch, PAGES, {RELEASE_FILE: workbook})
+
+
+@pytest.fixture(autouse=True)
+def gov_uk(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Serve UKHSA's statistics, and keep the residents and centres runs need."""
+    _serve(monkeypatch)
     keep_places(
         tuple((code, code, 100000) for code in MORE_COUNCILS),
         tuple((code, 52.6 + i / 100, -1.1) for i, code in enumerate(MORE_COUNCILS)),
@@ -161,7 +166,7 @@ def test_councils_take_their_share_of_upper_tier_figures() -> None:
     }
 
 
-def test_a_result_counts_children_not_vaccinated() -> None:
+def test_a_result_counts_children_without_both_mmr_doses() -> None:
     result = run_analysis(
         "need-reach",
         COUNCIL_COUNTS,
@@ -170,13 +175,13 @@ def test_a_result_counts_children_not_vaccinated() -> None:
 
     counted = result.figure("people_in_need")
     assert counted.label == (
-        "Children not vaccinated in the area you serve (Children without a "
+        "Children without both MMR doses in the area you serve (Children without a "
         "second dose of MMR vaccine by age 5)"
     )
     # Lewisham's 4,200 less 3,500, and Greenwich's 3,600 less 3,000.
     assert counted.value == 1300
     assert result.table("by_local_authority").headings["people_in_need"] == (
-        "Children not vaccinated"
+        "Children without both MMR doses"
     )
     assert any(
         "UKHSA counts the City of London in Hackney's figures, the Isles of "
@@ -186,3 +191,17 @@ def test_a_result_counts_children_not_vaccinated() -> None:
     cited = [source.id for source in result.sources]
     assert "ukhsa-childhood-vaccinations" in cited
     assert "ons-local-authority-lookups" in cited
+
+
+def test_a_renamed_vaccine_says_ukhsa_changed(monkeypatch: pytest.MonkeyPatch) -> None:
+    _serve(monkeypatch, at_24_months="MMR 1")
+
+    with pytest.raises(AnalysisInputError) as caught:
+        run_analysis("need-reach", COUNCIL_COUNTS, options={"need": NEEDS[0]})
+
+    assert str(caught.value) == (
+        "The need figures could not be loaded from UKHSA. UKHSA's statistics "
+        "may have moved or changed. They are listed at https://www.gov.uk/"
+        "government/collections/"
+        "cover-of-vaccination-evaluated-rapidly-cover-programme-statistics."
+    )

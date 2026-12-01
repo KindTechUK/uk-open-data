@@ -115,8 +115,6 @@ def _latest() -> nw.DataFrame:
     year, url = _release()
     content = _http.get(url).content
     councils = [row for sheet in SHEETS for row in _table(content, sheet, year)]
-    if not councils:
-        raise ValueError(_changed("the tables list no council"))
     return nw.from_native(dicts_to_frame(councils), eager_only=True)
 
 
@@ -131,7 +129,7 @@ def _release() -> tuple[str, str]:
     files = [
         url
         for url in _govuk.attachment_urls(release, SPREADSHEET)
-        if DATA_TABLES in url
+        if DATA_TABLES in url.lower()
     ]
     if not files:
         raise ValueError(_changed("the annual release has no file of tables"))
@@ -165,6 +163,8 @@ def _table(content: bytes, sheet: str, year: str) -> list[dict[str, Any]]:
                     "not_vaccinated": _less(reached, vaccinated),
                 }
             )
+    if not councils:
+        raise ValueError(_changed(f"table {sheet} lists no council"))
     return councils
 
 

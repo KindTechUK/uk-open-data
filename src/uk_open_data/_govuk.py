@@ -27,19 +27,6 @@ def content_url(page_url: str) -> str:
     return page_url.replace(_PAGES, _CONTENT, 1)
 
 
-def page(page_url: str) -> dict[str, Any]:
-    """Fetch a gov.uk page as the content API describes it.
-
-    Returns:
-        The page's description, or an empty one when the answer is not one.
-
-    Raises:
-        requests.RequestException: If the page cannot be fetched.
-    """
-    described = _http.get(content_url(page_url)).json()
-    return described if isinstance(described, dict) else {}
-
-
 def latest_release(collection_page: str, group: str) -> dict[str, Any] | None:
     """Fetch the release a gov.uk collection lists first in one of its groups.
 
@@ -72,6 +59,19 @@ def latest_release(collection_page: str, group: str) -> dict[str, Any] | None:
         if (path := paths.get(str(document), "")).startswith(_STATISTICS)
     ]
     return page(urljoin(collection_page, releases[0])) if releases else None
+
+
+def page(page_url: str) -> dict[str, Any]:
+    """Fetch a gov.uk page as the content API describes it.
+
+    Returns:
+        The page's description, or an empty one when the answer is not one.
+
+    Raises:
+        requests.RequestException: If the page cannot be fetched.
+    """
+    described = _http.get(content_url(page_url)).json()
+    return described if isinstance(described, dict) else {}
 
 
 def attachments(described: Mapping[str, Any]) -> list[dict[str, Any]]:

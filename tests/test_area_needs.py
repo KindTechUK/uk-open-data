@@ -42,6 +42,7 @@ DORSET_PARTNERSHIP_FIGURES = (
 BCP, DORSET, HARTLEPOOL = "E06000058", "E06000059", "E06000001"
 CAMBRIDGESHIRE, PETERBOROUGH = "E10000003", "E06000031"
 HACKNEY, CITY_OF_LONDON = "E09000012", "E09000001"
+LEICESTERSHIRE, RUTLAND = "E10000018", "E06000017"
 CAMBRIDGESHIRE_DISTRICTS = [
     "E07000008",  # Cambridge
     "E07000009",  # East Cambridgeshire
@@ -57,6 +58,7 @@ COUNCILS = [
     *CAMBRIDGESHIRE_DISTRICTS,
     HACKNEY,
     CITY_OF_LONDON,
+    RUTLAND,
 ]
 
 
@@ -230,3 +232,32 @@ def test_a_figure_that_includes_another_area_is_shared_with_it(
     # A City of London with a figure of its own takes it, so no one is
     # counted twice.
     assert _need_by_council(listed) == {HACKNEY: 1000, CITY_OF_LONDON: 40}
+
+
+def test_an_area_is_never_given_a_figure_for_an_area_the_lookup_lacks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Leicestershire's figure, which includes Rutland's, under a code the
+    # lookup does not have, and a figure for every other upper-tier council.
+    every_other = {
+        (part.area_code, part.area_name, 100.0)
+        for part in local_authority_lookup("county")
+        if part.area_code.startswith("E")
+        and part.area_code not in (LEICESTERSHIRE, RUTLAND)
+    }
+    unknown = ("E10000099", "Leicestershire, on a code of its own", 500.0)
+    _offer(
+        monkeypatch,
+        "county",
+        tuple(sorted({*every_other, unknown})),
+        included_in=((RUTLAND, unknown[0]),),
+    )
+
+    with pytest.raises(AnalysisInputError) as caught:
+        _run([HARTLEPOOL, RUTLAND], catchment=[RUTLAND])
+
+    # Rutland is left out, never given the whole of Leicestershire's figure.
+    assert str(caught.value).startswith(
+        f"{ORIGIN} has no figures for 2 upper-tier councils: Leicestershire; "
+        "Rutland. So these local authorities are left out of the comparison:"
+    )

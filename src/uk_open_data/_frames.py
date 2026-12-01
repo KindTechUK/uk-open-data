@@ -56,17 +56,6 @@ def dicts_to_frame(rows: list[dict]) -> Any:
     return native_ns.DataFrame(columns)
 
 
-def number_or_none(value: Any) -> float | None:
-    """A spreadsheet cell as a number, or None when it holds no number.
-
-    A cell of text, such as a mark for a figure held back, or one that is
-    empty, is None, never zero. A true or false cell is not a number.
-    """
-    if isinstance(value, int | float) and not isinstance(value, bool):
-        return float(value)
-    return None
-
-
 def marked_number_or_none(value: Any) -> float | None:
     """A spreadsheet cell as a number, reading a number written as text too.
 
@@ -79,6 +68,17 @@ def marked_number_or_none(value: Any) -> float | None:
         return number_or_none(value)
     text = _HEADING_MARK.sub("", value).replace(",", "").strip()
     return float(text) if _NUMBER_TEXT.fullmatch(text) else None
+
+
+def number_or_none(value: Any) -> float | None:
+    """A spreadsheet cell as a number, or None when it holds no number.
+
+    A cell of text, such as a mark for a figure held back, or one that is
+    empty, is None, never zero. A true or false cell is not a number.
+    """
+    if isinstance(value, int | float) and not isinstance(value, bool):
+        return float(value)
+    return None
 
 
 def text_or_blank(value: Any) -> str:
