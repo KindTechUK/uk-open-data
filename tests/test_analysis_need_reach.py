@@ -572,6 +572,9 @@ def test_filters_of_a_table_can_name_another_measure(nomis):
         {"label": "No dataset"},
         {"dataset": "NM_2056_1"},
         {"dataset": "NM_2056_1", "label": "x", "filters": {"geography": "TYPE499"}},
+        # Asking Nomis for some rows only would count only part of the need.
+        {"dataset": "NM_2056_1", "label": "x", "filters": {"recordlimit": 10}},
+        {"dataset": "NM_2056_1", "label": "x", "filters": {"RecordOffset": 25000}},
         {"dataset": "NM_2056_1", "label": "x", "extra": 1},
     ],
 )
