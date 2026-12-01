@@ -495,6 +495,11 @@ def test_built_in_needs_can_be_picked_from_a_list():
             "children_without_mmr2_by_5",
             "Children without a second dose of MMR vaccine by age 5",
         ),
+        ("recorded_crime", "Crimes recorded by the police, excluding fraud"),
+        (
+            "violence_against_the_person",
+            "Violence against the person recorded by the police",
+        ),
     ]
 
 

@@ -17,6 +17,7 @@ from uk_open_data.analyses import (
 from uk_open_data.analyses.access_distance import keep_centres
 from uk_open_data.analyses.need_reach import MEASURES, keep_need_figures
 from uk_open_data.analyses.who_we_miss import keep_residents
+from uk_open_data.areas import local_authority_lookup
 from uk_open_data.postcodes import (
     build_postcode_table,
     install_postcode_table,
@@ -92,6 +93,31 @@ def nomis():
         yield load
 
 
+def _for_areas(
+    by_council: tuple[tuple[str, str, int], ...], area: str
+) -> tuple[tuple[str, str, int], ...]:
+    """The figures given by council, as a need of a bigger area keeps them.
+
+    Each council's figure is added to the area it is in, so a need published
+    for partnerships, say, has figures for the partnerships of these councils.
+    A council the lookup does not hold by today's code, such as Sheffield's
+    code before April 2025, is left out: moving old codes is covered by the
+    needs given by council.
+    """
+    if area == "council":
+        return by_council
+    counts = {code: count for code, _, count in by_council}
+    totals: dict[str, int] = {}
+    names: dict[str, str] = {}
+    for part in local_authority_lookup(area):
+        if part.lad_code in counts:
+            totals[part.area_code] = (
+                totals.get(part.area_code, 0) + counts[part.lad_code]
+            )
+            names[part.area_code] = part.area_name
+    return tuple((code, names[code], total) for code, total in totals.items())
+
+
 def _tables_asked(nomis: mock.Mock) -> list[str]:
     """The Nomis tables asked for, in order."""
     return [call.args[0] for call in nomis.call_args_list]
@@ -100,10 +126,11 @@ def _tables_asked(nomis: mock.Mock) -> list[str]:
 @pytest.fixture
 def kept_figures(postcode_table: None) -> None:
     """Keep invented public figures, so no analysis fetches anything."""
-    for need in MEASURES:
-        # With Sheffield's code before April 2025, as census figures have it, so
-        # moving it to today's code, and citing how, is covered too.
-        keep_need_figures(need, (*fakes.NEED, ("E08000019", "Sheffield", 500)), NOTE)
+    # With Sheffield's code before April 2025, as census figures have it, so
+    # moving it to today's code, and citing how, is covered too.
+    by_council = (*fakes.NEED, ("E08000019", "Sheffield", 500))
+    for need, measure in MEASURES.items():
+        keep_need_figures(need, _for_areas(by_council, measure.area), NOTE)
     keep_residents("ethnic_group", fakes.RESIDENTS, NOTE)
     keep_residents("sex", SEX_RESIDENTS, NOTE)
     keep_centres(CENTRES, NOTE)

@@ -27,6 +27,7 @@ from uk_open_data.areas._ingestion import (
     newest_lookups,
 )
 from uk_open_data.connectivity import download_connectivity, load_connectivity
+from uk_open_data.crime import api as crime_api
 from uk_open_data.education import list_publications, load_education
 from uk_open_data.fuel_poverty import api as fuel_poverty_api
 from uk_open_data.homelessness import api as homelessness_api
@@ -137,6 +138,17 @@ def _vaccinations() -> list[int | None]:
     ]
 
 
+def _crime() -> list[int | None]:
+    """How many partnerships have each kind of offence, None for one none has.
+
+    The loader refuses a table without the offences the needs read, so one
+    fetch checks both. ONS limits how often it is asked, so it is fetched once.
+    """
+    table = nw.from_native(crime_api.load_crime(), eager_only=True)
+    offences = table.columns[table.columns.index("year") + 1 :]
+    return [table[column].count() or None for column in offences]
+
+
 def _council_codes() -> list[str]:
     """ONS's newest council codes, which the shipped table must hold."""
     if not code_history_answers():
@@ -210,6 +222,7 @@ PROBES: dict[str, Callable[[], Any]] = {
     "dfe-education-statistics": _education,
     "dwp-children-low-income": _low_income,
     "ukhsa-childhood-vaccinations": _vaccinations,
+    "ons-police-recorded-crime": _crime,
 }
 
 

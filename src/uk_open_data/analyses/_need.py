@@ -3,8 +3,10 @@
 A need measure says where its figures come from, which nations they cover and
 what they count. The built-in measures come from Nomis, from MHCLG's
 homelessness tables, from DESNZ's fuel poverty statistics, from DWP's
-children in low income families and from UKHSA's childhood vaccinations, whose
-figures for upper-tier councils are shared out to councils. Figures are held
+children in low income families, from UKHSA's childhood vaccinations, whose
+figures for upper-tier councils are shared out to councils, and from ONS's
+police recorded crime, whose figures for community safety partnerships are
+shared out the same way. Figures are held
 in memory once fetched, and can be kept as a file on this machine. The helpers
 here also choose the local authorities an analysis compares and put them in
 bands by need.
@@ -34,6 +36,7 @@ from uk_open_data.analyses._answers import (
     CHILDREN_WITHOUT_MMR2,
     HOUSEHOLDS_IN_NEED,
     IN_NEED,
+    OFFENCES_RECORDED,
     NeedWords,
     names,
 )
@@ -59,6 +62,7 @@ from uk_open_data.analyses.sources import (
     KEPT_COPY_USED,
     MHCLG_HOMELESSNESS,
     ONS_LOCAL_AUTHORITY_LOOKUPS,
+    ONS_POLICE_RECORDED_CRIME,
     UKHSA_CHILDHOOD_VACCINATIONS,
     kept_copy,
     nomis_table,
@@ -72,6 +76,7 @@ from uk_open_data.areas import (
     retired,
     todays_codes,
 )
+from uk_open_data.crime import api as crime
 from uk_open_data.fuel_poverty import api as fuel_poverty
 from uk_open_data.homelessness import api as homelessness
 from uk_open_data.low_income import api as low_income
@@ -459,6 +464,58 @@ def _not_vaccinated(
     )
 
 
+_OFFENCES = (
+    "The figures count offences the police recorded in one year, not people "
+    "or victims: one person can be the victim of many offences, and many "
+    "offences have no one victim. An offence is counted where it was "
+    "recorded, not where its victim lives, and forces record crime in "
+    "different ways. Fraud is not included. Offences the police could not "
+    "place in a partnership, which ONS lists as 'Unassigned', are left out, "
+    "so some forces' partnerships are undercounted, and a partnership whose "
+    "figures ONS marks as incomplete is left out and named. ONS publishes "
+    "the figures for community safety partnerships, most of them one council; "
+    "a partnership of several councils is shared out among them by their "
+    "residents at the 2021 Census. Setting the people you help, or what you "
+    "provide, against offences shows where you do more or less between "
+    "places, not a share of anyone."
+)
+
+
+def _offences(measure_id: str, label: str, column: str) -> Measure:
+    """Describe the offences of one kind the police recorded as a need.
+
+    ONS publishes them for community safety partnerships, so they are shared
+    out to councils.
+
+    Args:
+        measure_id: The name the need option takes.
+        label: What is counted, in a few words.
+        column: The column of :func:`uk_open_data.crime.load_crime` it reads.
+    """
+    return council_measure(
+        measure_id=measure_id,
+        label=label,
+        source=ONS_POLICE_RECORDED_CRIME,
+        load=crime.load_crime,
+        column=column,
+        period="year",
+        origin="ONS",
+        nations=("E", "W"),
+        reason=(
+            "Police forces record the crimes reported to them by the Home "
+            "Office Counting Rules, and ONS publishes the count for every "
+            "community safety partnership each quarter."
+        ),
+        caveat=_OFFENCES,
+        advice=(
+            "ONS's tables may have moved or changed. They are listed at "
+            f"{crime.DATASET_PAGE}."
+        ),
+        words=OFFENCES_RECORDED,
+        area="community_safety_partnership",
+    )
+
+
 MEASURES = {
     measure.id: measure
     for measure in (
@@ -577,6 +634,16 @@ MEASURES = {
             "5 years",
             "who turned 5 during the year without both doses",
             CHILDREN_WITHOUT_MMR2,
+        ),
+        _offences(
+            "recorded_crime",
+            "Crimes recorded by the police, excluding fraud",
+            "total_recorded_crime",
+        ),
+        _offences(
+            "violence_against_the_person",
+            "Violence against the person recorded by the police",
+            "violence_against_the_person",
         ),
     )
 }
@@ -805,7 +872,8 @@ def _shared_to_councils(figures: Figures, measure: Measure) -> tuple[Figures, _S
     """Share figures for bigger areas out to the councils in them, by residents.
 
     Each council takes the figure of each area it lies in, times its share of
-    that area's residents at the 2021 Census, in whole people. An area the
+    that area's residents at the 2021 Census, rounded to a whole number of
+    what the need counts, such as people or offences. An area the
     source counts in another's figures (:attr:`Measure.included_in`), with no
     figure of its own, shares that figure as if the two were one area. A
     council made of whole areas takes their figures as published. A council
@@ -931,7 +999,8 @@ def _note_shared(trail: Trail, measure: Measure, shared: _Shared) -> None:
                 f"The need figures are for {plural(shared.areas, one)}. Each "
                 f"council took its share of the figure for each {one} it lies "
                 f"in, by its share of that {one}'s residents at the 2021 "
-                f"Census, in whole people.{included}{published}{estimated}"
+                f"Census, in whole {measure.words.unit}."
+                f"{included}{published}{estimated}"
             ),
         )
     )
@@ -1231,8 +1300,8 @@ def keep_need_figures(
 ) -> Path:
     """Keep a need's figures on this machine, so the analysis does not fetch them.
 
-    The analysis reads the copy instead of asking Nomis, MHCLG, DESNZ, DWP or
-    UKHSA, so a server or a demonstration works without the network. The copy
+    The analysis reads the copy instead of asking Nomis, MHCLG, DESNZ, DWP,
+    UKHSA or ONS, so a server or a demonstration works without the network. The copy
     lives in the data folder (see :func:`uk_open_data.postcodes.offline.data_dir`).
 
     Args:
@@ -1277,9 +1346,9 @@ def download_need_figures(need: str = "unemployed") -> Path:
 
     The figures come from where the need says: Nomis for the census needs,
     MHCLG for the homelessness ones, DESNZ for fuel poverty, DWP for the low
-    income ones and UKHSA for the vaccination ones. Run this once when a
-    server is built, and again when new figures are published. Only public
-    figures are fetched.
+    income ones, UKHSA for the vaccination ones and ONS for the crime ones.
+    Run this once when a server is built, and again when new figures are
+    published. Only public figures are fetched.
 
     Args:
         need: One of the needs the analysis has built in, such as ``unemployed``.
@@ -1316,6 +1385,7 @@ def clear_need_cache() -> None:
     fuel_poverty.clear_cache()
     low_income.clear_cache()
     vaccinations.clear_cache()
+    crime.clear_cache()
 
 
 # --- the area compared -----------------------------------------------------

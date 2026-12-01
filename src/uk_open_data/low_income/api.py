@@ -147,14 +147,9 @@ def _read_councils(content: bytes) -> Any:
 def _table(content: bytes, sheet: str) -> list[dict[str, Any]]:
     """Read the rows of one table, below its header."""
     try:
-        return read_spreadsheet_rows(content, sheet, _is_header)
+        return read_spreadsheet_rows(content, sheet, NAME)
     except ValueError as error:
         raise ValueError(_changed(f"table {sheet} could not be found")) from error
-
-
-def _is_header(cells: list[Any]) -> bool:
-    """Whether a row is a table's header, whatever note its first cell has."""
-    return bool(cells) and plain_heading(text_or_blank(cells[0])) == NAME
 
 
 def _by_year(rows: list[dict[str, Any]], start: str) -> dict[str, str]:

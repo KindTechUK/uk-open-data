@@ -35,6 +35,7 @@ from uk_open_data.analyses.sources import (
     NIMDM_2017,
     ONS_CODE_HISTORY,
     ONS_LOCAL_AUTHORITY_LOOKUPS,
+    ONS_POLICE_RECORDED_CRIME,
     POSTCODES_IO,
     SIMD_2020,
     UK_COMPOSITE_IMD,
@@ -304,6 +305,16 @@ DATASETS = (
         ("E",),
         _NEED,
         downloads=_kept_for_analyses(UKHSA_CHILDHOOD_VACCINATIONS),
+    ),
+    # Published for community safety partnerships. The needs share the
+    # figures out to councils.
+    Dataset(
+        ONS_POLICE_RECORDED_CRIME,
+        "people",
+        "Community safety partnerships (2025)",
+        ENGLAND_AND_WALES,
+        _NEED,
+        downloads=_kept_for_analyses(ONS_POLICE_RECORDED_CRIME),
     ),
     Dataset(
         _BY_ETHNIC_GROUP,

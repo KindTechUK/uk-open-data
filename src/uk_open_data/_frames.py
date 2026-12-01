@@ -122,7 +122,8 @@ def read_spreadsheet_rows(
     Uses ``python-calamine`` (one fast reader for both formats). ``header_row``
     is the 0-based index of the header line, or, for a sheet whose title runs
     to a varying number of lines, the text in the first cell of the header
-    line or a test that is true of the header line's cells. Rows above it are
+    line, marks such as "[note 2]" aside, or a test that is true of the header
+    line's cells. Rows above it are
     ignored. Header cells are stringified and stripped; fully empty rows are
     dropped.
 
@@ -164,8 +165,13 @@ def read_spreadsheet_rows(
 
 
 def _first_cell_is(first_cell: str) -> Callable[[list[Any]], bool]:
-    """A test that is true of a row whose first cell is ``first_cell``."""
-    return lambda row: bool(row) and str(row[0]).strip() == first_cell
+    """A test that is true of a row whose first cell is ``first_cell``.
+
+    Marks such as "[note 2]" are set aside on both sides, so a header is found
+    when a publisher adds or renumbers a note on it.
+    """
+    wanted = plain_heading(first_cell)
+    return lambda row: bool(row) and plain_heading(str(row[0])) == wanted
 
 
 def _first_row(
