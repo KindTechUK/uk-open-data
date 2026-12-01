@@ -138,6 +138,21 @@ def test_a_council_named_with_the_word_council_is_found(catchment: str) -> None:
     assert area(result) == "Lewisham"
 
 
+def test_a_council_the_figures_do_not_list_is_not_called_misspelt() -> None:
+    with pytest.raises(AnalysisInputError) as raised:
+        run_analysis(
+            "need-reach",
+            COUNCIL_COUNTS,
+            options={"need": STAND_IN, "catchment": ["Birmingham"]},
+        )
+
+    assert raised.value.option == "catchment"
+    assert str(raised.value) == (
+        "The entry in 'Area you serve' is a council with no figure in the need "
+        "figures. Leave it out."
+    )
+
+
 def test_london_is_not_the_city_of_london(monkeypatch: pytest.MonkeyPatch) -> None:
     city = ("E09000001", "City of London", 50.0)
     measure = replace(
