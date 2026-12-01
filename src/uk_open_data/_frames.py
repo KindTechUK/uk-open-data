@@ -100,8 +100,16 @@ def plain_heading(heading: str) -> str:
 
 
 def csv_to_frame(text: str) -> Any:
-    """Parse CSV text into a native DataFrame using the available backend."""
-    return get_native_namespace().read_csv(StringIO(text))
+    """Parse CSV text into a native DataFrame using the available backend.
+
+    Each column's type is set from all its rows. Polars would otherwise look
+    at the first 100 only, and fail on a long table whose later rows hold a
+    decimal or text, such as a whole Nomis table.
+    """
+    native_ns = get_native_namespace()
+    if native_ns.__name__ == "polars":
+        return native_ns.read_csv(StringIO(text), infer_schema_length=None)
+    return native_ns.read_csv(StringIO(text))
 
 
 def read_spreadsheet_rows(

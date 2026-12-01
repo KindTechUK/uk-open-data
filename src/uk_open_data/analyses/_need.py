@@ -98,7 +98,15 @@ NEED_BANDS = (
     "Fourth fifth",
     "Highest fifth",
 )
-RESERVED_FILTERS = ("geography", "geography_type", "select")
+# Filters a custom need cannot set: the analysis chooses the places and the
+# columns, and reads every row, so no need is counted in part.
+RESERVED_FILTERS = (
+    "geography",
+    "geography_type",
+    "select",
+    "recordlimit",
+    "recordoffset",
+)
 # The Nomis code for a count, as opposed to a percentage.
 COUNT_MEASURE = 20100
 NEED_FOLDER = "need"
