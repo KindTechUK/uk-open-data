@@ -6,8 +6,8 @@ the checks a person should do. Results hold totals only, never rows.
 
     >>> from uk_open_data.analyses import list_analyses, run_analysis
     >>> [analysis.id for analysis in list_analyses()]
-    ['reach-deprivation', 'need-reach', 'who-we-miss', 'provision-gap',
-     'access-distance']
+    ['reach-deprivation', 'reach-connectivity', 'need-reach', 'who-we-miss',
+     'provision-gap', 'access-distance']
     >>> result = run_analysis(
     ...     "reach-deprivation",
     ...     clients,
@@ -21,6 +21,7 @@ from uk_open_data._caches import clear_caches
 from uk_open_data.analyses import access_distance as _access_distance
 from uk_open_data.analyses import need_reach as _need_reach
 from uk_open_data.analyses import provision_gap as _provision_gap
+from uk_open_data.analyses import reach_connectivity as _reach_connectivity
 from uk_open_data.analyses import reach_deprivation as _reach_deprivation
 from uk_open_data.analyses import who_we_miss as _who_we_miss
 from uk_open_data.analyses._model import (
@@ -60,6 +61,7 @@ from uk_open_data.analyses.maps import load_map_boundaries, render_map
 # Analyses are listed in this order.
 for _analysis in (
     _reach_deprivation.ANALYSIS,
+    _reach_connectivity.ANALYSIS,
     _need_reach.ANALYSIS,
     _who_we_miss.ANALYSIS,
     _provision_gap.ANALYSIS,

@@ -288,6 +288,7 @@ def test_amount_roles_are_marked_in_every_analysis():
     }
     assert amounts == {
         "reach-deprivation": ["count"],
+        "reach-connectivity": ["count"],
         "need-reach": ["count"],
         "who-we-miss": ["count"],
         "provision-gap": ["volume"],

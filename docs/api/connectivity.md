@@ -35,6 +35,13 @@ Each other column is one score, named mode first, then purpose:
 `residential` is travel to other homes, to see people. DfT's notes say to
 compare a score with the same score elsewhere, and not one mode with another.
 
+## In the analyses
+
+[Reach against connectivity](analyses.md#reach-against-connectivity) ranks
+every neighbourhood by one way of travelling's overall score, cuts them into
+fifths, and sets the people a charity reaches in the least-connected fifth
+against the residents there.
+
 ## Keeping the scores on this machine
 
 The published file is 68 MB, so fetching it on every run is slow. Keep the
@@ -48,6 +55,9 @@ download_connectivity()
 
 From then on `load_connectivity()` reads the copy, from the data folder beside
 the postcode table (see [Postcodes](postcodes.md)), and uses no network.
+`connectivity_path()` says where the copy is, or `None` when there is none, and
+`kept_connectivity_note()` gives the note it was kept with, such as when it was
+fetched, so a result can cite it.
 
 ## What is left out
 

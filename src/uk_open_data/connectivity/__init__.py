@@ -6,6 +6,16 @@ easily people in each neighbourhood of England and Wales can reach the places
 they need, by walking, cycling, public transport and driving.
 """
 
-from .api import download_connectivity, load_connectivity
+from .api import (
+    connectivity_path,
+    download_connectivity,
+    kept_connectivity_note,
+    load_connectivity,
+)
 
-__all__ = ["download_connectivity", "load_connectivity"]
+__all__ = [
+    "connectivity_path",
+    "download_connectivity",
+    "kept_connectivity_note",
+    "load_connectivity",
+]

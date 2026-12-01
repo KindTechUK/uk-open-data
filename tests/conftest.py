@@ -8,7 +8,7 @@ import pytest
 import requests
 
 from uk_open_data import _http
-from uk_open_data.analyses import _deprivation, clear_caches
+from uk_open_data.analyses import _deprivation, clear_caches, reach_connectivity
 from uk_open_data.connector import analyses, maps, places
 from uk_open_data.postcodes import build_postcode_table, install_postcode_table, offline
 
@@ -63,6 +63,14 @@ def england(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(_deprivation, "load_imd", fakes.load_imd)
     yield
     places.clear_cache()
+
+
+@pytest.fixture
+def connectivity(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Replace the connectivity scores with fourteen invented neighbourhoods."""
+    monkeypatch.setattr(
+        reach_connectivity, "load_connectivity", fakes.connectivity_frame
+    )
 
 
 @pytest.fixture

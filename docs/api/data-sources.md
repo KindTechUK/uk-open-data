@@ -779,7 +779,7 @@ from uk_open_data.analyses import list_datasets
 
 for dataset in list_datasets():
     print(dataset.source.id, dataset.topic, dataset.nations, dataset.used_by)
-# iod-2025 people ('E',) ('reach-deprivation',)
+# iod-2025 people ('E',) ('reach-deprivation', 'reach-connectivity')
 # nomis-nm_2124_1 business-and-economy ('E', 'W') ('need-reach', ...)
 # ...
 ```

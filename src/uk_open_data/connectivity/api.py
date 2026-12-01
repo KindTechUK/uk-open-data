@@ -60,12 +60,15 @@ _SCORE = re.compile(r"(?P<purpose>.+?)\s*\((?P<mode>[^()]+)\)")
 # The scores read in this session, by where they came from. It holds one
 # table: reading from somewhere new replaces it.
 _CACHE: dict[str, nw.DataFrame] = {}
+# The note each kept copy read in this session was kept with, by its key.
+_NOTES: dict[str, str] = {}
 
 
 @_caches.register
 def _clear_cache() -> None:
     """Forget the scores read in this process, so they are read again."""
     _CACHE.clear()
+    _NOTES.clear()
 
 
 def load_connectivity() -> Any:
@@ -89,15 +92,38 @@ def load_connectivity() -> Any:
             reads, or the kept copy cannot be read.
         requests.RequestException: If the file cannot be fetched.
     """
-    path = kept_file(CONNECTIVITY_FOLDER, KEPT_NAME)
-    kept = path.is_file()
-    key = kept_key(path) if kept else CONNECTIVITY_2025_URL
+    path = connectivity_path()
+    key = CONNECTIVITY_2025_URL if path is None else kept_key(path)
     if key not in _CACHE:
-        native = _read_kept() if kept else _fetch()
+        native = _fetch() if path is None else _read_kept(key)
         _CACHE.clear()
         _CACHE[key] = nw.from_native(native, eager_only=True)
     # A copy, so a caller that changes its table does not change the next one.
     return _CACHE[key].clone().to_native()
+
+
+def connectivity_path() -> Path | None:
+    """Return where the scores are kept on this machine, or None when they are not."""
+    path = kept_file(CONNECTIVITY_FOLDER, KEPT_NAME)
+    return path if path.is_file() else None
+
+
+def kept_connectivity_note() -> str | None:
+    """Return the note the kept copy of the scores was kept with, or None.
+
+    The copy is read, as :func:`load_connectivity` reads it, unless it was
+    read already in this session.
+
+    Raises:
+        ValueError: If the kept copy cannot be read.
+    """
+    path = connectivity_path()
+    if path is None:
+        return None
+    key = kept_key(path)
+    if key not in _NOTES:
+        load_connectivity()
+    return _NOTES.get(key)
 
 
 def download_connectivity() -> Path:
@@ -173,8 +199,11 @@ def _changed(what: str) -> str:
     )
 
 
-def _read_kept() -> Any:
-    """Read the kept copy of the scores as a DataFrame.
+def _read_kept(key: str) -> Any:
+    """Read the kept copy of the scores as a DataFrame, and keep its note.
+
+    Args:
+        key: The copy's key, as :func:`kept_key` names it.
 
     Raises:
         ValueError: If the kept file does not hold the scores.
@@ -187,4 +216,5 @@ def _read_kept() -> Any:
             "again with uk_open_data.connectivity.download_connectivity()."
         )
         raise ValueError(msg)
+    _NOTES[key] = str((kept or {}).get("note") or "")
     return get_native_namespace().DataFrame(columns)

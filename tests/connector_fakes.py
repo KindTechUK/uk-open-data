@@ -190,6 +190,49 @@ def wales_frame() -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+# Invented connectivity scores for the fourteen neighbourhoods above, by public
+# transport and on foot: (LSOA code, public transport, walking). Ranked across
+# both nations, the three lowest of each make its least-connected fifth: two in
+# Lewisham and one in Denbighshire by public transport, and one each in
+# Lewisham, Bristol and Cardiff on foot.
+CONNECTIVITY = (
+    ("E01000001", 10.0, 50.0),
+    ("E01000002", 12.0, 52.0),
+    ("E01000003", 40.0, 5.0),
+    ("E01000004", 80.0, 60.0),
+    ("E01000005", 20.0, 30.0),
+    ("E01000006", 55.0, 35.0),
+    ("E01000007", 45.0, 40.0),
+    ("E01000008", 60.0, 45.0),
+    ("E01000009", 65.0, 8.0),
+    ("E01000010", 30.0, 20.0),
+    ("W01000240", 5.0, 70.0),
+    ("W01000241", 25.0, 75.0),
+    ("W01001741", 50.0, 80.0),
+    ("W01001742", 90.0, 9.0),
+)
+
+
+def connectivity_frame(scores: tuple = CONNECTIVITY) -> pd.DataFrame:
+    """The connectivity scores in the shape ``load_connectivity`` returns.
+
+    Cycling, driving and every way together score as public transport does.
+    """
+    return pd.DataFrame(
+        [
+            {
+                "geography_code": code,
+                "walking_overall": walking,
+                "cycling_overall": public,
+                "public_transport_overall": public,
+                "driving_overall": public,
+                "all_modes_overall": public,
+            }
+            for code, public, walking in scores
+        ]
+    )
+
+
 def load_imd(nation: str = "UK", year: int | None = None) -> pd.DataFrame:
     """Stand in for ``load_imd``: the small Wales for Wales, else the small England."""
     return wales_frame() if nation == "Wales" else england_frame()
