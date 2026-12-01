@@ -5,10 +5,14 @@ backend the user has installed. These helpers centralise backend detection and
 construction so the ``ons`` and ``postcodes`` modules don't each reimplement it.
 """
 
+import re
 from collections.abc import Callable
 from importlib import import_module
 from io import BytesIO, StringIO
 from typing import Any
+
+# A mark in a heading, such as "[note 3]", "[p]", "(%)" or "(provisional)".
+_HEADING_MARK = re.compile(r"\[[^\]]*\]|\([^)]*\)")
 
 
 def get_native_namespace() -> Any:
@@ -66,6 +70,16 @@ def text_or_blank(value: Any) -> str:
     An empty cell is "", never the text "None".
     """
     return "" if value is None else str(value).strip()
+
+
+def plain_heading(heading: str) -> str:
+    """A column heading without its line breaks and its marks.
+
+    Publishers add marks to headings, such as "[note 3]", "[p]" for
+    provisional or "(%)", and renumber or change them between releases. Taking
+    them out lets a loader find a column by its words alone.
+    """
+    return " ".join(_HEADING_MARK.sub("", heading).split())
 
 
 def csv_to_frame(text: str) -> Any:

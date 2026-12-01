@@ -29,7 +29,12 @@ from typing import Any
 import narwhals.stable.v2 as nw
 
 from uk_open_data import _caches, _govuk, _http
-from uk_open_data._frames import dicts_to_frame, number_or_none, read_spreadsheet_rows
+from uk_open_data._frames import (
+    dicts_to_frame,
+    number_or_none,
+    plain_heading,
+    read_spreadsheet_rows,
+)
 
 LIVE_TABLES_PAGE = (
     "https://www.gov.uk/government/statistical-data-sets/live-tables-on-homelessness"
@@ -73,7 +78,6 @@ COUNTS = {
 # Councils' codes: unitary authorities, districts, metropolitan districts and
 # London boroughs. Rows for England and its regions are left out.
 COUNCILS = ("E06", "E07", "E08", "E09")
-_NOTE = re.compile(r"\[note \d+\]")
 
 
 def load_homelessness() -> Any:
@@ -177,7 +181,7 @@ def _table_column(
         rows = read_spreadsheet_rows(content, sheet, HEADER)
     except ValueError as error:
         raise ValueError(_changed(f"table {sheet} could not be found")) from error
-    headings = {_plain(name): name for name in rows[0]} if rows else {}
+    headings = {plain_heading(name): name for name in rows[0]} if rows else {}
     if NAME not in headings or heading not in headings:
         raise ValueError(_changed(f"table {sheet} has no column '{heading}'"))
     councils = [
@@ -192,11 +196,6 @@ def _table_column(
     if not councils:
         raise ValueError(_changed(f"table {sheet} lists no council"))
     return councils
-
-
-def _plain(heading: str) -> str:
-    """A heading without its line breaks and note marks."""
-    return " ".join(_NOTE.sub("", heading).split())
 
 
 def _changed(what: str) -> str:
