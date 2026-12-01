@@ -82,7 +82,8 @@ CARDIFF = [
     "Cardiff",
     3600.0,
     1100.0,
-    30.0,
+    # A figure revised after release is text with a mark.
+    "1,030 [r]",
 ]
 MEDWAY = [
     "E23000032",
@@ -105,7 +106,8 @@ NEWCASTLE = [
     "Newcastle upon Tyne",
     2800.0,
     900.0,
-    40.0,
+    # A force moved offences out between years: no count.
+    -3.0,
 ]
 ROWS = [FORCE_TOTAL, LEWISHAM, UNASSIGNED, CARDIFF, MEDWAY, NEWCASTLE]
 # The notes, as ONS words them: note 5 says Medway's offences are recorded as
@@ -114,7 +116,12 @@ NOTES = [
     ["CSP notes"],
     ["Note number", "Note text"],
     [1.0, "Caution must be taken when interpreting small numbers of offences."],
-    [4.0, "Northumbria has an undercount of robbery offences by 24%."],
+    [
+        4.0,
+        "Northumbria is improving how it records where crimes happen, so more "
+        "crime records than usual have an 'unassigned' CSP. Its overall crime "
+        "figures remain accurate.",
+    ],
     [
         5.0,
         "Due to ongoing IT issues, crime data for Medway are recorded under an "
@@ -147,7 +154,7 @@ def _serve(
     pages = {
         DATASET_JSON: {"datasets": editions},
         EDITION_JSON: {
-            "description": {"edition": "year ending June 2026"},
+            "description": {"edition": "Year ending June 2026"},
             "downloads": downloads,
         },
     }
@@ -180,21 +187,20 @@ def test_each_partnership_has_its_offences(monkeypatch: pytest.MonkeyPatch) -> N
         1000.0,
         150.0,
     )
-    assert rows["W14000015"][4:] == (3600.0, 1100.0, 30.0)
+    assert rows["W14000015"][4:] == (3600.0, 1100.0, 1030.0)
     # A partnership whose offences ONS notes are recorded as "Unassigned" has
     # no figures, not its few.
     medway = table.filter(nw.col("geography_code") == "E22000143")
     assert medway["police_force_area"].to_list() == ["Kent"]
     assert medway["total_recorded_crime"].is_null().to_list() == [True]
     assert medway["violence_against_the_person"].is_null().to_list() == [True]
-    # A note about something else leaves the figures as they are.
-    assert rows["E22000185"][2:] == (
-        "Northumbria",
-        "year ending June 2026",
-        2800.0,
-        900.0,
-        40.0,
-    )
+    # A note about something else, even one about unassigned offences,
+    # leaves the figures as they are. A negative count is no count.
+    newcastle = table.filter(nw.col("geography_code") == "E22000185")
+    assert newcastle["police_force_area"].to_list() == ["Northumbria"]
+    assert newcastle["total_recorded_crime"].to_list() == [2800.0]
+    assert newcastle["violence_against_the_person"].to_list() == [900.0]
+    assert newcastle["robbery"].is_null().to_list() == [True]
 
 
 def test_the_latest_edition_is_found_from_the_dataset_page(
@@ -221,6 +227,14 @@ def test_the_latest_edition_is_found_from_the_dataset_page(
             _workbook(sheet="Table C3"), EDITIONS, DOWNLOADS, id="no table C2"
         ),
         pytest.param(_workbook(notes="Notes"), EDITIONS, DOWNLOADS, id="no notes"),
+        pytest.param(
+            _workbook(
+                [*HEADER[:7], "Total recorded crime (including fraud)", *HEADER[7:]]
+            ),
+            EDITIONS,
+            DOWNLOADS,
+            id="two totals",
+        ),
         pytest.param(
             _workbook([*HEADER[:7], "Violence", *HEADER[8:]]),
             EDITIONS,

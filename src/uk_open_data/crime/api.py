@@ -37,6 +37,7 @@ import narwhals.stable.v2 as nw
 from uk_open_data import _caches, _govuk, _http
 from uk_open_data._frames import (
     dicts_to_frame,
+    marked_number_or_none,
     number_or_none,
     plain_heading,
     read_spreadsheet_rows,
@@ -60,12 +61,16 @@ NAME = "Community Safety Partnership name"
 BEFORE_OFFENCES = "Local Authority name"
 # The offences the needs read, so a table that loses one has changed.
 NEEDED = ("total_recorded_crime", "violence_against_the_person")
+# The columns every partnership has before its offences.
+FIXED = ("geography_code", "geography_name", "police_force_area", "year")
 # The notes on the table by partnership. A partnership marked with a note
-# that says its offences are recorded as "Unassigned" has none of its own.
+# that says its offences are "recorded under an unassigned" group, as ONS
+# words it, has none of its own. Other notes mention "unassigned" offences
+# without taking a partnership's away.
 NOTES = "Notes - CSP"
 NOTE_NUMBER = "Note number"
 NOTE_TEXT = "Note text"
-UNASSIGNED = "unassigned"
+UNASSIGNED = "recorded under an unassigned"
 # Partnerships' codes in England and Wales. Each force's total, and its
 # "Unassigned" row, have none.
 PARTNERSHIPS = ("E22", "W14")
@@ -124,7 +129,10 @@ def _latest_file() -> tuple[str, str]:
     if not isinstance(uri, str):
         raise ValueError(_changed(f"{DATASET_PAGE} lists no edition"))
     edition = _json(f"{ONS_WEBSITE}{uri}")
-    year = str(edition.get("description", {}).get("edition") or "")
+    description = edition.get("description")
+    named = description.get("edition") if isinstance(description, dict) else None
+    # As a sentence says it: "year ending June 2026".
+    year = str(named or "")[:1].lower() + str(named or "")[1:]
     files = (
         str(download.get("file"))
         for download in _govuk.listed(edition, "downloads")
@@ -149,17 +157,13 @@ def _read_partnerships(content: bytes, year: str) -> list[dict[str, Any]]:
         rows = read_spreadsheet_rows(content, SHEET, HEADER)
     except ValueError as error:
         raise ValueError(_changed(f"'{SHEET}' could not be found")) from error
-    headings = {
-        plain_heading(heading): heading for heading in (rows[0] if rows else {})
-    }
+    header = list(rows[0]) if rows else []
+    plain = [plain_heading(heading) for heading in header]
+    headings = dict(zip(plain, header, strict=True))
     for heading in (FORCE, CODE, NAME, BEFORE_OFFENCES):
         if heading not in headings:
             raise ValueError(_changed(f"'{SHEET}' has no column '{heading}'"))
-    plain = list(headings)
-    offences = {
-        _column(heading): headings[heading]
-        for heading in plain[plain.index(BEFORE_OFFENCES) + 1 :]
-    }
+    offences = _offences(plain, header)
     lost = [column for column in NEEDED if column not in offences]
     if lost:
         raise ValueError(_changed(f"'{SHEET}' has no column for {', '.join(lost)}"))
@@ -196,7 +200,7 @@ def _partnership(
         "police_force_area": _unmarked(force),
         "year": year,
     } | {
-        column: None if noted else number_or_none(row[heading])
+        column: None if noted else _count(row[heading])
         for column, heading in offences.items()
     }
 
@@ -206,13 +210,42 @@ def _unmarked(text: str) -> str:
     return " ".join(_MARK.sub("", text).split())
 
 
+def _offences(plain: list[str], header: list[str]) -> dict[str, str]:
+    """Each offence's column, and its heading as the table gives it.
+
+    Raises:
+        ValueError: If two offences would share a column, or one would have
+            none, such as when ONS adds a total that includes fraud beside
+            the one that leaves it out.
+    """
+    start = plain.index(BEFORE_OFFENCES) + 1
+    columns = [_column(heading) for heading in plain[start:]]
+    if len(set(columns)) < len(columns) or "" in columns or set(columns) & set(FIXED):
+        msg = f"'{SHEET}' has offences whose columns cannot be told apart"
+        raise ValueError(_changed(msg))
+    return dict(zip(columns, header[start:], strict=True))
+
+
+def _count(cell: Any) -> float | None:
+    """A cell as a count of offences, or None where it holds none.
+
+    A figure written as text with a mark, such as "1,234 [r]", is read as its
+    number. ONS notes that a partnership can have a negative number, when a
+    force moves or cancels offences between years. That is no count, so it is
+    missing too.
+    """
+    count = marked_number_or_none(cell)
+    return None if count is None or count < 0 else count
+
+
 def _unassigned_notes(content: bytes) -> set[str]:
     """The marks of the notes that say offences are recorded as "Unassigned".
 
     In the year ending June 2026, note 5 says the offences of five Kent
-    partnerships are recorded under "Unassigned Kent", so this gives
+    partnerships "are recorded under an unassigned CSP group", so this gives
     "[note 5]". A note about something else, such as an undercount of one
-    kind of offence, takes no partnership's figures away.
+    kind of offence, or more offences than usual left unassigned, takes no
+    partnership's figures away.
     """
     try:
         rows = read_spreadsheet_rows(content, NOTES, NOTE_NUMBER)

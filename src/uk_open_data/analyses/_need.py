@@ -3,8 +3,10 @@
 A need measure says where its figures come from, which nations they cover and
 what they count. The built-in measures come from Nomis, from MHCLG's
 homelessness tables, from DESNZ's fuel poverty statistics, from DWP's
-children in low income families and from UKHSA's childhood vaccinations, whose
-figures for upper-tier councils are shared out to councils. Figures are held
+children in low income families, from UKHSA's childhood vaccinations, whose
+figures for upper-tier councils are shared out to councils, and from ONS's
+police recorded crime, whose figures for community safety partnerships are
+shared out the same way. Figures are held
 in memory once fetched, and can be kept as a file on this machine. The helpers
 here also choose the local authorities an analysis compares and put them in
 bands by need.
@@ -500,9 +502,9 @@ def _offences(measure_id: str, label: str, column: str) -> Measure:
         origin="ONS",
         nations=("E", "W"),
         reason=(
-            "Police forces record every crime reported to them, and ONS "
-            "publishes the count for every community safety partnership each "
-            "quarter."
+            "Police forces record the crimes reported to them by the Home "
+            "Office Counting Rules, and ONS publishes the count for every "
+            "community safety partnership each quarter."
         ),
         caveat=_OFFENCES,
         advice=(
@@ -1298,8 +1300,8 @@ def keep_need_figures(
 ) -> Path:
     """Keep a need's figures on this machine, so the analysis does not fetch them.
 
-    The analysis reads the copy instead of asking Nomis, MHCLG, DESNZ, DWP or
-    UKHSA, so a server or a demonstration works without the network. The copy
+    The analysis reads the copy instead of asking Nomis, MHCLG, DESNZ, DWP,
+    UKHSA or ONS, so a server or a demonstration works without the network. The copy
     lives in the data folder (see :func:`uk_open_data.postcodes.offline.data_dir`).
 
     Args:
@@ -1344,9 +1346,9 @@ def download_need_figures(need: str = "unemployed") -> Path:
 
     The figures come from where the need says: Nomis for the census needs,
     MHCLG for the homelessness ones, DESNZ for fuel poverty, DWP for the low
-    income ones and UKHSA for the vaccination ones. Run this once when a
-    server is built, and again when new figures are published. Only public
-    figures are fetched.
+    income ones, UKHSA for the vaccination ones and ONS for the crime ones.
+    Run this once when a server is built, and again when new figures are
+    published. Only public figures are fetched.
 
     Args:
         need: One of the needs the analysis has built in, such as ``unemployed``.

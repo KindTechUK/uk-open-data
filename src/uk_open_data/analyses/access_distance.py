@@ -703,8 +703,8 @@ def _answer(
     shown = values(figures)
     who = measure.words.noun
     first = (
-        f"Counting each {measure.words.one} at the centre of their local "
-        f"authority, {who} "
+        f"Counting each {measure.words.one} at the centre of "
+        f"{measure.words.their} local authority, {who} "
         f"are {number(shown['average_distance_km'])} km from your nearest site "
         f"on average, and {_share_within(shown)} are within {within:g} km of one."
     )

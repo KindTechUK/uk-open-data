@@ -46,8 +46,9 @@ different ways, so a difference between forces may be one of recording.
   as "Unassigned"**, such as "Kent [note 5]", has missing figures (null),
   never the published number. In the year ending June 2026, ONS says so of
   five Kent partnerships (Dartford and Gravesham, Maidstone, Medway, Tonbridge
-  and Malling, and Tunbridge Wells), whose published figures are a few dozen
-  offences each. The loader reads the notes from the "Notes - CSP" sheet, so
+  and Malling, and Tunbridge Wells). Their published figures are partial:
+  Medway shows 96 offences for the year, and Dartford and Gravesham 11,165,
+  where it showed over 19,000 a year before. The loader reads the notes from the "Notes - CSP" sheet, so
   a note about anything else, such as an undercount of one kind of offence,
   leaves a partnership's figures as they are.
 

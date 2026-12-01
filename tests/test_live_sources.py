@@ -141,15 +141,12 @@ def _vaccinations() -> list[int | None]:
 def _crime() -> list[int | None]:
     """How many partnerships have each kind of offence, None for one none has.
 
-    Both needs' figures are kept too, so an offence renamed is caught.
+    The loader refuses a table without the offences the needs read, so one
+    fetch checks both. ONS limits how often it is asked, so it is fetched once.
     """
     table = nw.from_native(crime_api.load_crime(), eager_only=True)
     offences = table.columns[table.columns.index("year") + 1 :]
-    return [
-        *(table[column].count() or None for column in offences),
-        *_kept(download_need_figures("recorded_crime"), "figures"),
-        *_kept(download_need_figures("violence_against_the_person"), "figures"),
-    ]
+    return [table[column].count() or None for column in offences]
 
 
 def _council_codes() -> list[str]:

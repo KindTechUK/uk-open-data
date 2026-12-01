@@ -41,6 +41,11 @@ class NeedWords:
     # of them: "people" and "person".
     unit: str = "people"
     one: str = "person"
+    # How a sentence says what is counted is in a place: "who live in", or
+    # "that are in" for offences, and whose place it is: "their" or "its".
+    who: str = "who"
+    live_in: str = "live in"
+    their: str = "their"
     # Whether the measure counts everyone, so it is not a need at all.
     everyone: bool = False
     # Headings for the columns about need, where the shared ones do not fit.
@@ -51,13 +56,15 @@ class NeedWords:
         return dict(self.column_headings)
 
 
-def _counted_in(noun: str, unit: str, one: str) -> NeedWords:
+def _counted_in(noun: str, unit: str, one: str, *, people: bool = True) -> NeedWords:
     """The words for a need counted in something other than people.
 
     Args:
         noun: What is counted, such as "households in need".
         unit: What one count is in, such as "households".
         one: One of them, such as "household".
+        people: Whether what is counted lives somewhere, as households and
+            children do. Offences do not: they are in a place.
     """
     counted = sentence_case(noun)
     return NeedWords(
@@ -68,6 +75,9 @@ def _counted_in(noun: str, unit: str, one: str) -> NeedWords:
         counted=counted,
         unit=unit,
         one=one,
+        who="who" if people else "that",
+        live_in="live in" if people else "are in",
+        their="their" if people else "its",
         column_headings=(
             ("people_in_need", counted),
             ("people_per_100_in_need", f"Your people per 100 {noun}"),
@@ -120,7 +130,9 @@ CHILDREN_WITHOUT_MMR2 = _counted_in(
 )
 # A need counted in offences, from police recorded crime. Offences are not
 # people: one person can be the victim of many.
-OFFENCES_RECORDED = _counted_in("offences recorded", "offences", "offence")
+OFFENCES_RECORDED = _counted_in(
+    "offences recorded", "offences", "offence", people=False
+)
 
 
 def shown_first(figures: Sequence[Figure], wanted: Sequence[str]) -> tuple[str, ...]:

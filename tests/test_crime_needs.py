@@ -198,6 +198,12 @@ def test_a_result_counts_offences_not_people() -> None:
         "Offences recorded"
     )
     assert any("not people or victims" in caveat for caveat in result.caveats)
+    # Offences are in places; they do not live there. Your people do.
+    assert "offences recorded live" not in result.answer
+    assert "of your people live there." in result.answer
+    assert result.figure("share_of_need_in_high_need_areas").label == (
+        "Share of offences recorded that are in high-need local authorities"
+    )
     cited = [source.id for source in result.sources]
     assert "ons-police-recorded-crime" in cited
     assert "ons-local-authority-lookups" in cited

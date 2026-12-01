@@ -847,7 +847,15 @@ def _by_rate(words: NeedWords) -> tuple[str, str]:
 
 def _caveats(words: NeedWords) -> tuple[str, ...]:
     """What the figures cannot say, in the words that fit the measure."""
-    return CAVEATS_FOR_RESIDENTS if words.everyone else CAVEATS
+    if words.everyone:
+        return CAVEATS_FOR_RESIDENTS
+    if words.unit == "people":
+        return CAVEATS
+    return (
+        *CAVEATS[:-1],
+        f"Reach sets the people you helped against {words.people}. Read it as "
+        "more or less reach between places, not as a share of them.",
+    )
 
 
 def _map_spec(by_rate: bool, words: NeedWords, rows: list[_Row]) -> MapSpec:
@@ -957,7 +965,7 @@ def _figures(
         _share_in_high_need(rows, high, words, privacy.threshold),
         Figure(
             "share_of_need_in_high_need_areas",
-            f"Share of {words.noun} who live in {words.places}",
+            f"Share of {words.noun} {words.who} {words.live_in} {words.places}",
             percent(sum(need[i] for i in high), sum(need)),
             "percent",
             note="The comparison for the share of your people.",
@@ -1013,14 +1021,17 @@ def _answer(
         return _answer_for_one_place(overall, words.per) + left_out
     places = high_need_places(shown["high_need_areas"], words.high)
     ours = shown["share_of_people_in_high_need_areas"]
+    # "do" stands for "live in" there. A need that is in a place, not living
+    # there, such as offences, says what your people do in full.
+    do = "do" if words.live_in == "live in" else "live there"
     if ours is None:
         # The rate across the area is not hidden, so it carries the answer.
         mine = (
-            f"the share of your people who do is {HIDDEN}. Across the area you "
+            f"the share of your people who {do} is {HIDDEN}. Across the area you "
             f"reached {number(overall)} people per 100 {words.per}."
         )
     else:
-        mine = f"{number(ours)}% of your people do."
+        mine = f"{number(ours)}% of your people {do}."
     first = look_first(priority, LOWEST, "people_per_100_in_need", overall, words.high)
     opening = (
         f"In the {shown['areas_compared']} local authorities where most of your "
@@ -1030,7 +1041,7 @@ def _answer(
     )
     return (
         f"{opening}{number(shown['share_of_need_in_high_need_areas'])}% of "
-        f"{words.people} live in {places}, and {mine}{first}{left_out}"
+        f"{words.people} {words.live_in} {places}, and {mine}{first}{left_out}"
     )
 
 

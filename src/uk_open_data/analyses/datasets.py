@@ -311,7 +311,7 @@ DATASETS = (
     Dataset(
         ONS_POLICE_RECORDED_CRIME,
         "people",
-        "Community safety partnerships",
+        "Community safety partnerships (2025)",
         ENGLAND_AND_WALES,
         _NEED,
         downloads=_kept_for_analyses(ONS_POLICE_RECORDED_CRIME),

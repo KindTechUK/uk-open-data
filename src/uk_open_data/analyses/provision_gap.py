@@ -827,7 +827,8 @@ def _figures(
         ),
         Figure(
             "share_of_need_in_high_need_areas",
-            f"Share of {words.noun} who live in those local authorities",
+            f"Share of {words.noun} {words.who} {words.live_in} those local "
+            "authorities",
             percent(sum(need[i] for i in high), sum(need)),
             "percent",
             note="Compare this with the share of your provision.",
@@ -853,7 +854,7 @@ def _answer(figures: list[Figure], priority: Table, measure: Measure) -> str:
     )
     return (
         f"{number(shown['share_of_need_in_high_need_areas'])}% of {words.people} "
-        f"live in {places}, and "
+        f"{words.live_in} {places}, and "
         f"{number(shown['share_of_provision_in_high_need_areas'])}% of your "
         f"provision is there.{first}"
     )
