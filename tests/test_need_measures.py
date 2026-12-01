@@ -1,6 +1,7 @@
 """Need measures that come from outside Nomis and cover only some nations."""
 
 import json
+from dataclasses import replace
 
 import pytest
 from need_fakes import area
@@ -99,18 +100,76 @@ def test_naming_wales_with_an_england_only_measure_is_an_input_error(
         )
 
 
-def test_naming_a_welsh_council_with_an_england_only_measure_says_why() -> None:
+@pytest.mark.parametrize(
+    ("catchment", "nation"),
+    [
+        ("Cardiff", "Wales"),
+        ("Rhondda Cynon Taf County Borough Council", "Wales"),
+        ("Aberdeen City Council", "Scotland"),
+    ],
+)
+def test_naming_a_council_outside_an_england_only_measure_says_why(
+    catchment: str, nation: str
+) -> None:
     with pytest.raises(AnalysisInputError) as raised:
         run_analysis(
             "need-reach",
             COUNCIL_COUNTS,
-            options={"need": STAND_IN, "catchment": ["Cardiff"]},
+            options={"need": STAND_IN, "catchment": [catchment]},
         )
 
     assert raised.value.option == "catchment"
     assert str(raised.value) == (
-        "The entry in 'Area you serve' is a council in Wales, which the need "
+        f"The entry in 'Area you serve' is a council in {nation}, which the need "
         "figures do not cover. Leave it out, or name an area in England."
+    )
+
+
+@pytest.mark.parametrize(
+    "catchment", ["Lewisham Council", "London Borough of Lewisham"]
+)
+def test_a_council_named_with_the_word_council_is_found(catchment: str) -> None:
+    result = run_analysis(
+        "need-reach",
+        COUNCIL_COUNTS,
+        options={"need": STAND_IN, "catchment": [catchment]},
+    )
+
+    assert area(result) == "Lewisham"
+
+
+def test_london_is_not_the_city_of_london(monkeypatch: pytest.MonkeyPatch) -> None:
+    city = ("E09000001", "City of London", 50.0)
+    measure = replace(
+        _need.MEASURES[STAND_IN], fetch=lambda: _need.Figures((*FIGURES, city))
+    )
+    monkeypatch.setitem(_need.MEASURES, STAND_IN, measure)
+    keep_need_figures("residents", (*RESIDENTS, (*city[:2], 8600)), NOTE)
+
+    with pytest.raises(AnalysisInputError) as raised:
+        run_analysis(
+            "need-reach",
+            COUNCIL_COUNTS,
+            options={"need": STAND_IN, "catchment": ["London"]},
+        )
+
+    assert str(raised.value).startswith(
+        "The entry in 'Area you serve' is not one of the local authorities in the "
+        "need figures."
+    )
+
+
+def test_naming_scotland_is_an_input_error() -> None:
+    with pytest.raises(AnalysisInputError) as raised:
+        run_analysis(
+            "need-reach",
+            COUNCIL_COUNTS,
+            options={"need": STAND_IN, "catchment": "Scotland"},
+        )
+
+    assert raised.value.option == "catchment"
+    assert str(raised.value) == (
+        "The need figures do not cover Scotland. Name an area in England."
     )
 
 

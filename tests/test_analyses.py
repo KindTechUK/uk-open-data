@@ -603,6 +603,17 @@ def test_unknown_catchment_is_rejected(world):
     assert "Narnia" not in str(caught.value)
 
 
+def test_a_scottish_council_is_not_called_misspelt(world):
+    with pytest.raises(AnalysisInputError) as caught:
+        world.run(options={"catchment": "City of Edinburgh"})
+    assert caught.value.option == "catchment"
+    assert str(caught.value) == (
+        "The entry in 'Area you serve' is a council in Scotland, which the 2025 "
+        "indices of deprivation do not cover. Leave it out, or name an area in "
+        "England or Wales."
+    )
+
+
 def test_whole_of_england_has_no_map(world):
     result = world.run(options={"catchment": "England"})
     assert result.map is None

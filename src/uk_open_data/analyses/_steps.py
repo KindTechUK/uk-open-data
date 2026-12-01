@@ -7,6 +7,7 @@ them keeps or reports a value from the data.
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -14,7 +15,7 @@ from typing import Any
 
 import narwhals as nw
 
-from uk_open_data._nations import nations_label
+from uk_open_data._nations import NATIONS, nations_label
 from uk_open_data.analyses._answers import sentence_case
 from uk_open_data.analyses._inputs import is_blank, tidy_postcode, to_count
 from uk_open_data.analyses._labels import LABELS, said
@@ -54,11 +55,21 @@ EVERYWHERE = "England and Wales"
 # The first letter of a local authority code in each country.
 COUNTRIES = {"england": "E", "wales": "W"}
 ENGLAND_AND_WALES = tuple(COUNTRIES.values())
-# The whole areas a person can name, and the nations each holds.
+# The whole areas a person can name, and the nations each holds. Scotland and
+# Northern Ireland are here so that naming one is told they are not covered.
 _WHOLE_AREAS = {
-    **{name: (letter,) for name, letter in COUNTRIES.items()},
+    **{name.casefold(): (letter,) for letter, name in NATIONS.items()},
     EVERYWHERE.casefold(): ENGLAND_AND_WALES,
 }
+# Words that do not tell one council from another, such as "council" or "the".
+# "City of London" keeps its words, or "London" would find it. A name that ends
+# in "City", such as ONS's "Aberdeen City", loses it, as "Aberdeen City
+# Council" does.
+_NAME_NOISE = re.compile(
+    r"\b(?:(?:london |royal |metropolitan |county )?borough(?: council)?(?: of)?"
+    r"|(?:city|county|district) council|council|(?:city|county) of(?! london\b)"
+    r"|city$|the)\b"
+)
 
 # A latitude and a longitude, in degrees.
 Position = tuple[float, float]
@@ -125,15 +136,20 @@ LOCAL_AUTHORITY = Level("LAD", "local authority", "local authorities")
 def place_key(place: Any) -> str:
     """What a local authority name or code given is matched on.
 
-    Case and runs of spaces do not count, and a council code from any year
-    stands for today's, which the analyses compare places in.
+    Case, punctuation and words that do not tell councils apart do not count,
+    so "Cardiff Council" finds Cardiff. A council code from any year stands
+    for today's, which the analyses compare places in.
     """
-    return current_code(" ".join(str(place).split()).upper()).casefold()
+    return name_key(current_code(str(place)))
 
 
-def places_by_key(
-    names: Mapping[str, str], key: Callable[[str], str] = place_key
-) -> dict[str, str]:
+def name_key(name: str) -> str:
+    """Reduce a council or area name to the words that identify it."""
+    plain = re.sub(r"[^a-z0-9 ]", " ", name.casefold().replace("&", " and "))
+    return " ".join(_NAME_NOISE.sub(" ", " ".join(plain.split())).split())
+
+
+def places_by_key(names: Mapping[str, str]) -> dict[str, str]:
     """Each local authority's code, by the keys its code and its name give.
 
     A council's older codes and older names find it too, so Allerdale finds
@@ -141,15 +157,14 @@ def places_by_key(
 
     Args:
         names: Code to name, for every local authority the figures list.
-        key: What a name or code is matched on.
     """
     by_key = {
-        key(given): code for code, name in names.items() for given in (code, name)
+        place_key(given): code for code, name in names.items() for given in (code, name)
     }
     for change in code_changes():
         today = current_code(change.old_code)
         if today in names:
-            by_key.setdefault(key(change.old_name), today)
+            by_key.setdefault(place_key(change.old_name), today)
     return by_key
 
 
@@ -346,6 +361,27 @@ def named_areas(
         AnalysisInputError: If the option has the wrong shape, names a nation
             the figures do not cover, or names a place the figures do not list.
     """
+    entries = catchment_entries(wanted, "'England', 'Wales' or 'England and Wales'")
+    whole = whole_area(entries, nations, listed_in)
+    if whole is not None:
+        codes = sorted(code for code in names if code[:1] in whole)
+        return tuple(codes), nations_label(whole)
+    places = f"local authorities in the {listed_in}"
+    chosen = sorted(matched_codes(entries, names, nations, listed_in, places))
+    return tuple(chosen), ", ".join(names[code] for code in chosen)
+
+
+def catchment_entries(wanted: Any, wholes: str) -> list[str]:
+    """The entries of the 'catchment' option, each stripped.
+
+    Args:
+        wanted: The option as given.
+        wholes: The whole areas it may name, for the message, such as
+            "'England' or 'Wales'".
+
+    Raises:
+        AnalysisInputError: If it is not a name or code, or a list of them.
+    """
     items = [wanted] if isinstance(wanted, str) else wanted
     if (
         not isinstance(items, list | tuple)
@@ -354,35 +390,76 @@ def named_areas(
     ):
         msg = (
             f"{said('catchment')} must be a local authority name or code, a "
-            "list of them, or 'England', 'Wales' or 'England and Wales'."
+            f"list of them, or {wholes}."
         )
         raise AnalysisInputError(msg, option="catchment")
-    cleaned = [item.strip() for item in items]
-    whole = _WHOLE_AREAS.get(cleaned[0].casefold()) if len(cleaned) == 1 else None
-    if whole is not None:
-        missing = [nation for nation in whole if nation not in nations]
-        if missing:
-            msg = (
-                f"The {listed_in} do not cover {nations_label(missing, 'or')}. "
-                f"Name an area in {nations_label(nations, 'or')}."
-            )
-            raise AnalysisInputError(msg, option="catchment")
-        codes = sorted(code for code in names if code[:1] in whole)
-        return tuple(codes), nations_label(whole)
+    return [item.strip() for item in items]
+
+
+def nations_named_by(text: str) -> tuple[str, ...] | None:
+    """The nations a whole area's name holds, or None if it names none.
+
+    For example ("E", "W") for "England and Wales", or ("S",) for "Scotland".
+    """
+    return _WHOLE_AREAS.get(text.strip().casefold())
+
+
+def whole_area(
+    entries: Sequence[str], nations: Sequence[str], listed_in: str
+) -> tuple[str, ...] | None:
+    """The nations of the whole area the entries name, or None if they name none.
+
+    Raises:
+        AnalysisInputError: If the figures do not cover one of those nations.
+    """
+    whole = nations_named_by(entries[0]) if len(entries) == 1 else None
+    missing = [nation for nation in whole or () if nation not in nations]
+    if missing:
+        msg = (
+            f"The {listed_in} do not cover {nations_label(missing, 'or')}. "
+            f"Name an area in {nations_label(nations, 'or')}."
+        )
+        raise AnalysisInputError(msg, option="catchment")
+    return whole
+
+
+def matched_codes(
+    entries: Sequence[str],
+    names: Mapping[str, str],
+    nations: Sequence[str],
+    listed_in: str,
+    places: str,
+) -> list[str]:
+    """Each entry's local authority code, in the order given, without repeats.
+
+    Args:
+        entries: The entries of the area served.
+        names: Code to name, for every local authority the figures list.
+        nations: The nations the figures cover, as letters.
+        listed_in: What the figures are, such as "need figures".
+        places: The places the figures list, in the plural, such as "local
+            authorities in the need figures".
+
+    Raises:
+        AnalysisInputError: Saying what is wrong with each entry not listed.
+    """
     by_key = places_by_key(names)
-    keys = [place_key(item) for item in cleaned]
+    keys = [place_key(entry) for entry in entries]
     unknown = [
         position for position, key in enumerate(keys, start=1) if key not in by_key
     ]
     if unknown:
-        msg = _not_found(keys, unknown, nations, listed_in)
+        msg = _not_found(keys, unknown, nations, listed_in, places)
         raise AnalysisInputError(msg, option="catchment")
-    chosen = sorted({by_key[key] for key in keys})
-    return tuple(chosen), ", ".join(names[code] for code in chosen)
+    return list(dict.fromkeys(by_key[key] for key in keys))
 
 
 def _not_found(
-    keys: Sequence[str], unknown: list[int], nations: Sequence[str], listed_in: str
+    keys: Sequence[str],
+    unknown: list[int],
+    nations: Sequence[str],
+    listed_in: str,
+    places: str,
 ) -> str:
     """Say what is wrong with each entry the figures do not list.
 
@@ -395,6 +472,8 @@ def _not_found(
         unknown: The places in the list of the entries the figures do not list.
         nations: The nations the figures cover, as letters.
         listed_in: What the figures are, such as "need figures".
+        places: The places the figures list, in the plural, such as "local
+            authorities in the need figures".
     """
     councils = places_by_key(local_authorities())
     outside = {
@@ -417,7 +496,6 @@ def _not_found(
             f"{nations_label(nations, 'or')}."
         )
     if misspelt:
-        places = f"local authorities in the {listed_in}"
         said_wrong.append(not_listed(misspelt, len(keys), places))
     return " ".join(said_wrong)
 

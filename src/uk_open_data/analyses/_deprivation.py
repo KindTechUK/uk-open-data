@@ -7,7 +7,6 @@ Everything that differs between the nations' indices is said here, once.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from functools import lru_cache
@@ -15,9 +14,15 @@ from typing import Any
 
 import narwhals as nw
 
-from uk_open_data._nations import ADJECTIVES, NATIONS, nation_of, nations_label
+from uk_open_data._nations import ADJECTIVES, NATIONS, nations_label
 from uk_open_data.analyses._inputs import is_blank
 from uk_open_data.analyses._model import Source
+from uk_open_data.analyses._steps import (
+    name_key,
+    nations_named_by,
+    place_key,
+    places_by_key,
+)
 from uk_open_data.analyses.sources import (
     IOD_2025,
     WALES_RESIDENTS,
@@ -142,12 +147,6 @@ WELSH_AUTHORITIES = (
     "Vale of Glamorgan",
     "Wrexham",
 )
-# Words that do not tell one council from another, such as "council" or "the".
-_NAME_NOISE = re.compile(
-    r"\b(?:(?:london |royal |metropolitan )?borough(?: council)?(?: of)?"
-    r"|(?:city|county|district) council|council|(?:city|county) of|the)\b"
-)
-_AREA_CODE = re.compile(r"^[A-Z]\d{8}$")
 _COLUMNS = (
     "geography_code",
     "geography_name",
@@ -229,12 +228,6 @@ def todays_council(code: str, name: str) -> tuple[str, str]:
     return today, local_authorities().get(today, name)
 
 
-def name_key(name: str) -> str:
-    """Reduce a council or area name to the words that identify it."""
-    plain = re.sub(r"[^a-z0-9 ]", " ", name.casefold().replace("&", " and "))
-    return " ".join(_NAME_NOISE.sub(" ", " ".join(plain.split())).split())
-
-
 _WELSH_KEYS = tuple(name_key(name) for name in WELSH_AUTHORITIES)
 
 
@@ -247,22 +240,15 @@ def names_welsh_authority(text: str) -> bool:
 def nations_named(places: Iterable[str]) -> set[str]:
     """The nations a list of places names, as letters.
 
-    A nation's name, an area code and the name of a Welsh local authority each
-    say which nation they are in. Any other name is taken to be in England,
-    where most local authorities are.
+    A whole area's name, such as "England and Wales", and a council's name or
+    code from any year each say which nations they are in, such as S for City
+    of Edinburgh. Anything else, such as a name spelt wrong, says nothing.
     """
+    councils = places_by_key(local_authorities())
     nations: set[str] = set()
     for place in places:
-        text = place.strip()
-        named = next(
-            (i for i in INDICES.values() if i.name.casefold() == text.casefold()), None
-        )
-        if named is not None:
-            nations.add(named.nation)
-        elif _AREA_CODE.match(text.upper()) and nation_of(text) is not None:
-            nations.add(str(nation_of(text)))
-        elif names_welsh_authority(text):
-            nations.add(WALES.nation)
-        elif text:
-            nations.add(ENGLAND.nation)
+        if (whole := nations_named_by(place)) is not None:
+            nations.update(whole)
+        elif (code := councils.get(place_key(place))) is not None:
+            nations.add(code[:1])
     return nations

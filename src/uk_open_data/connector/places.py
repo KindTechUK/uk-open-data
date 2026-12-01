@@ -34,10 +34,10 @@ from uk_open_data.analyses._deprivation import (
     Index,
     KeptIndexError,
     load_index,
-    name_key,
     names_welsh_authority,
     todays_council,
 )
+from uk_open_data.analyses._steps import name_key
 from uk_open_data.analyses.sources import POSTCODES_IO, ons_postcode_lookup
 from uk_open_data.areas import current_code, retired
 from uk_open_data.connector.privacy import ensure_totals_only, looks_like_postcode
