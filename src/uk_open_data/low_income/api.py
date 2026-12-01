@@ -35,6 +35,7 @@ from uk_open_data import _caches, _govuk, _http
 from uk_open_data._frames import (
     dicts_to_frame,
     number_or_none,
+    plain_heading,
     read_spreadsheet_rows,
     text_or_blank,
 )
@@ -74,8 +75,6 @@ COUNCILS = ("E06", "E07", "E08", "E09", "W06", "S12", "N09")
 # DWP names a Welsh council in English and in Welsh, as "Cardiff / Caerdydd".
 # The English name is kept, as ONS gives it, so a name matches other sources.
 WELSH_NAME = " / "
-# A mark in a heading, such as "[note 3]", "[p]", "(%)" or "(provisional)".
-_MARK = re.compile(r"\[[^\]]*\]|\([^)]*\)")
 
 
 def load_low_income() -> Any:
@@ -181,7 +180,7 @@ def _table(content: bytes, sheet: str) -> list[dict[str, Any]]:
 
 def _is_header(cells: list[Any]) -> bool:
     """Whether a row is a table's header, whatever note its first cell has."""
-    return bool(cells) and _plain(text_or_blank(cells[0])) == NAME
+    return bool(cells) and plain_heading(text_or_blank(cells[0])) == NAME
 
 
 def _by_year(rows: list[dict[str, Any]], start: str) -> dict[str, str]:
@@ -192,7 +191,7 @@ def _by_year(rows: list[dict[str, Any]], start: str) -> dict[str, str]:
     return {
         match[0]: heading
         for heading in (rows[0] if rows else {})
-        if (plain := _plain(heading)).startswith(start)
+        if (plain := plain_heading(heading)).startswith(start)
         and (match := _YEAR.search(plain))
     }
 
@@ -207,7 +206,9 @@ def _figures(
     are there: the header row was found by the name, and the year by the
     count.
     """
-    headings = {_plain(heading): heading for heading in (rows[0] if rows else {})}
+    headings = {
+        plain_heading(heading): heading for heading in (rows[0] if rows else {})
+    }
     shares = _by_year(rows, SHARE)
     if CODE not in headings:
         raise ValueError(_changed(f"table {sheet} has no column '{CODE}'"))
@@ -228,11 +229,6 @@ def _figures(
     if not councils:
         raise ValueError(_changed(f"table {sheet} lists no council"))
     return councils
-
-
-def _plain(heading: str) -> str:
-    """A heading without its line breaks and its marks, such as "[note 2]"."""
-    return " ".join(_MARK.sub("", heading).split())
 
 
 def _percent(fraction: float | None) -> float | None:
