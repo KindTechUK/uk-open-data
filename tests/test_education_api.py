@@ -6,6 +6,7 @@ from unittest import mock
 
 import narwhals as nw
 import pytest
+import requests
 
 from uk_open_data.education import list_data_sets, list_publications, load_education
 
@@ -398,3 +399,16 @@ def test_an_unknown_level_or_indicator_names_what_is_offered(
     with pytest.raises(ValueError, match=re.escape(offered)):
         load_education(PERSISTENT_ABSENCE, **asked)
     assert _queries(get) == []
+
+
+def test_an_unknown_data_set_is_named_not_a_bare_404(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    missing = mock.MagicMock(status_code=404)
+    missing.raise_for_status.side_effect = requests.HTTPError("404 Client Error")
+    monkeypatch.setattr(
+        "uk_open_data._http.requests.get", mock.MagicMock(return_value=missing)
+    )
+
+    with pytest.raises(ValueError, match="DfE's data set not-an-id could not be found"):
+        load_education("not-an-id")
