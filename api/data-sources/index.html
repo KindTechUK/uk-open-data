@@ -1013,6 +1013,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../low-income/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Children in low income families
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../areas/" class="md-nav__link">
         
   
@@ -1541,6 +1569,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#dwp-children-in-low-income-families" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DWP children in low income families
+      
+    </span>
+  </a>
   
 </li>
       
@@ -2418,6 +2457,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#dwp-children-in-low-income-families" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DWP children in low income families
+      
+    </span>
+  </a>
   
 </li>
       
@@ -3487,6 +3537,66 @@ names always come from the same version. A version that does not exist is a
 answers 429 when it is asked too often, and the package then waits and asks
 again, as it does for every source.</p>
 <p><strong>Licensing:</strong> Open Government Licence v3.0, unless a data set says otherwise.</p>
+<hr />
+<h2 id="dwp-children-in-low-income-families">DWP children in low income families</h2>
+<p>DWP publishes the
+<a href="https://www.gov.uk/government/collections/children-in-low-income-families-local-area-statistics">children in low income families: local area statistics</a>
+once a year, as one spreadsheet on a new release page each time, with no API
+of its own. The gov.uk content API lists the collection:
+<code>https://www.gov.uk/api/content/government/collections/children-in-low-income-families-local-area-statistics</code>
+returns JSON whose <code>details.collection_groups</code> name each group's documents by
+their <code>content_id</code>, and whose <code>links.documents</code> give each document's
+<code>base_path</code>. The release page, at <code>https://www.gov.uk/api/content&lt;base_path&gt;</code>,
+lists its files in <code>details.attachments</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Release read</td>
+<td>The first document in the group titled "Latest release" whose path starts <code>/government/statistics/</code>, such as "Children in low income families: local area statistics 2022 to 2025". Today the group holds only that one</td>
+</tr>
+<tr>
+<td>File read</td>
+<td>The release's ODS spreadsheet. Its other attachment is a page of commentary</td>
+</tr>
+<tr>
+<td>Tables read</td>
+<td><code>7_BHC_Relative_LA</code> (before housing costs, from FYE 2022) and <code>2_AHC_Relative_LA</code> (after housing costs, from FYE 2024), one sheet each</td>
+</tr>
+<tr>
+<td>Header</td>
+<td>The row whose first cell is "Local Authority [note 2]", below eight lines of title. Headings hold line breaks and marks such as <code>[note n]</code> and <code>(%)</code>. The loader takes the marks out, so a renumbered note or a new mark such as <code>[p]</code> does not stop it</td>
+</tr>
+<tr>
+<td>Columns</td>
+<td>The name, <code>Area Code</code>, then "Number of children FYE <year>" and "Percentage of children FYE <year> (%)" for each year</td>
+</tr>
+<tr>
+<td>Rows</td>
+<td>The United Kingdom (<code>K02</code>), then each council (<code>E06</code>, <code>E07</code>, <code>E08</code>, <code>E09</code>, <code>W06</code>, <code>S12</code> and <code>N09</code>), on the codes of April 2023</td>
+</tr>
+<tr>
+<td>Names</td>
+<td>A Welsh council has its English and Welsh names, such as "Cardiff / Caerdydd". The loader keeps the English one, as ONS gives it</td>
+</tr>
+<tr>
+<td>Shares</td>
+<td>Fractions, such as 0.272. The loader turns them into percentages, such as 27.2, as every share in the package is</td>
+</tr>
+<tr>
+<td>Markers</td>
+<td><code>[x]</code> not available, <code>[low]</code> nil or negligible. Neither appears in the council tables of 2022 to 2025</td>
+</tr>
+</tbody>
+</table>
+<p>The loader takes the latest year that both tables have. The tables are
+calibrated to DWP's Households Below Average Income survey, and the release
+revises earlier years, so the loader reads only the latest release.</p>
 <hr />
 <h2 id="dataset-aliases">Dataset Aliases</h2>
 <p>Instead of remembering NOMIS dataset IDs like <code>NM_2002_1</code>, you can use
