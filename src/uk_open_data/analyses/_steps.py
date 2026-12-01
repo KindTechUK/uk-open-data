@@ -463,9 +463,10 @@ def _not_found(
 ) -> str:
     """Say what is wrong with each entry the figures do not list.
 
-    An entry that is a council in a nation the figures do not cover, such as
-    Cardiff with figures for England, is spelt right, so it is given the
-    reason rather than advice on spelling.
+    An entry that is a council is spelt right, so it is given the reason
+    rather than advice on spelling: it is in a nation the figures do not
+    cover, such as Cardiff with figures for England, or the figures leave it
+    out.
 
     Args:
         keys: The entries given, as they are matched.
@@ -476,28 +477,57 @@ def _not_found(
             authorities in the need figures".
     """
     councils = places_by_key(local_authorities())
-    outside = {
-        position: letter
-        for position in unknown
-        if (letter := councils.get(keys[position - 1], "")[:1])
-        and letter not in nations
-    }
-    misspelt = [position for position in unknown if position not in outside]
+    outside: dict[int, str] = {}
+    left_out: list[int] = []
+    misspelt: list[int] = []
+    for position in unknown:
+        nation = councils.get(keys[position - 1], "")[:1]
+        if not nation:
+            misspelt.append(position)
+        elif nation in nations:
+            left_out.append(position)
+        else:
+            outside[position] = nation
     said_wrong = []
     if outside:
         elsewhere = nations_label(outside.values(), "or")
-        where = f"in {elsewhere}, which the {listed_in} do not cover"
-        entries = which_entries(
-            list(outside), len(keys), f"is a council {where}", f"are councils {where}"
-        )
-        them = "it" if len(outside) == 1 else "them"
         said_wrong.append(
-            f"{entries} Leave {them} out, or name an area in "
-            f"{nations_label(nations, 'or')}."
+            _councils_to_leave_out(
+                list(outside),
+                len(keys),
+                f"in {elsewhere}, which the {listed_in} do not cover",
+                f", or name an area in {nations_label(nations, 'or')}",
+            )
+        )
+    if left_out:
+        said_wrong.append(
+            _councils_to_leave_out(
+                left_out, len(keys), f"with no figure in the {listed_in}"
+            )
         )
     if misspelt:
         said_wrong.append(not_listed(misspelt, len(keys), places))
     return " ".join(said_wrong)
+
+
+def _councils_to_leave_out(
+    positions: list[int], given: int, why: str, advice: str = ""
+) -> str:
+    """Say which entries are councils to leave out of the area, and why.
+
+    Args:
+        positions: The places in the list of those entries.
+        given: How many entries were given.
+        why: Why, after "is a council", such as "with no figure in the need
+            figures".
+        advice: What else to do, after "Leave it out", such as ", or name an
+            area in England".
+    """
+    entries = which_entries(
+        positions, given, f"is a council {why}", f"are councils {why}"
+    )
+    them = "it" if len(positions) == 1 else "them"
+    return f"{entries} Leave {them} out{advice}."
 
 
 # --- reading the input -----------------------------------------------------
