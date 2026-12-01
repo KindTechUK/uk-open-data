@@ -39,6 +39,28 @@ data_sets[["id", "title", "geographic_levels", "last_period"]]
 
 Both are pandas or polars tables, whichever you have.
 
+## `describe_data_set()`
+
+`list_data_sets` names filters and indicators as DfE labels them, and
+`load_education` names its columns as DfE's own files do. `describe_data_set`
+gives both, so you can tell which column each will become before you load it:
+
+```python
+from uk_open_data.education import describe_data_set
+
+describe_data_set("019d209c-08dc-74b6-9edb-52d521406fcf")
+```
+
+| kind | column | label | id |
+|---|---|---|---|
+| filter | `absence_type` | Absence type | daL0Z |
+| filter | `phase_type_grouping` | School type | OS5CL |
+| indicator | `enrolment_count` | Count of pupil enrolments | emgou |
+| indicator | `enrolment_percent` | Percentage of pupil enrolments | TuAuP |
+
+It reads the data set's newest version, as `load_education` does.
+`load_education` takes an indicator by its column, its label or its id.
+
 ## `load_education()`
 
 ```python

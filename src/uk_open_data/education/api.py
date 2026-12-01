@@ -6,12 +6,14 @@ Education's statistics API: pupil absence, attainment, special educational
 needs, children in need and more, for England, by council and other areas.
 
     >>> from uk_open_data.education import (
+    ...     describe_data_set,
     ...     list_data_sets,
     ...     list_publications,
     ...     load_education,
     ... )
     >>> list_publications()[["id", "title"]]
     >>> list_data_sets("cbbd299f-8297-44bc-92ac-558bcf51f8ad")
+    >>> describe_data_set("019d209c-08dc-74b6-9edb-52d521406fcf")
     >>> absence = load_education("019d209c-08dc-74b6-9edb-52d521406fcf")
 
 The API answers with ids, which the loader turns into names and codes with the
@@ -158,19 +160,7 @@ def load_education(
     """
     url = f"{API_URL}/data-sets/{data_set}"
     with _reading(f"data set {data_set}"):
-        entry = _http.get(url, allow=(NOT_FOUND,))
-        if entry.status_code == NOT_FOUND:
-            what = (
-                "could not be found. list_data_sets gives the ids of a "
-                "publication's data sets."
-            )
-            raise ValueError(_problem(f"data set {data_set}", what))
-        latest = _latest_version(data_set, entry.json())
-        # The newest version, named in every request, so the meta that turns
-        # ids into names is the meta of the figures, even if a new version
-        # comes out.
-        version = {"dataSetVersion": latest["version"]}
-        meta = _http.get(f"{url}/meta", params=version).json()
+        latest, version, meta = _newest_meta(data_set)
         chosen_level = _level(data_set, meta["geographicLevels"], level)
         period = _choose(
             "time period",
@@ -188,6 +178,74 @@ def load_education(
         }
         results = _every_page(f"{url}/query", QUERY_PAGE_SIZE, query)
         return _table(meta, chosen_level["code"], period["label"], chosen, results)
+
+
+def describe_data_set(data_set: str) -> Any:
+    """List a data set's filters and indicators, with the columns they become.
+
+    :func:`list_data_sets` names filters and indicators as DfE labels them, and
+    :func:`load_education` names its columns as DfE's files do. This gives
+    both, for the data set's newest version.
+
+    Args:
+        data_set: The data set's id, as :func:`list_data_sets` gives it.
+
+    Returns:
+        A pandas or polars DataFrame, whichever is installed, with one row per
+        filter, then one per indicator: ``kind`` ("filter" or "indicator"),
+        ``column``, the column :func:`load_education` gives it, ``label`` and
+        ``id``. :func:`load_education` takes an indicator by any of the last
+        three.
+
+    Raises:
+        ValueError: Naming DfE and the data set, if DfE has no data set with
+            that id, it has no published version, or the API's answers no
+            longer have what this reads.
+        requests.RequestException: If the API cannot be reached or answers
+            with any other error.
+    """
+    with _reading(f"data set {data_set}"):
+        meta = _newest_meta(data_set)[2]
+        return dicts_to_frame(
+            [
+                {
+                    "kind": kind,
+                    "column": option["column"],
+                    "label": option["label"],
+                    "id": option["id"],
+                }
+                for kind, key in (("filter", "filters"), ("indicator", "indicators"))
+                for option in meta[key]
+            ]
+        )
+
+
+def _newest_meta(
+    data_set: str,
+) -> tuple[dict[str, Any], dict[str, str], dict[str, Any]]:
+    """Fetch a data set's newest version, and that version's description.
+
+    Returns:
+        The version, as the data set's entry gives it; the query parameter
+        that names it; and its meta, which turns the API's ids into names.
+        Naming the version in every request keeps the meta and the figures
+        from the same version, even if a new one comes out.
+
+    Raises:
+        ValueError: If DfE has no data set with that id, or it has no
+            published version.
+    """
+    url = f"{API_URL}/data-sets/{data_set}"
+    entry = _http.get(url, allow=(NOT_FOUND,))
+    if entry.status_code == NOT_FOUND:
+        what = (
+            "could not be found. list_data_sets gives the ids of a "
+            "publication's data sets."
+        )
+        raise ValueError(_problem(f"data set {data_set}", what))
+    latest = _latest_version(data_set, entry.json())
+    version = {"dataSetVersion": latest["version"]}
+    return latest, version, _http.get(f"{url}/meta", params=version).json()
 
 
 def _problem(source: str, what: str) -> str:
