@@ -310,6 +310,27 @@ def test_a_source_that_answers_with_an_error_is_not_called_unreachable(
         assert part not in err
 
 
+def test_a_source_that_does_not_hold_what_was_asked_for_is_not_asked_again(
+    counts_file, capsys
+):
+    address = "https://www.gov.uk/api/content/government/statistics/moved?secret=1"
+    response = requests.Response()
+    response.status_code = 404
+    response.url = address
+    response.request = requests.Request("GET", address).prepare()
+    error = requests.HTTPError(
+        f"404 Client Error: Not Found for url: {address}", response=response
+    )
+    with mock.patch("uk_open_data.cli.run_analysis", side_effect=error):
+        assert main(_run_args(counts_file)) == EXIT_INPUT_ERROR
+    assert capsys.readouterr().err == (
+        "A data source this command needs answered that it does not hold what "
+        "was asked for (www.gov.uk), status 404. Asking again will not help: "
+        "check any table named in the options. If none was, the source may "
+        "have moved.\n"
+    )
+
+
 def test_missing_file_is_reported(capsys):
     assert main(["analysis", "run", ANALYSIS_ID, "nowhere.csv"]) == EXIT_INPUT_ERROR
     assert "was not found" in capsys.readouterr().err

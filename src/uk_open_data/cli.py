@@ -21,6 +21,7 @@ from urllib.parse import urlsplit
 
 import requests
 
+from uk_open_data import _http
 from uk_open_data._frames import read_spreadsheet_rows
 from uk_open_data.analyses import (
     AnalysisInfo,
@@ -115,7 +116,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _fail(f"The file '{error.filename}' was not found.")
     except requests.RequestException as error:
         problem = _source_problem(error)
-        advice = getattr(args, "network_advice", None)
+        # Fetching again, to keep the figures, would get the same answer.
+        advice = None if _http.gone(error) else getattr(args, "network_advice", None)
         return _fail(f"{problem} {advice}" if advice else problem)
     except (OSError, ValueError) as error:
         return _fail(str(error))
@@ -465,16 +467,23 @@ def _source_problem(error: requests.RequestException) -> str:
     address = getattr(error.request, "url", None) or getattr(response, "url", None)
     site = urlsplit(address).hostname if address else None
     where = f" ({site})" if site else ""
-    if response is not None:
+    if response is None:
         return (
-            f"A data source this command needs answered with an error{where}, "
-            f"status {response.status_code}. Try again in a minute. If it "
-            "keeps happening, the source may not hold what was asked for: "
-            "check any table named in the options."
+            f"A data source this command needs could not be reached{where}. Check "
+            "the connection and try again."
+        )
+    if _http.gone(error):
+        return (
+            "A data source this command needs answered that it does not hold "
+            f"what was asked for{where}, status {response.status_code}. Asking "
+            "again will not help: check any table named in the options. If none "
+            "was, the source may have moved."
         )
     return (
-        f"A data source this command needs could not be reached{where}. Check "
-        "the connection and try again."
+        f"A data source this command needs answered with an error{where}, "
+        f"status {response.status_code}. Try again in a minute. If it "
+        "keeps happening, the source may not hold what was asked for: "
+        "check any table named in the options."
     )
 
 
