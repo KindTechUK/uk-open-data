@@ -30,16 +30,14 @@ from uk_open_data._nations import nations_label
 from uk_open_data.analyses._deprivation import (
     COVERAGE,
     INDICES,
-    WELSH_AUTHORITIES,
     Index,
     KeptIndexError,
     load_index,
-    names_welsh_authority,
     todays_council,
 )
-from uk_open_data.analyses._steps import name_key
+from uk_open_data.analyses._steps import name_key, place_key, places_by_key
 from uk_open_data.analyses.sources import POSTCODES_IO, ons_postcode_lookup
-from uk_open_data.areas import current_code, retired
+from uk_open_data.areas import current_code, local_authorities, retired
 from uk_open_data.connector.privacy import ensure_totals_only, looks_like_postcode
 from uk_open_data.postcodes import (
     PostcodeTableError,
@@ -72,6 +70,22 @@ NO_DOMAINS = (
 
 _LSOA_CODE = re.compile(r"^[EW]01\d{6}$")
 _AUTHORITY_CODE = re.compile(r"^(?:E0[6-9]|W06)\d{6}$")
+# Every council in the UK, by the keys its code, its name and its older names
+# give, so a council named in full is matched as the analyses match it.
+_COUNCILS = places_by_key(local_authorities())
+# The names of the councils of Wales, and the words that identify each, to
+# tell before the Welsh index is loaded whether a name may be in Wales.
+_WELSH_AUTHORITIES = tuple(
+    name for code, name in local_authorities().items() if code.startswith("W")
+)
+_WELSH_KEYS = tuple(name_key(name) for name in _WELSH_AUTHORITIES)
+# The words that identify each council in a nation no index covers, so part of
+# such a name, such as Orkney, is not covered rather than not found.
+_UNCOVERED_KEYS = tuple(
+    name_key(name)
+    for code, name in local_authorities().items()
+    if code[:1] not in INDICES
+)
 _OTHER_NATION_CODE = re.compile(r"^[SN]\d{8}$|^95[A-Z]{2}\d{2}(S\d)?$")
 _OUTCODE = re.compile(r"^[A-Z]{1,2}\d[A-Z\d]?$")
 _POSTCODE_INSIDE = re.compile(r"\b[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}\b")
@@ -186,10 +200,27 @@ def _describe(text: str) -> dict[str, Any]:
         return _describe_council_code(text)
     if _OUTCODE.match(text):
         return _describe_outcode(text)
+    code = _COUNCILS.get(place_key(text))
+    if code is not None:
+        if code[:1] not in INDICES:
+            return _not_covered()
+        return _describe_authorities(_by_authority_code(code), "name")
     codes = _by_authority_name(text, "E")
-    if names_welsh_authority(text):
+    if _names_part_of(text, _WELSH_KEYS):
         codes += _by_authority_name(text, "W")
+    if not codes and _names_part_of(text, _UNCOVERED_KEYS):
+        return _not_covered()
     return _describe_authorities(codes, "name")
+
+
+def _names_part_of(text: str, keys: tuple[str, ...]) -> bool:
+    """Whether ``text`` is one of these councils' names, or part of one.
+
+    It is asked before an index is loaded, so a name found only in England
+    does not load the Welsh index.
+    """
+    wanted = name_key(text)
+    return bool(wanted) and any(f" {wanted} " in f" {key} " for key in keys)
 
 
 def _describe_outcode(outcode: str) -> dict[str, Any]:
@@ -229,7 +260,7 @@ def _authorities_for_outcode(outcode: str) -> list[str]:
         return []
     listed = f", {districts}, ".casefold()
     codes = _listed_authorities(listed, "E")
-    if any(f", {name}, ".casefold() in listed for name in WELSH_AUTHORITIES):
+    if any(f", {name}, ".casefold() in listed for name in _WELSH_AUTHORITIES):
         codes |= _listed_authorities(listed, "W")
     return sorted(codes) or [districts]
 

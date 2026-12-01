@@ -106,7 +106,10 @@ with its own nation: an English place from the English Indices of Deprivation
 residents from Nomis. `place.coverage` names that nation, and the comparison
 figure is `england_share_residents_most_deprived_20` or
 `wales_share_residents_most_deprived_20`. A place in Scotland or Northern
-Ireland gives `not_covered`.
+Ireland gives `not_covered`, whether it is given by its code, by a postcode
+district or by its council's name or part of it, such as "Glasgow City
+Council" or "Orkney". A council's older name finds the council it is today, as
+in the analyses: Allerdale finds Cumberland.
 
 The deprivation index is read from a copy kept on this machine when there is
 one, and the source in the answer then says so. When you host the connector,
