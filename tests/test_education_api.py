@@ -8,7 +8,12 @@ import narwhals as nw
 import pytest
 import requests
 
-from uk_open_data.education import list_data_sets, list_publications, load_education
+from uk_open_data.education import (
+    describe_data_set,
+    list_data_sets,
+    list_publications,
+    load_education,
+)
 
 API = "https://api.education.gov.uk/statistics/v1"
 ABSENCE = "cbbd299f-8297-44bc-92ac-558bcf51f8ad"
@@ -412,3 +417,21 @@ def test_an_unknown_data_set_is_named_not_a_bare_404(
 
     with pytest.raises(ValueError, match="DfE's data set not-an-id could not be found"):
         load_education("not-an-id")
+
+
+def test_a_data_set_is_described_with_its_column_names(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    get = _serve(monkeypatch)
+
+    described = nw.from_native(describe_data_set(PERSISTENT_ABSENCE), eager_only=True)
+
+    assert described.columns == ["kind", "column", "label", "id"]
+    assert described.rows() == [
+        ("filter", "absence_type", "Absence type", "daL0Z"),
+        ("filter", "phase_type_grouping", "School type", "OS5CL"),
+        ("indicator", "enrolment_count", "Count of pupil enrolments", "emgou"),
+        ("indicator", "enrolment_percent", "Percentage of pupil enrolments", "TuAuP"),
+    ]
+    meta = [call for call in get.call_args_list if call.args[0].endswith("/meta")]
+    assert meta[0].kwargs["params"] == {"dataSetVersion": "1.0"}
