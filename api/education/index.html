@@ -1056,6 +1056,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#describe_data_set" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        describe_data_set()
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#load_education" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1652,6 +1663,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#describe_data_set" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        describe_data_set()
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#load_education" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1783,6 +1805,52 @@ publication's data sets:</p>
 </tbody>
 </table>
 <p>Both are pandas or polars tables, whichever you have.</p>
+<h2 id="describe_data_set"><code>describe_data_set()</code></h2>
+<p><code>list_data_sets</code> names filters and indicators as DfE labels them, and
+<code>load_education</code> names its columns as DfE's own files do. <code>describe_data_set</code>
+gives both, so you can tell which column each will become before you load it:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">uk_open_data.education</span><span class="w"> </span><span class="kn">import</span> <span class="n">describe_data_set</span>
+
+<span class="n">describe_data_set</span><span class="p">(</span><span class="s2">&quot;019d209c-08dc-74b6-9edb-52d521406fcf&quot;</span><span class="p">)</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>kind</th>
+<th>column</th>
+<th>label</th>
+<th>id</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>filter</td>
+<td><code>absence_type</code></td>
+<td>Absence type</td>
+<td>daL0Z</td>
+</tr>
+<tr>
+<td>filter</td>
+<td><code>phase_type_grouping</code></td>
+<td>School type</td>
+<td>OS5CL</td>
+</tr>
+<tr>
+<td>indicator</td>
+<td><code>enrolment_count</code></td>
+<td>Count of pupil enrolments</td>
+<td>emgou</td>
+</tr>
+<tr>
+<td>indicator</td>
+<td><code>enrolment_percent</code></td>
+<td>Percentage of pupil enrolments</td>
+<td>TuAuP</td>
+</tr>
+</tbody>
+</table>
+<p>It reads the data set's newest version, as <code>load_education</code> does.
+<code>load_education</code> takes an indicator by its column, its label or its id.</p>
 <h2 id="load_education"><code>load_education()</code></h2>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">uk_open_data.education</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_education</span>
 
