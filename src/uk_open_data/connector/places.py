@@ -86,6 +86,18 @@ _UNCOVERED_KEYS = tuple(
     for code, name in local_authorities().items()
     if code[:1] not in INDICES
 )
+# London's councils, its 32 boroughs and the City of London, in name order.
+# Theirs are the only council codes that begin E09.
+_LONDON_COUNCILS = {
+    code: name
+    for code, name in sorted(local_authorities().items(), key=lambda pair: pair[1])
+    if code.startswith("E09")
+}
+# Areas larger than one council, by the words that name them, with their
+# councils. This tool describes one council at a time, so such a name is
+# answered with a choice of them, not with a council whose name holds it, as
+# the City of London's holds "London".
+_WIDER_AREAS = {"london": _LONDON_COUNCILS, "greater london": _LONDON_COUNCILS}
 _OTHER_NATION_CODE = re.compile(r"^[SN]\d{8}$|^95[A-Z]{2}\d{2}(S\d)?$")
 _OUTCODE = re.compile(r"^[A-Z]{1,2}\d[A-Z\d]?$")
 _POSTCODE_INSIDE = re.compile(r"\b[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}\b")
@@ -138,7 +150,8 @@ def describe_place(place: str) -> dict[str, Any]:
 
     Returns:
         A dict of plain JSON types. ``status`` is one of ``found``, ``choose``
-        (several places match; ``matches`` lists them), ``not_found``,
+        (several places match, or an area with several councils such as
+        London is named; ``matches`` lists them), ``not_found``,
         ``not_covered`` (outside England and Wales), ``not_accepted`` (a full
         postcode or a street address, which is never looked up or repeated) or
         ``unavailable`` (a data source could not be reached). When found it
@@ -205,6 +218,13 @@ def _describe(text: str) -> dict[str, Any]:
         if code[:1] not in INDICES:
             return _not_covered()
         return _describe_authorities(_by_authority_code(code), "name")
+    councils = _WIDER_AREAS.get(name_key(text))
+    if councils is not None:
+        return _choose(
+            councils,
+            f"That area has {len(councils)} councils, and this describes one at a "
+            "time. Ask which one is meant, then call again with its code.",
+        )
     codes = _by_authority_name(text, "E")
     if _names_part_of(text, _WELSH_KEYS):
         codes += _by_authority_name(text, "W")
@@ -284,22 +304,21 @@ def _describe_authorities(codes: list[str], matched_from: str) -> dict[str, Any]
             "code.",
         )
     if len(codes) > 1:
-        names = {
-            code: name
-            for nation in {code[:1] for code in codes}
-            for code, name in _authority_names(nation).items()
-        }
-        matches = [
-            {"kind": "local_authority", "code": code, "name": names[code]}
-            for code in codes[:MAX_MATCHES]
-        ]
-        answer = _status(
-            "choose",
+        return _choose(
+            {code: _authority_names(code[:1])[code] for code in codes[:MAX_MATCHES]},
             "More than one local authority matched. Ask which one is meant, then "
             "call again with its code.",
         )
-        return {**answer, "matches": matches, "privacy": _privacy()}
     return _describe_authority(codes[0], matched_from)
+
+
+def _choose(councils: dict[str, str], message: str) -> dict[str, Any]:
+    """Ask the caller to choose between these councils, given by code and name."""
+    matches = [
+        {"kind": "local_authority", "code": code, "name": name}
+        for code, name in councils.items()
+    ]
+    return {**_status("choose", message), "matches": matches, "privacy": _privacy()}
 
 
 def _describe_authority(code: str, matched_from: str) -> dict[str, Any]:
