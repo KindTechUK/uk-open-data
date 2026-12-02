@@ -109,7 +109,9 @@ figure is `england_share_residents_most_deprived_20` or
 Ireland gives `not_covered`, whether it is given by its code, by a postcode
 district or by its council's name or part of it, such as "Glasgow City
 Council" or "Orkney". A council's older name finds the council it is today, as
-in the analyses: Allerdale finds Cumberland.
+in the analyses: Allerdale finds Cumberland. "London" or "Greater London" gives
+`choose`, listing all 33 of London's councils, because the tool describes one
+council at a time. The City of London is found by its own name.
 
 The deprivation index is read from a copy kept on this machine when there is
 one, and the source in the answer then says so. When you host the connector,
