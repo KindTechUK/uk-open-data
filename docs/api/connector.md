@@ -111,7 +111,10 @@ district or by its council's name or part of it, such as "Glasgow City
 Council" or "Orkney". A council's older name finds the council it is today, as
 in the analyses: Allerdale finds Cumberland. "London" or "Greater London" gives
 `choose`, listing all 33 of London's councils, because the tool describes one
-council at a time. The City of London is found by its own name.
+council at a time. The City of London is found by its own name. A county with
+two tiers of council, such as "Kent" or "Gloucestershire County Council", gives
+`choose` too, listing its districts. Older county names, such as Berkshire,
+are matched like any other name, so "Berkshire" finds West Berkshire.
 
 The deprivation index is read from a copy kept on this machine when there is
 one, and the source in the answer then says so. When you host the connector,
