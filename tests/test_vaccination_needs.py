@@ -13,7 +13,7 @@ from need_fakes import COUNCIL_COUNTS, RUNS, area, keep_places, serve_gov_uk
 from spreadsheets import ods
 
 from uk_open_data.analyses import AnalysisInputError, AnalysisResult, run_analysis
-from uk_open_data.analyses.datasets import download_datasets
+from uk_open_data.analyses.datasets import download_datasets, list_datasets
 from uk_open_data.vaccinations import api
 
 RELEASE_PATH = "/government/statistics/cover-programme-april-2025-to-march-2026"
@@ -216,6 +216,23 @@ def test_keeping_both_needs_fetches_ukhsa_once(
         RELEASE,
         RELEASE_FILE,
     ]
+
+
+def test_a_download_run_on_its_own_fetches_afresh(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Outside a run that keeps several, each download asks UKHSA again."""
+    asked = _serve(monkeypatch)
+    dataset = next(
+        dataset
+        for dataset in list_datasets()
+        if dataset.source.id == "ukhsa-childhood-vaccinations"
+    )
+
+    for download in dataset.downloads:
+        download()
+
+    assert [call.args[0] for call in asked.call_args_list].count(RELEASE_FILE) == 2
 
 
 def test_a_renamed_vaccine_says_ukhsa_changed(monkeypatch: pytest.MonkeyPatch) -> None:

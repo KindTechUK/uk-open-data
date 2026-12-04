@@ -1323,10 +1323,7 @@ def keep_need_figures(
     Raises:
         ValueError: If the need is not one the analysis has built in.
     """
-    if need not in MEASURES:
-        msg = f"No need called '{need}'. Known needs: {', '.join(MEASURES)}."
-        raise ValueError(msg)
-    measure = MEASURES[need]
+    measure = _built_in(need)
     content = {
         "need": need,
         "label": measure.label,
@@ -1360,6 +1357,7 @@ def download_need_figures(need: str = "unemployed") -> Path:
         ValueError: If the need is not one the analysis has built in, or its
             source does not return a count for each local authority.
     """
+    _built_in(need)
     clear_need_cache()
     return keep_fetched_need_figures(need)
 
@@ -1380,10 +1378,7 @@ def keep_fetched_need_figures(need: str) -> Path:
         ValueError: If the need is not one the analysis has built in, or its
             source does not return a count for each local authority.
     """
-    if need not in MEASURES:
-        msg = f"No need called '{need}'. Known needs: {', '.join(MEASURES)}."
-        raise ValueError(msg)
-    measure = MEASURES[need]
+    measure = _built_in(need)
     figures = _in_nations(measure.fetch(), measure)
     note = f"fetched from {measure.origin} on {date.today().isoformat()}."
     return keep_need_figures(
@@ -1405,6 +1400,14 @@ def clear_need_cache() -> None:
     low_income.clear_cache()
     vaccinations.clear_cache()
     crime.clear_cache()
+
+
+def _built_in(need: str) -> Measure:
+    """Return a built-in need by its name, or say which ones there are."""
+    if need not in MEASURES:
+        msg = f"No need called '{need}'. Known needs: {', '.join(MEASURES)}."
+        raise ValueError(msg)
+    return MEASURES[need]
 
 
 # --- the area compared -----------------------------------------------------

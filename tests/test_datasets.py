@@ -229,6 +229,24 @@ def test_clearing_caches_fetches_the_figures_again(nomis) -> None:
     assert _tables_asked(nomis).count("NM_2124_1") == 2
 
 
+def test_keeping_a_dataset_with_no_need_forgets_no_need_figures(
+    nomis, tmp_path, empty_data_dir
+) -> None:
+    """Need figures held in memory outlast a run that keeps no need."""
+    source = tmp_path / "lookup.csv"
+    source.write_text(fakes.POSTCODE_LOOKUP_CSV, encoding="utf-8")
+    table = tmp_path / "postcodes.ktpc.gz"
+    build_postcode_table(source, table, PUBLISHED_TABLE["edition"])
+    install_postcode_table(table)
+    options = {"need": "unemployed"}
+    run_analysis("need-reach", COUNCIL_COUNTS, options=options)
+
+    download_datasets(["ons-postcode-lookup"])
+
+    run_analysis("need-reach", COUNCIL_COUNTS, options=options)
+    assert _tables_asked(nomis).count("NM_2124_1") == 1
+
+
 def test_an_empty_list_of_datasets_is_refused(nomis, empty_data_dir) -> None:
     with pytest.raises(ValueError, match="No dataset was named"):
         download_datasets([])

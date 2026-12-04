@@ -447,6 +447,14 @@ def test_only_built_in_needs_can_be_kept():
     assert need_figures_path("poverty") is None
 
 
+def test_an_unknown_need_is_refused_before_figures_are_forgotten(nomis):
+    _run(_counts(Lewisham=60))
+    with pytest.raises(ValueError, match="No need called 'poverty'"):
+        download_need_figures("poverty")
+    _run(_counts(Lewisham=60))
+    assert len(nomis.asked) == 2  # the need, and the residents for the map
+
+
 def test_a_kept_file_that_cannot_be_read_is_an_input_error(nomis):
     path = keep_need_figures("unemployed", INVENTED, "invented.")
     path.write_text('{"format": "something else"}', encoding="utf-8")
