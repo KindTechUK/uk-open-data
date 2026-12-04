@@ -110,13 +110,14 @@ def _serve(monkeypatch: pytest.MonkeyPatch, at_24_months: str = "MMR1") -> Magic
 
 
 @pytest.fixture(autouse=True)
-def gov_uk(monkeypatch: pytest.MonkeyPatch) -> None:
+def gov_uk(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     """Serve UKHSA's statistics, and keep the residents and centres runs need."""
-    _serve(monkeypatch)
+    answer = _serve(monkeypatch)
     keep_places(
         tuple((code, code, 100000) for code in MORE_COUNCILS),
         tuple((code, 52.6 + i / 100, -1.1) for i, code in enumerate(MORE_COUNCILS)),
     )
+    return answer
 
 
 def _compared(result: AnalysisResult) -> dict[str, int]:
@@ -199,30 +200,23 @@ def test_a_result_counts_children_without_both_mmr_doses() -> None:
     assert "ons-local-authority-lookups" in cited
 
 
-def test_keeping_both_needs_fetches_ukhsa_once(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_keeping_both_needs_fetches_ukhsa_once(gov_uk: MagicMock) -> None:
     """Both needs come from one file, so keeping them fetches it once (#238)."""
-    asked = _serve(monkeypatch)
-
     kept = download_datasets("ukhsa-childhood-vaccinations")
 
     assert [path.name for path in kept["ukhsa-childhood-vaccinations"]] == [
         "children_without_mmr1_by_2.json",
         "children_without_mmr2_by_5.json",
     ]
-    assert [call.args[0] for call in asked.call_args_list] == [
+    assert [call.args[0] for call in gov_uk.call_args_list] == [
         api.CONTENT_API_URL,
         RELEASE,
         RELEASE_FILE,
     ]
 
 
-def test_a_download_run_on_its_own_fetches_afresh(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_download_run_on_its_own_fetches_afresh(gov_uk: MagicMock) -> None:
     """Outside a run that keeps several, each download asks UKHSA again."""
-    asked = _serve(monkeypatch)
     dataset = next(
         dataset
         for dataset in list_datasets()
@@ -232,7 +226,7 @@ def test_a_download_run_on_its_own_fetches_afresh(
     for download in dataset.downloads:
         download()
 
-    assert [call.args[0] for call in asked.call_args_list].count(RELEASE_FILE) == 2
+    assert [call.args[0] for call in gov_uk.call_args_list].count(RELEASE_FILE) == 2
 
 
 def test_a_renamed_vaccine_says_ukhsa_changed(monkeypatch: pytest.MonkeyPatch) -> None:

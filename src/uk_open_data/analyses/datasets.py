@@ -220,11 +220,7 @@ def _kept_for_analyses(source: Source) -> tuple[Callable[[], Path], ...]:
 
 @dataclass(frozen=True)
 class _NeedDownload:
-    """Fetches a need's figures afresh and keeps them, when run on its own.
-
-    In a run of :func:`download_datasets` the need is kept from what the run
-    has fetched, so needs from one file share its fetch.
-    """
+    """Fetches a need's figures afresh and keeps them, when run on its own."""
 
     need: str
 
