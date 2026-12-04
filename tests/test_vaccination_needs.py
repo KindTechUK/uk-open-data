@@ -6,12 +6,14 @@ which ship with the package.
 """
 
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
 from need_fakes import COUNCIL_COUNTS, RUNS, area, keep_places, serve_gov_uk
 from spreadsheets import ods
 
 from uk_open_data.analyses import AnalysisInputError, AnalysisResult, run_analysis
+from uk_open_data.analyses.datasets import download_datasets, list_datasets
 from uk_open_data.vaccinations import api
 
 RELEASE_PATH = "/government/statistics/cover-programme-april-2025-to-march-2026"
@@ -91,8 +93,12 @@ def _table(age: str, vaccines: list[str], figures: list[list[float]]) -> list[An
     return [[f"Children aged {age}"], header, *rows]
 
 
-def _serve(monkeypatch: pytest.MonkeyPatch, at_24_months: str = "MMR1") -> None:
-    """Serve UKHSA's statistics, naming the vaccine at 24 months as given."""
+def _serve(monkeypatch: pytest.MonkeyPatch, at_24_months: str = "MMR1") -> MagicMock:
+    """Serve UKHSA's statistics, naming the vaccine at 24 months as given.
+
+    Returns:
+        The stand-in for the web request, to see what was asked.
+    """
     workbook = ods(
         {
             "T4b_UTLA12m": _table("12 months", ["MenB"], AT_24_MONTHS),
@@ -100,17 +106,18 @@ def _serve(monkeypatch: pytest.MonkeyPatch, at_24_months: str = "MMR1") -> None:
             "T6b_UTLA5y": _table("5 years", ["MMR1", "MMR2"], AT_5_YEARS),
         }
     )
-    serve_gov_uk(monkeypatch, PAGES, {RELEASE_FILE: workbook})
+    return serve_gov_uk(monkeypatch, PAGES, {RELEASE_FILE: workbook})
 
 
 @pytest.fixture(autouse=True)
-def gov_uk(monkeypatch: pytest.MonkeyPatch) -> None:
+def gov_uk(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     """Serve UKHSA's statistics, and keep the residents and centres runs need."""
-    _serve(monkeypatch)
+    answer = _serve(monkeypatch)
     keep_places(
         tuple((code, code, 100000) for code in MORE_COUNCILS),
         tuple((code, 52.6 + i / 100, -1.1) for i, code in enumerate(MORE_COUNCILS)),
     )
+    return answer
 
 
 def _compared(result: AnalysisResult) -> dict[str, int]:
@@ -191,6 +198,35 @@ def test_a_result_counts_children_without_both_mmr_doses() -> None:
     cited = [source.id for source in result.sources]
     assert "ukhsa-childhood-vaccinations" in cited
     assert "ons-local-authority-lookups" in cited
+
+
+def test_keeping_both_needs_fetches_ukhsa_once(gov_uk: MagicMock) -> None:
+    """Both needs come from one file, so keeping them fetches it once (#238)."""
+    kept = download_datasets("ukhsa-childhood-vaccinations")
+
+    assert [path.name for path in kept["ukhsa-childhood-vaccinations"]] == [
+        "children_without_mmr1_by_2.json",
+        "children_without_mmr2_by_5.json",
+    ]
+    assert [call.args[0] for call in gov_uk.call_args_list] == [
+        api.CONTENT_API_URL,
+        RELEASE,
+        RELEASE_FILE,
+    ]
+
+
+def test_a_download_run_on_its_own_fetches_afresh(gov_uk: MagicMock) -> None:
+    """Outside a run that keeps several, each download asks UKHSA again."""
+    dataset = next(
+        dataset
+        for dataset in list_datasets()
+        if dataset.source.id == "ukhsa-childhood-vaccinations"
+    )
+
+    for download in dataset.downloads:
+        download()
+
+    assert [call.args[0] for call in gov_uk.call_args_list].count(RELEASE_FILE) == 2
 
 
 def test_a_renamed_vaccine_says_ukhsa_changed(monkeypatch: pytest.MonkeyPatch) -> None:
