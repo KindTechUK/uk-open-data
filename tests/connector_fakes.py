@@ -84,7 +84,7 @@ _LISTED = {
 _HELD = {lad_code for _, _, lad_code, *_ in _AREAS}
 _AREAS += [
     (f"E0110{number:04d}", f"{name} 001A", code, name, len(_AREAS) + number, 10, 0)
-    for number, (code, name) in enumerate(sorted(_LISTED.items()), start=1)
+    for number, (code, name) in enumerate(_LISTED.items(), start=1)
     if code not in _HELD
 ]
 
@@ -220,11 +220,11 @@ def wales_frame() -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-# Invented connectivity scores for the fourteen neighbourhoods above, by public
-# transport and on foot: (LSOA code, public transport, walking). Ranked across
-# both nations, the three lowest of each make its least-connected fifth: two in
-# Lewisham and one in Denbighshire by public transport, and one each in
-# Lewisham, Bristol and Cardiff on foot.
+# Invented connectivity scores for the fourteen neighbourhoods above that have
+# residents, by public transport and on foot: (LSOA code, public transport,
+# walking). Ranked across both nations, the three lowest of each make its
+# least-connected fifth: two in Lewisham and one in Denbighshire by public
+# transport, and one each in Lewisham, Bristol and Cardiff on foot.
 CONNECTIVITY = (
     ("E01000001", 10.0, 50.0),
     ("E01000002", 12.0, 52.0),

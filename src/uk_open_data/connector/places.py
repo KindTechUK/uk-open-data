@@ -262,7 +262,9 @@ def _choose_in_area(area: dict[str, str]) -> dict[str, Any]:
     A copy of the index kept on this machine may hold only some councils, and
     one it does not hold would not be found when asked for by its code.
     """
-    held = {code: name for code, name in area.items() if _by_authority_code(code)}
+    held = {
+        code: name for code, name in area.items() if code in _authority_names(code[:1])
+    }
     if not held:
         return _describe_authorities([], "name")
     some = " The figures here cover only those listed." if held != area else ""
