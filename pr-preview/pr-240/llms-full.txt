@@ -2975,8 +2975,9 @@ keep both nations' indices when the image is built, so the first call does not
 wait on a download. [`download_datasets()`](datasets.md#keeping-the-datasets-on-this-machine)
 keeps them, with everything the analyses use. A copy kept with `uk_open_data.imd.keep_imd`
 that leaves out the types of deprivation gives the same answer without that
-table, and says so in `warnings`. A copy that cannot be read gives the status
-`unavailable`.
+table, and says so in `warnings`. One that holds only some councils lists only
+those when an area such as London or Kent is named. A copy that cannot be read
+gives the status `unavailable`.
 
 A postcode district is looked up in the
 [postcode table on this machine](postcodes.md) when one is installed, so it is
