@@ -16,7 +16,12 @@ from typing import Any, Literal
 import requests
 
 import uk_open_data.analyses as engine
-from uk_open_data.connector.privacy import ensure_totals_only, looks_like_postcode
+from uk_open_data import _http
+from uk_open_data.connector.privacy import (
+    ensure_totals_only,
+    log_failed_source,
+    looks_like_postcode,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +45,10 @@ NEEDS_ROWS = (
 UNAVAILABLE = (
     "A data source this analysis needs could not be reached just now. Try again in "
     "a minute."
+)
+NOT_HELD = (
+    "A data source this analysis needs answered that it does not hold the figures "
+    "asked for. Asking again will not help: the source may have moved."
 )
 ROWS_LEFT_OUT = (
     "These tables are not empty. Each holds a row for every area, for a map or "
@@ -182,7 +191,8 @@ def run_analysis_on_counts(
         many and ``choices`` what the person can do), ``input_problem``
         (``problems`` lists what to fix), ``needs_rows`` (the analysis takes no
         totals, so it cannot run here), ``unknown_analysis`` or ``unavailable``
-        (a data source the analysis needs could not be reached). When ok,
+        (a data source the analysis needs could not be reached, or does not
+        hold the figures). When ok,
         ``result`` is the analysis result as plain JSON types without the rows of
         detail tables, and ``rows_left_out`` names those tables and says why.
         It never repeats a
@@ -230,9 +240,9 @@ def run_and_keep_result(
         problem = _input_problem(error.problems, error.option, error.role)
         return ensure_totals_only(problem, guarded), None, []
     except requests.RequestException as error:
-        # The error text can hold a web address, so only its kind is logged.
-        logger.warning("A data source could not be reached: %s", type(error).__name__)
-        return {"status": "unavailable", "message": UNAVAILABLE}, None, []
+        log_failed_source(error)
+        message = NOT_HELD if _http.gone(error) else UNAVAILABLE
+        return {"status": "unavailable", "message": message}, None, []
     payload = result.to_dict(include_detail=False)
     hidden = _hidden_in_answer(payload)
     if hidden and hidden_counts != "accept":

@@ -372,6 +372,27 @@ def test_unreachable_source_is_reported_plainly(
     assert "no route" not in json.dumps(answer)
 
 
+def test_a_source_that_does_not_hold_the_figures_is_not_asked_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A 410 is the same next time, so waiting a minute will not help (#226)."""
+
+    def not_there(*args: object, **kwargs: object) -> object:
+        response = requests.Response()
+        response.status_code = 410
+        raise requests.HTTPError("410 Gone", response=response)
+
+    monkeypatch.setattr(_deprivation, "load_imd", not_there)
+
+    answer = describe_place("Lewisham")
+
+    assert answer["status"] == "unavailable"
+    assert answer["message"] == (
+        "A data source answered that it does not hold the figures asked for. "
+        "Asking again will not help: the source may have moved."
+    )
+
+
 def test_empty_place() -> None:
     assert describe_place("   ")["status"] == "not_found"
 

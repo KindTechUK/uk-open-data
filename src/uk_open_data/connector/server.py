@@ -202,7 +202,9 @@ def handle_describe_place(
     full postcode is not accepted, a venue's included, because nothing tells
     it from a person's home: pass the first half, such as 'SE13', or the place
     name. A street address is not accepted either. If several places match,
-    the answer lists them so the person can choose.
+    the answer lists them so the person can choose. If the status is
+    'unavailable', say so, and try again later unless the message says asking
+    again will not help.
     """
     return describe_place(place)
 
@@ -279,7 +281,8 @@ def run_analysis_handler(
         'input_problem', show the person the problems as they are; 'option'
         or 'role', when given, is the name of the option or the column to
         change. If the status is 'unavailable', a data source could not be
-        reached: say so and try again later.
+        reached or does not hold the figures: say so, and try again later
+        unless the message says asking again will not help.
         """
         answer, result, guarded = run_and_keep_result(
             analysis_id, counts, options, hidden_counts

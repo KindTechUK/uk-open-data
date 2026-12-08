@@ -6,6 +6,7 @@ from a person-level input (a postcode, a neighbourhood code attached to a small
 count) turns up anywhere in a result, the result is withheld.
 """
 
+import logging
 import re
 from collections.abc import Iterable, Iterator
 from typing import Any
@@ -14,6 +15,7 @@ from typing import Any
 # not treated as identifying.
 MIN_ROW_VALUE_LENGTH = 4
 _POSTCODE = re.compile(r"^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$")
+logger = logging.getLogger(__name__)
 
 
 class PrivacyError(RuntimeError):
@@ -47,6 +49,16 @@ def ensure_totals_only(
         msg = f"A value from the input rows appeared in the result at: {places}."
         raise PrivacyError(msg)
     return payload
+
+
+def log_failed_source(error: Exception) -> None:
+    """Log that a data source failed, by the kind of error and any status.
+
+    The error's own text can hold the address asked for, so it is never logged.
+    """
+    status = getattr(getattr(error, "response", None), "status_code", None)
+    answered = f", status {status}" if status else ""
+    logger.warning("A data source failed: %s%s", type(error).__name__, answered)
 
 
 def looks_like_postcode(value: object) -> bool:
