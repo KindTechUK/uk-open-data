@@ -14,6 +14,7 @@ import pandas as pd
 
 from uk_open_data._mapping import geo_code_field
 from uk_open_data.analyses._deprivation import ENGLAND, WALES
+from uk_open_data.areas import local_authorities, local_authority_lookup
 
 # The fields the boundary service names a council's code and name by, for
 # today's codes (those of 2025).
@@ -56,9 +57,35 @@ _AREAS = [
     ("E01000008", "Bristol 001A", "E06000023", "Bristol, City of", 4, 4, 1900),
     ("E01000009", "Bristol 001B", "E06000023", "Bristol, City of", 5, 5, 2100),
     ("E01000010", "County Durham 001A", "E06000047", "County Durham", 9, 9, 1200),
-    # Here so "London" has a council whose name holds it. It has no residents,
-    # so the shares of England's residents are those of the ten above.
+    # Here so "London" and "Gloucestershire" have a council whose name holds
+    # them. They have no residents, so the shares of England's residents are
+    # those of the ten above.
     ("E01000011", "City of London 001A", "E09000001", "City of London", 11, 10, 0),
+    (
+        "E01000012",
+        "South Gloucestershire 001A",
+        "E06000025",
+        "South Gloucestershire",
+        12,
+        10,
+        0,
+    ),
+]
+# A neighbourhood with no residents in each other council of London and each
+# district of Gloucestershire, so naming either lists all of its councils, as
+# the full index does.
+_LISTED = {
+    code: name for code, name in local_authorities().items() if code.startswith("E09")
+} | {
+    part.lad_code: part.lad_name
+    for part in local_authority_lookup("county")
+    if part.area_name == "Gloucestershire"
+}
+_HELD = {lad_code for _, _, lad_code, *_ in _AREAS}
+_AREAS += [
+    (f"E0110{number:04d}", f"{name} 001A", code, name, len(_AREAS) + number, 10, 0)
+    for number, (code, name) in enumerate(_LISTED.items(), start=1)
+    if code not in _HELD
 ]
 
 # A postcode that must never appear in any tool result.
@@ -137,7 +164,7 @@ def need_frame(*args: object, **kwargs: object) -> pd.DataFrame:
 
 
 def england_frame() -> pd.DataFrame:
-    """An eleven-neighbourhood England in the shape ``load_imd`` returns."""
+    """A small England in the shape ``load_imd`` returns."""
     rows = []
     for code, name, lad_code, lad_name, rank, decile, residents in _AREAS:
         row: dict[str, Any] = {
@@ -193,11 +220,11 @@ def wales_frame() -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-# Invented connectivity scores for the fourteen neighbourhoods above, by public
-# transport and on foot: (LSOA code, public transport, walking). Ranked across
-# both nations, the three lowest of each make its least-connected fifth: two in
-# Lewisham and one in Denbighshire by public transport, and one each in
-# Lewisham, Bristol and Cardiff on foot.
+# Invented connectivity scores for the fourteen neighbourhoods above that have
+# residents, by public transport and on foot: (LSOA code, public transport,
+# walking). Ranked across both nations, the three lowest of each make its
+# least-connected fifth: two in Lewisham and one in Denbighshire by public
+# transport, and one each in Lewisham, Bristol and Cardiff on foot.
 CONNECTIVITY = (
     ("E01000001", 10.0, 50.0),
     ("E01000002", 12.0, 52.0),

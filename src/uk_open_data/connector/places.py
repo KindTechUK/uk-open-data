@@ -37,7 +37,12 @@ from uk_open_data.analyses._deprivation import (
 )
 from uk_open_data.analyses._steps import name_key, place_key, places_by_key
 from uk_open_data.analyses.sources import POSTCODES_IO, ons_postcode_lookup
-from uk_open_data.areas import current_code, local_authorities, retired
+from uk_open_data.areas import (
+    current_code,
+    local_authorities,
+    local_authority_lookup,
+    retired,
+)
 from uk_open_data.connector.privacy import ensure_totals_only, looks_like_postcode
 from uk_open_data.postcodes import (
     PostcodeTableError,
@@ -93,11 +98,33 @@ _LONDON_COUNCILS = {
     for code, name in sorted(local_authorities().items(), key=lambda pair: pair[1])
     if code.startswith("E09")
 }
+
+
+def _county_districts() -> dict[str, dict[str, str]]:
+    """The districts of each county with two tiers of council, such as Kent.
+
+    Each county is given by the words that name it, and its districts by code,
+    in name order. A unitary council is its own county in the lookup, so it is
+    left out.
+    """
+    counties: dict[str, dict[str, str]] = {}
+    for part in sorted(local_authority_lookup("county"), key=lambda p: p.lad_name):
+        if part.area_code != part.lad_code:
+            districts = counties.setdefault(name_key(part.area_name), {})
+            districts[part.lad_code] = part.lad_name
+    return counties
+
+
 # Areas larger than one council, by the words that name them, with their
 # councils. This tool describes one council at a time, so such a name is
 # answered with a choice of them, not with a council whose name holds it, as
-# the City of London's holds "London".
-_WIDER_AREAS = {"london": _LONDON_COUNCILS, "greater london": _LONDON_COUNCILS}
+# the City of London's holds "London" and South Gloucestershire's holds
+# "Gloucestershire".
+_WIDER_AREAS = {
+    "london": _LONDON_COUNCILS,
+    "greater london": _LONDON_COUNCILS,
+    **_county_districts(),
+}
 _OTHER_NATION_CODE = re.compile(r"^[SN]\d{8}$|^95[A-Z]{2}\d{2}(S\d)?$")
 _OUTCODE = re.compile(r"^[A-Z]{1,2}\d[A-Z\d]?$")
 _POSTCODE_INSIDE = re.compile(r"\b[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}\b")
@@ -150,8 +177,8 @@ def describe_place(place: str) -> dict[str, Any]:
 
     Returns:
         A dict of plain JSON types. ``status`` is one of ``found``, ``choose``
-        (several places match, or an area with several councils such as
-        London is named; ``matches`` lists them), ``not_found``,
+        (several places match, or an area with several councils is named,
+        such as London or Kent; ``matches`` lists them), ``not_found``,
         ``not_covered`` (outside England and Wales), ``not_accepted`` (a full
         postcode or a street address, which is never looked up or repeated) or
         ``unavailable`` (a data source could not be reached). When found it
@@ -218,19 +245,35 @@ def _describe(text: str) -> dict[str, Any]:
         if code[:1] not in INDICES:
             return _not_covered()
         return _describe_authorities(_by_authority_code(code), "name")
-    councils = _WIDER_AREAS.get(name_key(text))
-    if councils is not None:
-        return _choose(
-            councils,
-            f"That area has {len(councils)} councils, and this describes one at a "
-            "time. Ask which one is meant, then call again with its code.",
-        )
+    area = _WIDER_AREAS.get(name_key(text))
+    if area is not None:
+        return _choose_in_area(area)
     codes = _by_authority_name(text, "E")
     if _names_part_of(text, _WELSH_KEYS):
         codes += _by_authority_name(text, "W")
     if not codes and _names_part_of(text, _UNCOVERED_KEYS):
         return _not_covered()
     return _describe_authorities(codes, "name")
+
+
+def _choose_in_area(area: dict[str, str]) -> dict[str, Any]:
+    """Ask which of an area's councils is meant, of those the index holds.
+
+    A copy of the index kept on this machine may hold only some councils, and
+    one it does not hold would not be found when asked for by its code.
+    """
+    held = {
+        code: name for code, name in area.items() if code in _authority_names(code[:1])
+    }
+    if not held:
+        return _describe_authorities([], "name")
+    some = " The figures here cover only those listed." if held != area else ""
+    return _choose(
+        held,
+        f"That area is split into {len(area)} local authorities, and this "
+        f"describes one at a time.{some} Ask which one is meant, then call again "
+        "with its code.",
+    )
 
 
 def _names_part_of(text: str, keys: tuple[str, ...]) -> bool:

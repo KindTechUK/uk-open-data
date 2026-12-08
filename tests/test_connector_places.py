@@ -125,6 +125,34 @@ def test_london_as_a_whole_asks_which_of_its_councils(name: str) -> None:
     assert "figures" not in answer
 
 
+def test_a_county_asks_which_of_its_districts() -> None:
+    answer = describe_place("Gloucestershire")
+
+    assert answer["status"] == "choose"
+    assert [match["name"] for match in answer["matches"]] == [
+        "Cheltenham",
+        "Cotswold",
+        "Forest of Dean",
+        "Gloucester",
+        "Stroud",
+        "Tewkesbury",
+    ]
+    assert "figures" not in answer
+
+
+def test_a_county_lists_only_the_districts_the_index_holds() -> None:
+    # The small England of the tests holds one of Staffordshire's eight
+    # districts and none of Hampshire's.
+    answer = describe_place("Staffordshire")
+
+    assert answer["status"] == "choose"
+    assert answer["matches"] == [
+        {"kind": "local_authority", "code": "E07000195", "name": "Newcastle-under-Lyme"}
+    ]
+    assert describe_place("E07000195")["status"] == "found"
+    assert describe_place("Hampshire")["status"] == "not_found"
+
+
 def test_unknown_name_is_not_found_and_not_repeated() -> None:
     answer = describe_place("Atlantis-on-Sea")
 
