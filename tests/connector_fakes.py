@@ -14,6 +14,7 @@ import pandas as pd
 
 from uk_open_data._mapping import geo_code_field
 from uk_open_data.analyses._deprivation import ENGLAND, WALES
+from uk_open_data.areas import local_authorities, local_authority_lookup
 
 # The fields the boundary service names a council's code and name by, for
 # today's codes (those of 2025).
@@ -69,6 +70,22 @@ _AREAS = [
         10,
         0,
     ),
+]
+# A neighbourhood with no residents in each other council of London and each
+# district of Gloucestershire, so naming either lists all of its councils, as
+# the full index does.
+_LISTED = {
+    code: name for code, name in local_authorities().items() if code.startswith("E09")
+} | {
+    part.lad_code: part.lad_name
+    for part in local_authority_lookup("county")
+    if part.area_name == "Gloucestershire"
+}
+_HELD = {lad_code for _, _, lad_code, *_ in _AREAS}
+_AREAS += [
+    (f"E0110{number:04d}", f"{name} 001A", code, name, len(_AREAS) + number, 10, 0)
+    for number, (code, name) in enumerate(sorted(_LISTED.items()), start=1)
+    if code not in _HELD
 ]
 
 # A postcode that must never appear in any tool result.

@@ -245,20 +245,33 @@ def _describe(text: str) -> dict[str, Any]:
         if code[:1] not in INDICES:
             return _not_covered()
         return _describe_authorities(_by_authority_code(code), "name")
-    councils = _WIDER_AREAS.get(name_key(text))
-    if councils is not None:
-        return _choose(
-            councils,
-            f"That area is split into {len(councils)} local authorities, and this "
-            "describes one at a time. Ask which one is meant, then call again "
-            "with its code.",
-        )
+    area = _WIDER_AREAS.get(name_key(text))
+    if area is not None:
+        return _choose_in_area(area)
     codes = _by_authority_name(text, "E")
     if _names_part_of(text, _WELSH_KEYS):
         codes += _by_authority_name(text, "W")
     if not codes and _names_part_of(text, _UNCOVERED_KEYS):
         return _not_covered()
     return _describe_authorities(codes, "name")
+
+
+def _choose_in_area(area: dict[str, str]) -> dict[str, Any]:
+    """Ask which of an area's councils is meant, of those the index holds.
+
+    A copy of the index kept on this machine may hold only some councils, and
+    one it does not hold would not be found when asked for by its code.
+    """
+    held = {code: name for code, name in area.items() if _by_authority_code(code)}
+    if not held:
+        return _describe_authorities([], "name")
+    some = " The figures here cover only those listed." if held != area else ""
+    return _choose(
+        held,
+        f"That area is split into {len(area)} local authorities, and this "
+        f"describes one at a time.{some} Ask which one is meant, then call again "
+        "with its code.",
+    )
 
 
 def _names_part_of(text: str, keys: tuple[str, ...]) -> bool:
