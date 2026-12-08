@@ -1948,15 +1948,19 @@ district or by its council's name or part of it, such as "Glasgow City
 Council" or "Orkney". A council's older name finds the council it is today, as
 in the analyses: Allerdale finds Cumberland. "London" or "Greater London" gives
 <code>choose</code>, listing all 33 of London's councils, because the tool describes one
-council at a time. The City of London is found by its own name.</p>
+council at a time. The City of London is found by its own name. A county with
+two tiers of council, such as "Kent" or "Gloucestershire County Council", gives
+<code>choose</code> too, listing its districts. Older county names, such as Berkshire,
+are matched like any other name, so "Berkshire" finds West Berkshire.</p>
 <p>The deprivation index is read from a copy kept on this machine when there is
 one, and the source in the answer then says so. When you host the connector,
 keep both nations' indices when the image is built, so the first call does not
 wait on a download. <a href="../datasets/#keeping-the-datasets-on-this-machine"><code>download_datasets()</code></a>
 keeps them, with everything the analyses use. A copy kept with <code>uk_open_data.imd.keep_imd</code>
 that leaves out the types of deprivation gives the same answer without that
-table, and says so in <code>warnings</code>. A copy that cannot be read gives the status
-<code>unavailable</code>.</p>
+table, and says so in <code>warnings</code>. One that holds only some councils lists only
+those when an area such as London or Kent is named. A copy that cannot be read
+gives the status <code>unavailable</code>.</p>
 <p>A postcode district is looked up in the
 <a href="../postcodes/">postcode table on this machine</a> when one is installed, so it is
 not sent anywhere. Without a table it is sent to postcodes.io. Either way the
