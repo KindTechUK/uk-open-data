@@ -64,6 +64,7 @@ connector = [
 package-dir = {"" = "src"}
 
 [tool.setuptools.package-data]
+"uk_open_data" = ["py.typed"]
 "uk_open_data.areas" = ["data/*.json"]
 "uk_open_data.geo" = ["data/*.csv"]
 "uk_open_data.ons" = ["data/*.csv"]
