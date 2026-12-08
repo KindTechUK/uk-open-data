@@ -21,6 +21,8 @@ def main() -> None:
     assert ons_catalog.read_text(encoding="utf-8").splitlines()[0] == (
         "id,name,sourceName"
     )
+    # The marker that tells type checkers the package has type hints ships.
+    assert files("uk_open_data").joinpath("py.typed").is_file()
     # The table of council codes ships, so codes from any year can be matched.
     from uk_open_data.areas import current_code
 
