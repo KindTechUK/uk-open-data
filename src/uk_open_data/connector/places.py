@@ -67,6 +67,11 @@ ADDRESS = (
     "was not looked up or sent anywhere. Give the name of the council area, or "
     "the first half of the postcode, such as SE13."
 )
+PART_OF_A_NAME = (
+    "That is part of the name of each local authority listed, so it may mean "
+    "one of them or a wider area, such as a county. This describes one local "
+    "authority at a time. Ask which one is meant, then call again with its code."
+)
 
 NO_DOMAINS = (
     "The copy of the deprivation index kept on this machine does not hold the "
@@ -177,8 +182,9 @@ def describe_place(place: str) -> dict[str, Any]:
 
     Returns:
         A dict of plain JSON types. ``status`` is one of ``found``, ``choose``
-        (several places match, or an area with several councils is named,
-        such as London or Kent; ``matches`` lists them), ``not_found``,
+        (several places match, an area with several councils is named, such
+        as London or Kent, or a name is only part of a council's, such as
+        Berkshire; ``matches`` lists them), ``not_found``,
         ``not_covered`` (outside England and Wales), ``not_accepted`` (a full
         postcode or a street address, which is never looked up or repeated) or
         ``unavailable`` (a data source could not be reached). When found it
@@ -248,12 +254,15 @@ def _describe(text: str) -> dict[str, Any]:
     area = _WIDER_AREAS.get(name_key(text))
     if area is not None:
         return _choose_in_area(area)
-    codes = _by_authority_name(text, "E")
+    # No council has this name, so it may mean a wider area, such as Berkshire.
+    codes = _by_part_of_name(text, "E")
     if _names_part_of(text, _WELSH_KEYS):
-        codes += _by_authority_name(text, "W")
-    if not codes and _names_part_of(text, _UNCOVERED_KEYS):
+        codes += _by_part_of_name(text, "W")
+    if codes:
+        return _choose_from(codes, PART_OF_A_NAME)
+    if _names_part_of(text, _UNCOVERED_KEYS):
         return _not_covered()
-    return _describe_authorities(codes, "name")
+    return _describe_authorities([], "name")
 
 
 def _choose_in_area(area: dict[str, str]) -> dict[str, Any]:
@@ -347,12 +356,20 @@ def _describe_authorities(codes: list[str], matched_from: str) -> dict[str, Any]
             "code.",
         )
     if len(codes) > 1:
-        return _choose(
-            {code: _authority_names(code[:1])[code] for code in codes[:MAX_MATCHES]},
+        return _choose_from(
+            codes,
             "More than one local authority matched. Ask which one is meant, then "
             "call again with its code.",
         )
     return _describe_authority(codes[0], matched_from)
+
+
+def _choose_from(codes: list[str], message: str) -> dict[str, Any]:
+    """Ask the caller to choose between the first of these councils, by code."""
+    return _choose(
+        {code: _authority_names(code[:1])[code] for code in codes[:MAX_MATCHES]},
+        message,
+    )
 
 
 def _choose(councils: dict[str, str], message: str) -> dict[str, Any]:
@@ -598,15 +615,15 @@ def _by_authority_code(code: str) -> list[str]:
     return [code] if code in _authority_names(code[:1]) else []
 
 
-def _by_authority_name(text: str, nation: str) -> list[str]:
-    """Codes of a nation's local authorities whose name matches ``text``."""
+def _by_part_of_name(text: str, nation: str) -> list[str]:
+    """Codes of a nation's local authorities whose name holds ``text``'s words.
+
+    A council named in full is found before this, by its name.
+    """
     wanted = name_key(text)
     if not wanted:
         return []
     keys = _nation(nation).keys
-    exact = [code for code, key in keys.items() if key == wanted]
-    if exact:
-        return exact
     return [code for code, key in keys.items() if f" {wanted} " in f" {key} "]
 
 
