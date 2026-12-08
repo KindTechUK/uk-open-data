@@ -9,6 +9,7 @@ from need_fakes import COUNCIL_COUNTS, RUNS, area, keep_places, serve_gov_uk
 from spreadsheets import ods
 
 from uk_open_data.analyses import AnalysisInputError, AnalysisResult, run_analysis
+from uk_open_data.analyses.datasets import download_datasets
 from uk_open_data.analyses.need_reach import clear_need_cache, download_need_figures
 from uk_open_data.homelessness import api
 
@@ -153,3 +154,18 @@ def test_kept_homelessness_figures_keep_the_quarter_and_the_missing_councils(
         warning.startswith("MHCLG has no figures for April to June 2026 from 2 ")
         for warning in result.warnings
     )
+
+
+def test_keeping_both_needs_fetches_the_file_once(gov_uk: mock.MagicMock) -> None:
+    """Both needs come from one file, so keeping them fetches it once (#241)."""
+    kept = download_datasets("mhclg-homelessness")
+
+    assert [path.name for path in kept["mhclg-homelessness"]] == [
+        "owed_a_homelessness_duty.json",
+        "in_temporary_accommodation.json",
+    ]
+    assert [call.args[0] for call in gov_uk.call_args_list] == [
+        "https://www.gov.uk/api/content/government/statistical-data-sets/"
+        "live-tables-on-homelessness",
+        QUARTER_FILE,
+    ]
