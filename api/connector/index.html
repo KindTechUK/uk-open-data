@@ -1927,7 +1927,8 @@ the answer gives today's code: <code>E08000019</code>, Sheffield's code until 31
 </code></pre></div>
 <p><code>status</code> is <code>found</code>, <code>choose</code> (several places match, listed in <code>matches</code>),
 <code>not_found</code>, <code>not_covered</code> (outside England and Wales), <code>not_accepted</code> (a full postcode
-or a street address) or <code>unavailable</code> (a data source could not be reached).</p>
+or a street address) or <code>unavailable</code> (a data source could not be reached, or
+does not hold the figures).</p>
 <p>A full postcode is not accepted, even a venue's, because nothing tells a
 venue's postcode from a person's home. It is not looked up, sent anywhere or
 repeated, and the message asks for the first half of the postcode or the name
@@ -2063,7 +2064,8 @@ that too. An assistant should ask the person for the area they serve when the
 question is about where they are missing.</p>
 <p><code>status</code> is <code>ok</code>, <code>would_hide_counts</code>, <code>input_problem</code> (<code>problems</code> lists what
 to fix, for example an option the analysis needs), <code>needs_rows</code>, <code>unknown_analysis</code> or
-<code>unavailable</code> (a data source the analysis needs could not be reached).</p>
+<code>unavailable</code> (a data source the analysis needs could not be reached, or does
+not hold the figures).</p>
 <p>A problem sentence is written for the person and names an option by the label
 they read, in quotes: "Change 'Area you serve' to include them." An assistant
 passes options by their code names, so when the analysis says which one a
