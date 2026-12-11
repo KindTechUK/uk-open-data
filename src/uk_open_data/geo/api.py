@@ -384,18 +384,25 @@ def _ask(url: str, params: dict[str, Any]) -> dict[str, Any]:
     """Ask a boundary service, raising when it answers with an error.
 
     The service can answer 200 with an error in the body, so that is checked
-    as well as the status.
+    as well as the status. The error raised carries the code in the body as
+    its status, so 499 for a service that has gone is known to last.
 
     Raises:
         requests.RequestException: If the service cannot be reached, or
             answers with an error.
     """
-    answer = _http.get(url, params=params).json()
+    reply = _http.get(url, params=params)
+    answer = reply.json()
     if isinstance(answer, dict) and answer.get("error"):
         error = answer["error"]
         reason = error.get("message") if isinstance(error, dict) else error
+        code = error.get("code") if isinstance(error, dict) else None
+        carried = None
+        if isinstance(code, int):
+            reply.status_code = code
+            carried = reply
         msg = f"The boundary service answered with an error: {reason}"
-        raise requests.HTTPError(msg)
+        raise requests.HTTPError(msg, response=carried)
     return answer
 
 

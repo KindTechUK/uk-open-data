@@ -28,6 +28,9 @@ RETRY_STATUS = frozenset({429, 500, 502, 503, 504})
 # Answers that say what was asked for is not there, Not Found and Gone. Unlike
 # those above, they will be the same next time.
 GONE = frozenset({404, 410})
+# The answers that refuse a request (4xx) but say to come back: Request
+# Timeout, and Too Many Requests. Every other one will be the same next time.
+COME_BACK = frozenset({408, 429})
 TIMEOUT = 60
 HOME = "https://github.com/KindTechUK/uk-open-data"
 # Names the package and its version, so a source can tell who is asking.
@@ -78,6 +81,19 @@ def gone(error: Exception) -> bool:
     that carries no answer from a source, such as a refused connection, is not.
     """
     return status(error) in GONE
+
+
+def lasting(error: Exception) -> bool:
+    """Whether asking again would fail the same way.
+
+    A source that refuses a request with a 4xx status, such as Forbidden or
+    Not Found, refuses it again next time, unless the status says to come
+    back. So does a connection whose certificate or proxy is refused.
+    """
+    if isinstance(error, _LASTING):
+        return True
+    answered = status(error)
+    return answered is not None and 400 <= answered < 500 and answered not in COME_BACK
 
 
 def status(error: Exception) -> int | None:

@@ -1130,10 +1130,10 @@ def _kept_or_fetched(
         figures = _in_nations(measure.fetch(), measure)
     except (TypeError, ValueError, KeyError, requests.HTTPError) as error:
         if isinstance(error, requests.HTTPError) and not _http.gone(error):
-            # A source that is down, busy or turns the request away may
-            # answer next time, so the error is let out, as for every source.
-            # One that answers that the figures are not there will answer the
-            # same next time, like a table whose layout has changed.
+            # Any other failed answer is let out, as for every source, and the
+            # message says whether asking again could help. One that answers
+            # that the figures are not there is the same next time, like a
+            # table whose layout has changed, and the advice says what to check.
             raise
         # The error's own text can name the table a person gave, so it is
         # left out and the message says what to check instead.

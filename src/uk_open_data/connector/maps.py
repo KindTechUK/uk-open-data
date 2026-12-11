@@ -14,6 +14,7 @@ import threading
 from collections.abc import Callable, Iterable
 from typing import Any
 
+from uk_open_data import _http
 from uk_open_data.analyses import AnalysisResult, load_map_boundaries, render_map
 from uk_open_data.connector.privacy import find_row_values
 
@@ -48,6 +49,14 @@ NO_OUTLINES = (
     "No map was drawn, because the outlines of the areas could not be fetched "
     "just now. The figures are not affected. The Kindtech Evidence page and "
     "the command line tool draw the map."
+)
+# The service that holds the outlines refused the request, and would again.
+# The Evidence page and the command line ask the same service, so neither is
+# offered.
+OUTLINES_REFUSED = (
+    "No map was drawn, because the service that holds the outlines of the "
+    "areas turned the request away, so asking again will not draw it. The "
+    "figures are not affected."
 )
 TOO_SLOW = (
     "No map was drawn, because the outlines of the areas were slow to arrive "
@@ -105,7 +114,7 @@ def picture_for(
         # and outlines a host reads from its own files. The error text can
         # hold a web address or a path, so only its kind is logged.
         logger.warning("A map could not be drawn: %s", type(error).__name__)
-        return None, NO_OUTLINES
+        return None, OUTLINES_REFUSED if _http.lasting(error) else NO_OUTLINES
     layers = _that_fit(layers)
     if not layers:
         return None, TOO_LARGE

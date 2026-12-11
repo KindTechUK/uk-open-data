@@ -861,3 +861,42 @@ def test_a_source_that_does_not_hold_the_figures_is_not_asked_again(
         ),
     }
     assert "example.invalid" not in caplog.text
+
+
+def _refused(status: int) -> requests.HTTPError:
+    """A source's answer that it will not give what was asked, as ``status``."""
+    response = requests.Response()
+    response.status_code = status
+    return requests.HTTPError(f"{status} https://example.invalid", response=response)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        _refused(403),
+        _refused(400),
+        requests.exceptions.SSLError("https://example.invalid"),
+        requests.exceptions.ProxyError("https://example.invalid"),
+    ],
+)
+def test_a_failure_that_will_happen_again_is_not_asked_again(
+    error: Exception, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A source that turns the request away does so next time too (#249)."""
+
+    def refuse(*args: object, **kwargs: object) -> None:
+        raise error
+
+    monkeypatch.setattr(who_we_miss, "load_ons", refuse)
+
+    answer = run_analysis_on_counts("who-we-miss", GROUP_COUNTS, options=CATCHMENT)
+
+    assert answer == {
+        "status": "unavailable",
+        "message": (
+            "A data source this analysis needs turned the request away, or could "
+            "not be reached safely. Asking again will not help: this is a fault "
+            "on the server or the source, not in what you asked."
+        ),
+    }
+    assert "example.invalid" not in caplog.text

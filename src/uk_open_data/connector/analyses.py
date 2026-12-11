@@ -50,6 +50,11 @@ NOT_HELD = (
     "A data source this analysis needs answered that it does not hold the figures "
     "asked for. Asking again will not help: the source may have moved."
 )
+TURNED_AWAY = (
+    "A data source this analysis needs turned the request away, or could not be "
+    "reached safely. Asking again will not help: this is a fault on the server or "
+    "the source, not in what you asked."
+)
 ROWS_LEFT_OUT = (
     "These tables are not empty. Each holds a row for every area, for a map or "
     "a download, so their rows are left out of an answer in a chat. The analysis "
@@ -241,7 +246,12 @@ def run_and_keep_result(
         return ensure_totals_only(problem, guarded), None, []
     except requests.RequestException as error:
         log_failed_source(logger, error)
-        message = NOT_HELD if _http.gone(error) else UNAVAILABLE
+        if _http.gone(error):
+            message = NOT_HELD
+        elif _http.lasting(error):
+            message = TURNED_AWAY
+        else:
+            message = UNAVAILABLE
         return {"status": "unavailable", "message": message}, None, []
     payload = result.to_dict(include_detail=False)
     hidden = _hidden_in_answer(payload)

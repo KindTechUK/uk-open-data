@@ -81,6 +81,15 @@ NOT_HELD = (
     "A data source answered that it does not hold the figures asked for. Asking "
     "again will not help: the source may have moved."
 )
+TURNED_AWAY = (
+    "A data source turned the request away, or could not be reached safely. "
+    "Asking again will not help: this is a fault on the server or the source, not "
+    "in what you asked."
+)
+NO_POSTCODE_TABLE = (
+    "The postcode table kept on this server could not be read. This is a fault "
+    "on the server, not in what you asked."
+)
 
 NO_DOMAINS = (
     "The copy of the deprivation index kept on this machine does not hold the "
@@ -219,9 +228,16 @@ def describe_place(place: str) -> dict[str, Any]:
             "The deprivation figures kept on this server could not be read. This "
             "is a fault on the server, not in what you asked.",
         )
-    except (requests.RequestException, PostcodeTableError) as error:
+    except PostcodeTableError:
+        logger.warning("The postcode table kept on this server could not be read.")
+        return _status("unavailable", NO_POSTCODE_TABLE)
+    except requests.RequestException as error:
         log_failed_source(logger, error)
-        return _status("unavailable", NOT_HELD if _http.gone(error) else UNAVAILABLE)
+        if _http.gone(error):
+            return _status("unavailable", NOT_HELD)
+        if _http.lasting(error):
+            return _status("unavailable", TURNED_AWAY)
+        return _status("unavailable", UNAVAILABLE)
 
 
 @_caches.register

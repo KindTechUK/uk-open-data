@@ -14,6 +14,7 @@ the result does not already hold.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import math
 import threading
@@ -24,7 +25,7 @@ from typing import Any
 
 import requests
 
-from uk_open_data import _caches
+from uk_open_data import _caches, _http
 from uk_open_data._mapping import geo_code_field
 from uk_open_data.analyses._model import AnalysisResult, MapLayer, MapSpec, Source
 from uk_open_data.analyses.sources import OUTLINES_MONTH
@@ -216,18 +217,23 @@ def load_map_boundaries(result: AnalysisResult, fine: bool = True) -> dict[str, 
 
     Raises:
         ValueError: If the result has no map.
+        requests.RequestException: If no outline of the areas came because the
+            service refused the request, as it would again.
     """
     spec = _map_of(result)
     table = result.table(spec.table)
     codes = [str(row[spec.code_column]) for row in table.rows]
     few = len(codes) <= _FINE_UP_TO.get(spec.geography_type, 0)
     detail = _DETAIL_M[spec.geography_type] if fine and few else None
-    features = _outlines(spec.geography_type, spec.geography_year, codes, detail)
+    year = spec.geography_year
+    features: list[dict[str, Any]] = []
     if detail is not None:
         # A rough outline is better than a hole in the map, or no map.
-        left = _without_outline(features, codes)
-        features += _outlines(spec.geography_type, spec.geography_year, left, None)
-        detail = None if len(left) == len(codes) else detail
+        with contextlib.suppress(requests.RequestException):
+            features = _outlines(spec.geography_type, year, codes, detail)
+    left = _without_outline(features, codes)
+    features += _outlines(spec.geography_type, year, left, None)
+    detail = None if len(left) == len(codes) else detail
     focus = _focus(result, spec)
     around, fine_around = _surroundings(features, set(codes), focus, detail is not None)
     return {
@@ -247,6 +253,10 @@ def _outlines(
 
     The service is asked for a batch of codes at a time, and a batch it could
     not fetch gives nothing.
+
+    Raises:
+        requests.RequestException: If none came because the service refused
+            the request, as it would again.
     """
     field = geo_code_field(geography_type, year)
     features = _batches(geography_type, year, field, codes, detail)
@@ -267,10 +277,15 @@ def _batches(
 
     With a detail in metres the full outlines are asked for, with anything
     finer than that left out. Without one, the 200 metre outlines are.
+
+    Raises:
+        requests.RequestException: If none came and the service refused the
+            request, as it would again.
     """
     size = BOUNDARY_BATCH_SIZE if detail is None else _FINE_BATCH[geography_type]
     layer = BOUNDARY_TYPE if detail is None else _FINE_TYPE[geography_type]
     features: list[dict[str, Any]] = []
+    refused: requests.RequestException | None = None
     for start in range(0, len(codes), size):
         filters: dict[str, Any] = {field: codes[start : start + size]}
         try:
@@ -283,10 +298,14 @@ def _batches(
                 simplify_m=detail,
                 **filters,
             )
-        except requests.RequestException:
+        except requests.RequestException as error:
             # A batch that does not come is asked for again, or drawn coarser.
+            # One the service refused would be refused again.
+            refused = error if _http.lasting(error) else refused
             continue
         features.extend(geojson.get("features", []))
+    if refused is not None and not features:
+        raise refused
     return features
 
 
@@ -356,7 +375,11 @@ def _surroundings(
 
 def _fine_authorities(codes: list[str]) -> dict[str, dict[str, Any]]:
     """Fetch the fine outlines of some local authorities, by code."""
-    fetched = _outlines(AROUND_TYPE, CODES_YEAR, codes, _DETAIL_M[AROUND_TYPE])
+    try:
+        fetched = _outlines(AROUND_TYPE, CODES_YEAR, codes, _DETAIL_M[AROUND_TYPE])
+    except requests.RequestException:
+        # Each keeps its 200 metre outline.
+        fetched = []
     return {
         _property(feature.get("properties") or {}, "CD"): feature for feature in fetched
     }
