@@ -27,7 +27,7 @@ import re
 import struct
 import zipfile
 from collections.abc import Iterable, Iterator
-from datetime import date
+from datetime import date, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -64,12 +64,15 @@ ATTRIBUTION = (
     "Contains OS data © Crown copyright and database right {year}",
     "Contains Royal Mail data © Royal Mail copyright and database right {year}",
 )
-# ONS's title for the lookup since its November 2026 edition. Earlier editions
-# were called "Postcode to OA (2021) to LSOA to MSOA to LAD Best Fit Lookup".
+# ONS's title for the lookup since its November 2026 edition.
 SOURCE_NAME = (
     "Postcode to 2021 Census Output Area to Lower Layer Super Output Area to "
     "Middle Layer Super Output Area to Local Authority District Lookup in the UK"
 )
+_EARLIER_SOURCE_NAME = (
+    "Postcode to OA (2021) to LSOA to MSOA to LAD Best Fit Lookup in the UK"
+)
+_RENAMED = date(2026, 11, 1)
 SOURCE_URL = "https://geoportal.statistics.gov.uk"
 
 _MAGIC = b"KTPC1\n"
@@ -442,7 +445,7 @@ def build_postcode_table(source: Path, output: Path, edition: str) -> dict[str, 
     year = date.today().year
     header = {
         "edition": edition,
-        "source": SOURCE_NAME,
+        "source": _source_name(edition),
         "source_url": SOURCE_URL,
         "publisher": "Office for National Statistics",
         "licence": "Open Government Licence v3.0",
@@ -465,6 +468,15 @@ def build_postcode_table(source: Path, output: Path, edition: str) -> dict[str, 
         "bytes": len(packed),
         "sha256": hashlib.sha256(packed).hexdigest(),
     }
+
+
+def _source_name(edition: str) -> str:
+    """Return the title ONS published an edition of the lookup under."""
+    try:
+        published = datetime.strptime(edition, "%B %Y").date()
+    except ValueError:
+        return SOURCE_NAME
+    return _EARLIER_SOURCE_NAME if published < _RENAMED else SOURCE_NAME
 
 
 def _source_rows(source: Path) -> Iterator[dict[str, str]]:
