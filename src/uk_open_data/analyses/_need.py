@@ -227,6 +227,13 @@ class Measure:
         return nations_label(self.nations, "or")
 
 
+# What to check when a built-in Nomis need's figures cannot be loaded.
+_NOMIS_ADVICE = (
+    "Nomis may have moved or changed the table. Its tables are listed at "
+    "https://www.nomisweb.co.uk/."
+)
+
+
 def nomis_measure(
     measure_id: str,
     label: str,
@@ -235,17 +242,13 @@ def nomis_measure(
     reason: str,
     caveat: str,
     nations: tuple[str, ...] = ("E", "W"),
-    advice: str = (
-        "Nomis may have moved or changed the table. Its tables are listed at "
-        "https://www.nomisweb.co.uk/."
-    ),
+    advice: str = _NOMIS_ADVICE,
 ) -> Measure:
     """Describe a count that Nomis publishes by local authority as a need.
 
     The filters are turned into a query only when the figures are fetched, so
     filters a person gave that cannot be sent are reported as their mistake.
     Nomis's answers are held in memory: :func:`clear_need_cache` forgets them.
-    ``advice`` says what to check when the figures cannot be loaded.
     """
     asked = dict(filters)
     return Measure(
