@@ -95,11 +95,55 @@ uv run --group dev mkdocs build --strict
 PyPI releases are published by `.github/workflows/release.yml` when a version tag
 such as `v0.2.0` is pushed. A tag publishes one project, `uk-open-data`.
 
-Before tagging, set the version in `pyproject.toml`, run `uv lock`, merge the
+Before tagging, refresh the postcode table if ONS has published a newer edition
+(see below). Then set the version in `pyproject.toml`, run `uv lock`, merge the
 change to `main`, and confirm CI passes. The workflow verifies that the tag
 matches the version, builds and smoke-tests the wheel and source distribution,
 generates attestations, and publishes through the `pypi` environment using
 Trusted Publishing. Do not upload distributions manually.
+
+### How is the postcode table refreshed?
+
+ONS publishes its postcode lookup four times a year, in February, May, August
+and November. Each version of the package fetches the one edition that
+`PUBLISHED_TABLE` in `src/uk_open_data/postcodes/offline.py` names, so refresh
+it before a release when a newer edition is out, and at least every six months.
+A table six months old misses about 0.4% of the postcodes in use, mostly on new
+housing estates.
+
+1. Download the newest "Postcode to 2021 Census Output Area to Lower Layer
+   Super Output Area to Middle Layer Super Output Area to Local Authority
+   District (*Month Year*) Lookup in the UK" from the Open Geography Portal.
+   Editions before November 2026 were called "Postcode to OA (2021) to LSOA to
+   MSOA to LAD Best Fit Lookup".
+2. Build the table, which prints its SHA-256:
+
+   ```bash
+   uv run uk-open-data postcodes build PCD_OA21_LSOA21_MSOA21_LAD_NOV26_UK_LU.zip \
+     postcodes-november-2026.gz --edition "November 2026"
+   ```
+
+3. Publish the file as a GitHub release named after it, not marked as latest:
+
+   ```bash
+   gh release create postcodes-november-2026 postcodes-november-2026.gz \
+     --title "Postcode table, November 2026" --latest=false
+   ```
+
+4. Point `PUBLISHED_TABLE` at the file, with its SHA-256 and edition. Change
+   the edition and count on the [Postcodes](docs/api/postcodes.md) page. If ONS
+   has renamed the lookup, change `SOURCE_NAME` too, and paste the table the
+   Datasets page's test prints.
+5. Run `uv run --group dev pytest -m live -k ons-postcode-lookup`. It fetches
+   the published file and checks its SHA-256.
+
+Never delete an old `postcodes-*` release: earlier versions of the package
+still fetch it.
+
+If the new edition has council codes the last one didn't, because councils
+were reorganised, stop. Moving to new council codes also moves `CODES_YEAR` in
+`uk_open_data.areas`, the maps' outlines and the workspace, so it is a release
+of its own, planned with them.
 
 ### What happened to `kindtech`, the old name?
 
