@@ -57,13 +57,15 @@ class _Nomis:
         self.asked.append((dataset, query))
         rows = []
         for code, name, each, oldest in RESIDENTS:
-            if query.get(AGE_COLUMN) != SINGLE_YEARS:
-                rows.append((code, name, "Total: All usual residents", 99 * each))
-                rows.append((code, name, "Aged 4 years and under", 5 * each))
             for age in range(101):
                 rows.append(
                     (code, name, _census_name(age), oldest if age == 100 else each)
                 )
+            # Totals of bands, after the single years, as one would overwrite
+            # the count of age 4 if it were read.
+            if query.get(AGE_COLUMN) != SINGLE_YEARS:
+                rows.append((code, name, "Total: All usual residents", 99 * each))
+                rows.append((code, name, "Aged 4 years and under", 5 * each))
         columns = ["geography_code", "geography_name", f"{AGE_COLUMN}_name"]
         return pd.DataFrame(rows, columns=[*columns, "obs_value"])
 
@@ -127,11 +129,20 @@ def test_people_are_grouped_by_their_own_bands_and_set_against_those_ages():
         ("18 - 24 yrs", "Aged 18 to 24"),
         ("AGED 18 TO 24", "Aged 18 to 24"),
         ("Age 18-24 years old", "Aged 18 to 24"),
+        ("18-24 year olds", "Aged 18 to 24"),
+        ("Ages 18-24", "Aged 18 to 24"),
+        ("Age: 18-24", "Aged 18 to 24"),
+        ("18\u201124", "Aged 18 to 24"),
+        ("18\u221224", "Aged 18 to 24"),
+        ("65 years and over", "Aged 65 and over"),
+        ("Over 65s", "Aged 65 and over"),
+        ("Under 18s", "Aged under 18"),
         ("16-200", "Aged 16 and over"),
+        ("101+", "Aged 100 and over"),
     ],
 )
 def test_bands_are_read_however_a_form_writes_them(label: str, group: str):
-    result = _run({label: 30, "Under 16": 30})
+    result = _run({label: 30})
 
     assert (group, 30) in [(name, people) for name, people, _ in _by_group(result)]
 
@@ -156,6 +167,55 @@ def test_an_exact_age_goes_into_the_band_that_holds_it():
         ("Aged under 18", 30, 54000),
         ("Aged 18 to 24", 50, 21000),
     ]
+
+
+@pytest.mark.usefixtures("nomis")
+def test_an_exact_age_no_band_holds_goes_in_a_broad_band_cut_to_the_gap():
+    result = _run({"18-24": 30, "35-44": 30, "30": 20})
+
+    assert [(name, people) for name, people, _ in _by_group(result)] == [
+        ("Aged 18 to 24", 30),
+        ("Aged 25 to 34", 20),
+        ("Aged 35 to 44", 30),
+    ]
+
+
+@pytest.mark.usefixtures("nomis")
+def test_exact_ages_beside_one_band_fill_the_ages_it_leaves():
+    result = _run({"90+": 15, "34": 20, "45": 30, "70": 40})
+
+    assert [(name, people) for name, people, _ in _by_group(result)] == [
+        ("Aged under 16", 0),
+        ("Aged 16 to 24", 0),
+        ("Aged 25 to 34", 20),
+        ("Aged 35 to 49", 30),
+        ("Aged 50 to 64", 0),
+        ("Aged 65 to 74", 40),
+        ("Aged 75 to 89", 0),
+        ("Aged 90 and over", 15),
+    ]
+
+
+@pytest.mark.usefixtures("nomis")
+def test_exact_ages_read_as_decimals_from_a_table_with_blanks_are_ages():
+    ages = pd.DataFrame({"Age": [34, 19, 70] * 10 + [None]})
+
+    result = run_analysis("who-we-miss", ages, columns={"group": "Age"}, options=BY_AGE)
+
+    people = {name: n for name, n, _ in _by_group(result)}
+    assert (people["Aged 16 to 24"], people["Aged 25 to 34"]) == (10, 10)
+    assert people["Aged 65 to 74"] == 10
+
+
+@pytest.mark.usefixtures("nomis")
+def test_the_residents_compared_are_called_those_of_the_ages_compared():
+    result = _run({"18-24": 50, "35-44": 50})
+
+    assert result.figure("residents").value == 51000
+    assert "ages compared" in result.figure("residents").label
+    assert not [c for c in result.caveats if "of every age" in c]
+    compared = next(s for s in result.working if s.title.startswith("Set your"))
+    assert "51,000 residents of the ages compared" in compared.detail
 
 
 @pytest.mark.usefixtures("nomis")

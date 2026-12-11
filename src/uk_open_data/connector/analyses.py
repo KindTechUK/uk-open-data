@@ -405,8 +405,10 @@ def _may_come_back(role: dict[str, Any], value: str) -> bool:
     pattern = role.get("reported_pattern", "")
     if not listed and not pattern:
         return True
+    # Runs of spaces are read as one, so a long value cannot make a pattern
+    # slow to match.
     return value.strip().casefold() in listed or bool(
-        pattern and re.fullmatch(pattern, value)
+        pattern and re.fullmatch(pattern, " ".join(value.split()), re.IGNORECASE)
     )
 
 

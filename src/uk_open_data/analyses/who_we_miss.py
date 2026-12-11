@@ -146,19 +146,27 @@ NO_KNOWN = ("no", "known")
 NOT_AT_ALL = ("not", "at", "all")
 # The census counts residents by single year of age, up to 100 and over.
 OLDEST = 100
-# A whole label that gives an age: a band such as "18-24", "25 to 34", "65+",
-# "65 and over", "Over 65" or "Under 18", or a person's exact age such as "34",
-# each with "aged" or "years" around it or not. A label with any other words
-# is not an age, so it says nothing more about a person than its band does.
-AGE_BAND = re.compile(
-    r"(?i)\s*(?:aged?\s*)?"
-    r"(?:(?P<low>\d{1,3})\s*(?:-|–|to)\s*(?P<high>\d{1,3})"
-    r"|(?P<start>\d{1,3})\s*(?:\+|plus|(?:and|or)\s*(?:over|older|above))"
-    r"|over\s*(?P<over>\d{1,3})"
-    r"|under\s*(?P<under>\d{1,3})"
-    r"|(?P<exact>\d{1,3}))"
-    r"\s*(?:years?|yrs?)?(?:\s*old)?\s*"
+# A whole label that gives a band of ages, such as "18-24", "25 to 34",
+# "65+", "65 years and over", "Over 65s" or "Under 18", with "aged", "ages"
+# or "years" around it or not. It is written in the syntax Python and
+# JavaScript share, and matched in full, ignoring case. A label with any other
+# words is not a band, so it says nothing more about a person than the band
+# does. The groups hold: 1 and 2 a range, 3 a start, 4 "over", 5 "under".
+_NUMBER = r"(\d{1,3})"
+_RANGES = (
+    rf"{_NUMBER}\s*(?:[-\u2010\u2011\u2013\u2014\u2212]|to)\s*{_NUMBER}"
+    rf"|{_NUMBER}\s*(?:years?\s*)?(?:\+|plus|(?:and|or)\s*(?:over|older|above))"
+    rf"|over\s*{_NUMBER}s?"
+    rf"|under\s*{_NUMBER}s?"
 )
+_AROUND = (
+    r"\s*(?:(?:aged?|ages)\s*:?\s*)?(?:",
+    r")\s*(?:(?:years?|yrs?)(?:\s*olds?)?)?\s*",
+)
+AGE_BAND = _RANGES.join(_AROUND)
+# The same, or a person's exact age, such as "34", which a table with blanks
+# holds as "34.0": group 6.
+_AGES = re.compile(f"{_RANGES}|{_NUMBER}(?:\\.0+)?".join(_AROUND), re.IGNORECASE)
 # The bands exact ages go in when no label gives a band: the census's broad
 # bands, with its youngest and its oldest joined.
 BROAD_BANDS = ((0, 15), (16, 24), (25, 34), (35, 49), (50, 64), (65, 74), (75, OLDEST))
@@ -342,7 +350,7 @@ INFO = AnalysisInfo(
                 ),
                 *(item.label for item in CHARACTERISTICS.values()),
             ),
-            reported_pattern=AGE_BAND.pattern,
+            reported_pattern=AGE_BAND,
         ),
         Role(
             name="postcode",
@@ -391,8 +399,8 @@ INFO = AnalysisInfo(
             label=LABELS["groups"],
             description=(
                 "Which census group each of your own labels belongs to, as "
-                "your label to census group. Labels left out are matched by "
-                "their wording."
+                "your label to census group, or for age to an age or a band "
+                "such as 18+. Labels left out are matched by their wording."
             ),
             default=None,
             private=True,
@@ -433,11 +441,15 @@ INFO = AnalysisInfo(
     has_map=False,
 )
 
+# Age's own caveat says which ages were compared instead.
+EVERY_AGE = (
+    "Residents are everyone counted in the area on census day, 21 March 2021, "
+    "of every age. The make-up of some areas has changed since."
+)
 CAVEATS = (
     "A gap is not proof of a barrier. Groups differ in age and in need, so a "
     "service for older people, say, will not match all residents.",
-    "Residents are everyone counted in the area on census day, 21 March 2021, "
-    "of every age. The make-up of some areas has changed since.",
+    EVERY_AGE,
     "With few people, a gap between two shares can be chance.",
 )
 
@@ -519,6 +531,17 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     figures = _figures(
         supplied, sum(weights), people, not_matched, lived, rows, privacy
     )
+    if characteristic is AGE:
+        figures = [
+            replace(
+                figure,
+                label="Residents of the ages compared, in the area you serve, "
+                "in the 2021 Census",
+            )
+            if figure.id == "residents"
+            else figure
+            for figure in figures
+        ]
     trail.hidden += sum(hide)
     trail.hidden += sum(figure.suppressed for figure in figures)
     trail.working.append(
@@ -526,7 +549,8 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
             title="Set your people against residents",
             detail=(
                 f"Area: {catchment.label}. {catchment.reason} It had "
-                f"{round(sum(lived)):,} residents in the census. For each "
+                f"{round(sum(lived)):,} {_residents_words(characteristic)} in "
+                "the census. For each "
                 "group, its share of your people was divided by its share of "
                 "residents. A group is under-represented when the result is "
                 f"below {cut}."
@@ -559,7 +583,10 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
             *_choices(characteristic, groups.compared, catchment, cut, threshold),
         ),
         checks=_checks(mode, characteristic, groups.compared, catchment),
-        caveats=(*CAVEATS, characteristic.caveat),
+        caveats=(
+            *(c for c in CAVEATS if characteristic is not AGE or c != EVERY_AGE),
+            characteristic.caveat,
+        ),
         warnings=tuple(trail.warnings),
         sources=tuple(trail.sources),
         privacy=_privacy(threshold, trail),
@@ -1051,8 +1078,10 @@ def _age_groups(
 ) -> tuple[tuple[_Compared, ...], dict[str, str | None]]:
     """The bands a charity's labels give, and the band each label goes in.
 
-    An exact age goes in the band that holds it, or in the census's broad
-    bands when no label gives a band. A label that gives no age goes in none.
+    An exact age goes in the band that holds it. When no band holds it, it
+    goes in the census's broad band that does, cut to the ages the labels'
+    bands leave, so with no bands at all exact ages go in the broad bands. A
+    label that gives no age goes in none.
 
     Raises:
         AnalysisInputError: If two bands overlap.
@@ -1064,7 +1093,7 @@ def _age_groups(
             for read in ages.values()
             if read and not read.exact
         }
-    ) or list(BROAD_BANDS)
+    )
     for earlier, later in pairwise(bands):
         if later[0] <= earlier[1]:
             msg = (
@@ -1073,6 +1102,16 @@ def _age_groups(
                 f"{said('groups')} to put a label in another group."
             )
             raise AnalysisInputError(msg, role="group")
+    covered = {age for youngest, oldest in bands for age in range(youngest, oldest + 1)}
+    exact = {read.youngest for read in ages.values() if read and read.exact}
+    for gap in _runs(age for age in range(OLDEST + 1) if age not in covered):
+        if exact.intersection(gap):
+            bands += [
+                (max(youngest, gap[0]), min(oldest, gap[-1]))
+                for youngest, oldest in BROAD_BANDS
+                if youngest <= gap[-1] and oldest >= gap[0]
+            ]
+    bands.sort()
     compared = tuple(
         _Compared(
             f"Aged {_ages_text(youngest, oldest)}", tuple(range(youngest, oldest + 1))
@@ -1100,23 +1139,26 @@ def _read_ages(label: str) -> _Ages | None:
 
     "Under 18" is 0 to 17. "65+", "65 and over" and "Over 65" are 65 and over,
     as forms mean by "over 65". Ages above 100 are 100 and over, as the census
-    counts them. A bare number, such as "34", is one person's exact age.
+    counts them. A bare number, such as "34", is one person's exact age. Runs
+    of spaces are read as one, so a long label cannot make matching slow.
     """
-    read = AGE_BAND.fullmatch(label)
+    read = _AGES.fullmatch(" ".join(label.split()))
     if read is None:
         return None
-    if read["exact"]:
-        age = min(int(read["exact"]), OLDEST)
+    low, high, start, over, under, exact = read.groups()
+    if exact:
+        age = min(int(exact), OLDEST)
         return _Ages(age, age, exact=True)
-    if read["under"]:
-        youngest, oldest = 0, int(read["under"]) - 1
-    elif read["low"]:
-        youngest, oldest = int(read["low"]), int(read["high"])
+    if under:
+        youngest, oldest = 0, int(under) - 1
+    elif low:
+        youngest, oldest = int(low), int(high)
     else:
-        youngest, oldest = int(read["start"] or read["over"]), OLDEST
+        youngest, oldest = int(start or over), OLDEST
+    youngest, oldest = min(youngest, OLDEST), min(oldest, OLDEST)
     if not 0 <= youngest <= oldest:
         return None
-    return _Ages(min(youngest, OLDEST), min(oldest, OLDEST))
+    return _Ages(youngest, oldest)
 
 
 def _ages_text(youngest: int, oldest: int) -> str:
@@ -1322,6 +1364,11 @@ def _residents_of(
     ]
 
 
+def _residents_words(characteristic: _Characteristic) -> str:
+    """What the residents set against your people are, in a few words."""
+    return "residents of the ages compared" if characteristic is AGE else "residents"
+
+
 def _note_ages(compared: tuple[_Compared, ...], trail: Trail) -> None:
     """Write which ages were compared, and which residents were left out."""
     covered = {position for group in compared for position in group.positions}
@@ -1339,8 +1386,8 @@ def _note_ages(compared: tuple[_Compared, ...], trail: Trail) -> None:
         Step(
             title="Compared these ages",
             detail=(
-                f"Your labels give {len(compared)} age groups. Each is set "
-                f"against the residents of the same ages. {left_out}"
+                f"{len(compared)} age groups are compared, each against the "
+                f"residents of the same ages. {left_out}"
             ),
         )
     )
@@ -1597,9 +1644,10 @@ def _choices(
             label="Groups compared",
             value=[group.name for group in compared],
             reason=(
-                "These are the age groups your labels give, or the census's "
-                "broad bands when your labels give exact ages only. The 2021 "
-                "Census counts residents of every age in every local authority."
+                "These are the age bands your labels give, and the census's "
+                "broad bands for exact ages that none of your bands holds. The "
+                "2021 Census counts residents of every age in every local "
+                "authority."
                 if characteristic is AGE
                 else "These are the groups the 2021 Census publishes for every "
                 "local authority. Your labels were matched to them by their "

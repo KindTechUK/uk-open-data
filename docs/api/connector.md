@@ -337,8 +337,9 @@ map goes by the rate.
   charity's own label, such as "Black Caribbean", is still withheld if a
   result repeats it. A role can also give a `reported_pattern`, a regular
   expression for names that cannot all be listed, such as age bands like
-  "18-24". A value the pattern matches in full may come back, and a label with
-  any other words, such as "Zebedee 18-24", is still withheld. Small counts
+  "18-24". A value the pattern matches in full, ignoring case, may come back,
+  and a label with any other words, such as "Zebedee 18-24", is still
+  withheld. Small counts
   are still hidden, and a value with the shape of a postcode is always
   withheld.
 - Error messages name the argument that was wrong and never quote its value.
