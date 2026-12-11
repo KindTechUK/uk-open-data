@@ -100,6 +100,7 @@ nav:
     - Postcodes: api/postcodes.md
     - Deprivation (IMD): api/imd.md
     - Transport connectivity: api/connectivity.md
+    - Rural and urban neighbourhoods: api/rural-urban.md
     - Homelessness: api/homelessness.md
     - Fuel poverty: api/fuel-poverty.md
     - Education statistics: api/education.md

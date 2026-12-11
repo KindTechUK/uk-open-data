@@ -40,6 +40,7 @@ from uk_open_data.postcodes import (
     lookup_postcodes,
     postcode_to_lsoa,
 )
+from uk_open_data.rural_urban import download_rural_urban, load_rural_urban
 from uk_open_data.vaccinations import api as vaccinations_api
 
 # A public building's postcode, so nothing about a person is sent.
@@ -88,6 +89,12 @@ def _connectivity() -> Any:
     """Download the connectivity scores and read the kept copy back."""
     download_connectivity()
     return load_connectivity()
+
+
+def _rural_urban() -> Any:
+    """Download the rural-urban classes and read the kept copy back."""
+    download_rural_urban()
+    return load_rural_urban()
 
 
 def _homelessness() -> list[int | None]:
@@ -215,6 +222,7 @@ PROBES: dict[str, Callable[[], Any]] = {
     "simd-2020": lambda: load_imd(nation="Scotland"),
     "nimdm-2017": lambda: load_imd(nation="Northern Ireland"),
     "dft-connectivity-2025": _connectivity,
+    "ons-rural-urban-2021": _rural_urban,
     "mhclg-homelessness": _homelessness,
     "ons-code-history": _council_codes,
     "ons-local-authority-lookups": _area_lookups,

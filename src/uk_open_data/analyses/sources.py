@@ -40,6 +40,7 @@ from uk_open_data.postcodes.offline import (
     SOURCE_URL,
     postcode_table_info,
 )
+from uk_open_data.rural_urban.api import RURAL_URBAN_PAGE
 from uk_open_data.vaccinations.api import (
     COLLECTION_PAGE as VACCINATIONS_PAGE,
 )
@@ -254,6 +255,20 @@ DFT_CONNECTIVITY_2025 = Source(
         "How easily people in each area can reach work, education, healthcare, "
         "shops and leisure, by walking, cycling, public transport and driving."
     ),
+)
+
+ONS_RURAL_URBAN_2021 = Source(
+    id="ons-rural-urban-2021",
+    name="Rural Urban Classification (2021) of Lower layer Super Output Areas",
+    publisher="Office for National Statistics, Open Geography Portal",
+    url=RURAL_URBAN_PAGE,
+    licence=OGL,
+    edition="2021, on 2021 neighbourhoods",
+    used_for=(
+        "Whether each neighbourhood is urban, larger rural or smaller rural, "
+        "and nearer to or further from a major town or city."
+    ),
+    attribution=(_BOUNDARY_ATTRIBUTION[0],),
 )
 
 MHCLG_HOMELESSNESS = Source(
