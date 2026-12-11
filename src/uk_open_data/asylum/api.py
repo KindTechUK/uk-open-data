@@ -103,14 +103,12 @@ def load_asylum_support(quarter: str) -> Any:
     """
     wanted = _wanted(quarter)
     table = _every_quarter()
-    dates = table["date"].unique(maintain_order=True).to_list()
-    if wanted == ALL:
-        chosen = table
-    else:
-        date = max(dates, key=_day) if wanted == LATEST else _held(wanted, dates)
-        chosen = table.filter(nw.col("date") == date)
     # A copy, so a caller that changes its table does not change the next one.
-    return chosen.clone().to_native()
+    if wanted == ALL:
+        return table.clone().to_native()
+    dates = sorted(table["date"].unique().to_list(), key=_day)
+    date = dates[-1] if wanted == LATEST else _held(wanted, dates)
+    return table.filter(nw.col("date") == date).clone().to_native()
 
 
 @_caches.register
@@ -128,9 +126,9 @@ def _wanted(quarter: str) -> str:
     Raises:
         ValueError: If it is none of these.
     """
-    said = " ".join(str(quarter).split())
-    if said.casefold() in (LATEST, ALL):
-        return said.casefold()
+    said = " ".join(quarter.split()).casefold()
+    if said in (LATEST, ALL):
+        return said
     try:
         return _day(said).strftime(DATE_FORMAT)
     except ValueError:
@@ -142,14 +140,18 @@ def _wanted(quarter: str) -> str:
 
 
 def _held(date: str, dates: list[str]) -> str:
-    """Return ``date`` when the tables hold it, or say which dates they hold."""
+    """Return ``date`` when the tables hold it, or say which dates they hold.
+
+    Args:
+        date: The date asked for.
+        dates: The dates the tables hold, earliest first.
+    """
     if date in dates:
         return date
-    first, last = min(dates, key=_day), max(dates, key=_day)
     msg = (
         f"The Home Office's tables have no quarter ending {date}. They run "
-        f"from {first} to {last}, a quarter ending on 31 Mar, 30 Jun, 30 Sep "
-        "or 31 Dec."
+        f"from {dates[0]} to {dates[-1]}, a quarter ending on 31 Mar, 30 Jun, "
+        "30 Sep or 31 Dec."
     )
     raise ValueError(msg)
 
@@ -212,10 +214,11 @@ def _read_rows(content: bytes) -> Any:
 def _row(row: dict[str, Any], headings: dict[str, str]) -> dict[str, Any]:
     """One row, in the loader's columns, with no council where there is none."""
     cells = {name: row[headings[heading]] for heading, name in COLUMNS.items()}
-    council = bool(_COUNCIL_CODE.fullmatch(text_or_blank(cells["geography_code"])))
+    code = text_or_blank(cells["geography_code"])
+    council = _COUNCIL_CODE.fullmatch(code) is not None
     day = cells["date"]
     return {
-        "geography_code": text_or_blank(cells["geography_code"]) if council else None,
+        "geography_code": code if council else None,
         "geography_name": text_or_blank(cells["geography_name"]) if council else None,
         # A date the sheet keeps as a date, not as text, is written as the
         # Home Office writes it.

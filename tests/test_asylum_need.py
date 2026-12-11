@@ -5,7 +5,15 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
-from need_fakes import COUNCIL_COUNTS, RUNS, area, keep_places, serve_gov_uk
+from need_fakes import (
+    CARDIFF_CENTRE,
+    CARDIFF_RESIDENTS,
+    COUNCIL_COUNTS,
+    RUNS,
+    area,
+    keep_places,
+    serve_gov_uk,
+)
 from spreadsheets import ods
 
 from uk_open_data.analyses import AnalysisResult, run_analysis
@@ -65,10 +73,6 @@ ROWS = [
     _row("Glasgow City", "S12000049", "Section 95", "Dispersal Accommodation", 3000),
     _row("Belfast", "N09000003", "Section 95", "Dispersal Accommodation", 1000),
 ]
-# The shared places are in England. These figures cover Wales too, so Cardiff
-# joins them.
-CARDIFF_RESIDENTS = (("W06000015", "Cardiff", 360000),)
-CARDIFF_CENTRE = (("W06000015", 51.50, -3.20),)
 
 
 @pytest.fixture(autouse=True)
@@ -161,3 +165,12 @@ def test_keeping_the_need_fetches_the_workbook_once(gov_uk: MagicMock) -> None:
         api.CONTENT_API_URL,
         SUPPORT_FILE,
     ]
+
+
+def test_keeping_the_need_fetches_afresh_after_a_run(gov_uk: MagicMock) -> None:
+    run_analysis("need-reach", COUNCIL_COUNTS, options={"need": NEED})
+    asked = gov_uk.call_count
+
+    download_datasets("home-office-asylum-support")
+
+    assert gov_uk.call_count == asked + 2

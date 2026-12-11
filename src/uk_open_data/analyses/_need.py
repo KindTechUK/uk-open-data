@@ -545,29 +545,28 @@ def _supported_by_council() -> Any:
     only the councils with someone on its support, so one it leaves out, by
     any year's code, has none.
     """
-    table = nw.from_native(asylum.load_asylum_support("latest"), eager_only=True)
-    listed = table.filter(~nw.col("geography_code").is_null())
-    names: dict[str, str] = {}
-    for code, name in zip(
-        listed["geography_code"].to_list(),
-        listed["geography_name"].to_list(),
-        strict=True,
-    ):
-        names.setdefault(code, name)
-    totals = listed.group_by("geography_code").agg(
-        nw.col("people").sum(), nw.col("people").count().alias("counted")
+    table = nw.from_native(asylum.load_asylum_support(asylum.LATEST), eager_only=True)
+    totals = (
+        table.filter(~nw.col("geography_code").is_null())
+        .group_by("geography_code")
+        .agg(
+            nw.col("geography_name").first(),
+            nw.col("people").sum(),
+            nw.col("people").count().alias("counted"),
+        )
+        .rows(named=True)
     )
     date = table["date"][0]
     figures = [
         {
             "geography_code": row["geography_code"],
-            "geography_name": names[row["geography_code"]],
+            "geography_name": row["geography_name"],
             "date": date,
             "people": row["people"] if row["counted"] else None,
         }
-        for row in totals.rows(named=True)
+        for row in totals
     ]
-    reached = {current_code(code) for code in names}
+    reached = {current_code(row["geography_code"]) for row in totals}
     none = [
         {"geography_code": code, "geography_name": name, "date": date, "people": 0.0}
         for code, name in local_authorities().items()
@@ -1483,6 +1482,7 @@ def clear_need_cache() -> None:
     low_income.clear_cache()
     vaccinations.clear_cache()
     crime.clear_cache()
+    asylum.clear_cache()
 
 
 def _built_in(need: str) -> Measure:

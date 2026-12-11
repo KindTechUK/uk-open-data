@@ -33,6 +33,9 @@ CENTRES = (
     # The centres are of today's councils, as the boundary service has them.
     ("E08000039", 53.38, -1.47),
 )
+# Cardiff, for need figures that cover Wales too.
+CARDIFF_RESIDENTS = (("W06000015", "Cardiff", 360000),)
+CARDIFF_CENTRE = (("W06000015", 51.50, -3.20),)
 COUNCIL_COUNTS = [
     {"local_authority": "Lewisham", "count": 120},
     {"local_authority": "Greenwich", "count": 40},

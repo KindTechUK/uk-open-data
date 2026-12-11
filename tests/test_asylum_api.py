@@ -106,53 +106,19 @@ def _read(quarter: str) -> list[dict[str, Any]]:
     )
 
 
-@pytest.fixture(autouse=True)
-def fetched_afresh() -> None:
-    """Forget the figures read by another test."""
-    clear_caches()
-
-
 def test_the_latest_quarter_is_read_from_the_councils_workbook(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     gov_uk = _serve(monkeypatch)
 
-    rows = _read("latest")
+    table = nw.from_native(load_asylum_support("latest"), eager_only=True)
 
-    assert list(rows[0]) == COLUMNS
-    assert rows == [
-        {
-            "geography_code": "E09000023",
-            "geography_name": "Lewisham",
-            "date": "30 Sep 2026",
-            "support_type": "Section 95",
-            "accommodation_type": "Dispersal",
-            "people": 320,
-        },
-        {
-            "geography_code": "E09000023",
-            "geography_name": "Lewisham",
-            "date": "30 Sep 2026",
-            "support_type": "Section 95",
-            "accommodation_type": "Subsistence",
-            "people": 80,
-        },
-        {
-            "geography_code": "E09000023",
-            "geography_name": "Lewisham",
-            "date": "30 Sep 2026",
-            "support_type": "Section 98",
-            "accommodation_type": "Hotel",
-            "people": 100,
-        },
-        {
-            "geography_code": "S12000049",
-            "geography_name": "Glasgow City",
-            "date": "30 Sep 2026",
-            "support_type": "Section 95",
-            "accommodation_type": "Dispersal",
-            "people": 30,
-        },
+    assert table.columns == COLUMNS
+    assert table.rows() == [
+        ("E09000023", "Lewisham", "30 Sep 2026", "Section 95", "Dispersal", 320),
+        ("E09000023", "Lewisham", "30 Sep 2026", "Section 95", "Subsistence", 80),
+        ("E09000023", "Lewisham", "30 Sep 2026", "Section 98", "Hotel", 100),
+        ("S12000049", "Glasgow City", "30 Sep 2026", "Section 95", "Dispersal", 30),
     ]
     assert [call.args[0] for call in gov_uk.call_args_list] == [
         api.CONTENT_API_URL,
