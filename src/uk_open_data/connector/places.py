@@ -25,7 +25,7 @@ from typing import Any
 import narwhals.stable.v2 as nw
 import requests
 
-from uk_open_data import _caches, _http
+from uk_open_data import _caches
 from uk_open_data._nations import nations_label
 from uk_open_data.analyses._deprivation import (
     COVERAGE,
@@ -45,8 +45,8 @@ from uk_open_data.areas import (
 )
 from uk_open_data.connector.privacy import (
     ensure_totals_only,
-    log_failed_source,
     looks_like_postcode,
+    source_failure,
 )
 from uk_open_data.postcodes import (
     PostcodeTableError,
@@ -75,16 +75,6 @@ PART_OF_A_NAME = (
     "That is part of the name of each local authority listed, so it may mean "
     "one of them or a wider area, such as a county. This describes one local "
     "authority at a time. Ask which one is meant, then call again with its code."
-)
-UNAVAILABLE = "A data source could not be reached just now. Try again in a minute."
-NOT_HELD = (
-    "A data source answered that it does not hold the figures asked for. Asking "
-    "again will not help: the source may have moved."
-)
-TURNED_AWAY = (
-    "A data source turned the request away, or could not be reached safely. "
-    "Asking again will not help: this is a fault on the server or the source, not "
-    "in what you asked."
 )
 NO_POSTCODE_TABLE = (
     "The postcode table kept on this server could not be read. This is a fault "
@@ -234,12 +224,7 @@ def describe_place(place: str) -> dict[str, Any]:
         logger.warning("The postcode table kept on this server could not be read.")
         return _status("unavailable", NO_POSTCODE_TABLE)
     except requests.RequestException as error:
-        log_failed_source(logger, error)
-        if _http.gone(error):
-            return _status("unavailable", NOT_HELD)
-        if _http.lasting(error):
-            return _status("unavailable", TURNED_AWAY)
-        return _status("unavailable", UNAVAILABLE)
+        return _status("unavailable", source_failure(logger, error))
 
 
 @_caches.register

@@ -95,16 +95,9 @@ class TestThePicture:
         """The service answers 200 with its error inside, as for a lost service."""
         result = run_analysis("reach-deprivation", COUNTS)
 
-        def token_required(url: str, **kwargs: object) -> requests.Response:
-            reply = requests.Response()
-            reply.status_code = 200
-            reply._content = b'{"error": {"code": 499, "message": "Token Required"}}'
-            reply.url = url
-            return reply
-
         # The real outlines, asked of a stand-in for the service's answer.
         monkeypatch.setattr(maps, "load_map_boundaries", load_map_boundaries)
-        monkeypatch.setattr("uk_open_data._http.requests.get", token_required)
+        monkeypatch.setattr("uk_open_data._http.requests.get", fakes.token_required)
 
         assert picture_for(result) == (
             None,

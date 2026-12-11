@@ -395,14 +395,12 @@ def _ask(url: str, params: dict[str, Any]) -> dict[str, Any]:
     answer = reply.json()
     if isinstance(answer, dict) and answer.get("error"):
         error = answer["error"]
-        reason = error.get("message") if isinstance(error, dict) else error
-        code = error.get("code") if isinstance(error, dict) else None
-        carried = None
+        details = error if isinstance(error, dict) else {"message": error}
+        code = details.get("code")
         if isinstance(code, int):
             reply.status_code = code
-            carried = reply
-        msg = f"The boundary service answered with an error: {reason}"
-        raise requests.HTTPError(msg, response=carried)
+        msg = f"The boundary service answered with an error: {details.get('message')}"
+        raise requests.HTTPError(msg, response=reply if isinstance(code, int) else None)
     return answer
 
 

@@ -488,19 +488,18 @@ def _source_problem(error: requests.RequestException) -> str:
             f"A data source this command needs could not be reached{where}. Check "
             "the connection and try again."
         )
-    if _http.gone(error):
-        return (
-            "A data source this command needs answered that it does not hold "
-            f"what was asked for{where}, status {response.status_code}. Asking "
-            "again will not help: check any table named in the options. If none "
-            "was, the source may have moved."
-        )
     if _http.lasting(error):
+        gone = _http.gone(error)
+        answered = (
+            "answered that it does not hold what was asked for"
+            if gone
+            else "turned the request away"
+        )
         return (
-            f"A data source this command needs turned the request away{where}, "
-            f"status {response.status_code}. Asking again will not help: check "
-            "any table named in the options. If none was, the source may have "
-            "changed."
+            f"A data source this command needs {answered}{where}, status "
+            f"{response.status_code}. Asking again will not help: check any "
+            "table named in the options. If none was, the source may have "
+            f"{'moved' if gone else 'changed'}."
         )
     return (
         f"A data source this command needs answered with an error{where}, "

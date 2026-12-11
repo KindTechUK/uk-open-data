@@ -16,11 +16,10 @@ from typing import Any, Literal
 import requests
 
 import uk_open_data.analyses as engine
-from uk_open_data import _http
 from uk_open_data.connector.privacy import (
     ensure_totals_only,
-    log_failed_source,
     looks_like_postcode,
+    source_failure,
 )
 
 logger = logging.getLogger(__name__)
@@ -41,19 +40,6 @@ NEEDS_ROWS = (
     "Kindtech Evidence page or with the command line tool, where those rows "
     "are not passed through an assistant. Do not try other rows or another "
     "analysis in its place without saying so."
-)
-UNAVAILABLE = (
-    "A data source this analysis needs could not be reached just now. Try again in "
-    "a minute."
-)
-NOT_HELD = (
-    "A data source this analysis needs answered that it does not hold the figures "
-    "asked for. Asking again will not help: the source may have moved."
-)
-TURNED_AWAY = (
-    "A data source this analysis needs turned the request away, or could not be "
-    "reached safely. Asking again will not help: this is a fault on the server or "
-    "the source, not in what you asked."
 )
 ROWS_LEFT_OUT = (
     "These tables are not empty. Each holds a row for every area, for a map or "
@@ -246,13 +232,7 @@ def run_and_keep_result(
         problem = _input_problem(error.problems, error.option, error.role)
         return ensure_totals_only(problem, guarded), None, []
     except requests.RequestException as error:
-        log_failed_source(logger, error)
-        if _http.gone(error):
-            message = NOT_HELD
-        elif _http.lasting(error):
-            message = TURNED_AWAY
-        else:
-            message = UNAVAILABLE
+        message = source_failure(logger, error, " this analysis needs")
         return {"status": "unavailable", "message": message}, None, []
     payload = result.to_dict(include_detail=False)
     hidden = _hidden_in_answer(payload)

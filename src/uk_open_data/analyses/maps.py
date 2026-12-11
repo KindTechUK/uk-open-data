@@ -225,19 +225,16 @@ def load_map_boundaries(result: AnalysisResult, fine: bool = True) -> dict[str, 
     few = len(codes) <= _FINE_UP_TO.get(spec.geography_type, 0)
     detail = _DETAIL_M[spec.geography_type] if fine and few else None
     year = spec.geography_year
-    features: list[dict[str, Any]] = []
-    failed: list[requests.RequestException] = []
+    features, failed = _outlines(spec.geography_type, year, codes, detail)
     if detail is not None:
-        features, failed = _outlines(spec.geography_type, year, codes, detail)
-    # A rough outline is better than a hole in the map, or no map.
-    left = _without_outline(features, codes)
-    rough, rough_failed = _outlines(spec.geography_type, year, left, None)
-    features += rough
-    failed += rough_failed
-    if not features and failed and all(_http.lasting(error) for error in failed):
-        # Nothing came, and asking again would be refused the same way.
+        # A rough outline is better than a hole in the map, or no map.
+        left = _without_outline(features, codes)
+        rough, rough_failed = _outlines(spec.geography_type, year, left, None)
+        features += rough
+        failed += rough_failed
+        detail = None if len(left) == len(codes) else detail
+    if not features and _refused(failed):
         raise failed[0]
-    detail = None if len(left) == len(codes) else detail
     focus = _focus(result, spec)
     around, fine_around = _surroundings(features, set(codes), focus, detail is not None)
     return {
@@ -263,9 +260,16 @@ def _outlines(
     """
     field = geo_code_field(geography_type, year)
     features, failed = _batches(geography_type, year, field, codes, detail)
+    if _refused(failed):
+        return features, failed
     left = _without_outline(features, codes)
     more, failed_again = _batches(geography_type, year, field, left, detail)
     return features + more, failed + failed_again
+
+
+def _refused(failed: list[requests.RequestException]) -> bool:
+    """Whether requests failed, each as it would again, so asking is no use."""
+    return bool(failed) and all(_http.lasting(error) for error in failed)
 
 
 def _without_outline(features: list[dict[str, Any]], codes: list[str]) -> list[str]:

@@ -482,15 +482,8 @@ def test_a_map_whose_service_has_gone_says_asking_again_will_not_help(
 ):
     """The service answers 200 with its error inside, as for a lost service."""
 
-    def token_required(url, **kwargs):
-        reply = requests.Response()
-        reply.status_code = 200
-        reply._content = b'{"error": {"code": 499, "message": "Token Required"}}'
-        reply.url = url
-        return reply
-
     picture = tmp_path / "map.svg"
-    with mock.patch("uk_open_data._http.requests.get", token_required):
+    with mock.patch("uk_open_data._http.requests.get", fakes.token_required):
         status = main(_run_args(counts_file, "--map", str(picture)))
     shown = capsys.readouterr()
     assert status == EXIT_MAP_NOT_DRAWN
