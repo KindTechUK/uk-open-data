@@ -494,8 +494,8 @@ def _source_problem(error: requests.RequestException) -> str:
             if _http.gone(error)
             else ("turned the request away", "changed")
         )
-        # A table the person named that is refused is reported as theirs to
-        # change, so this is a source the command chose.
+        # A table the person named that is not there, or whose filters are
+        # refused, is reported as theirs to change before it gets here.
         return (
             f"A data source this command needs {answered}{where}, status "
             f"{response.status_code}. Asking again will not help: the source "

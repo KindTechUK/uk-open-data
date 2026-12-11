@@ -112,6 +112,9 @@ RESERVED_FILTERS = (
     "recordlimit",
     "recordoffset",
 )
+# How Nomis refuses a table a person named: it is not there (Not Found, Gone),
+# or Nomis does not take its filters (Bad Request).
+TABLE_REFUSED = _http.GONE | {400}
 # The Nomis code for a count, as opposed to a percentage.
 COUNT_MEASURE = 20100
 NEED_FOLDER = "need"
@@ -1137,11 +1140,12 @@ def _kept_or_fetched(
     except (TypeError, ValueError, KeyError, requests.HTTPError) as error:
         # A failed answer is let out, as for every source, and the message
         # says whether asking again could help. Only a table the person named,
-        # one that is not built in, is theirs to change when it is refused, as
-        # one not there or with filters Nomis does not take.
+        # one that is not built in, is theirs to change, and only when it is
+        # not there or Nomis does not take its filters. Nomis turning away
+        # whoever asks is no fault of the table.
         built_in = measure.id in MEASURES
         if isinstance(error, requests.HTTPError) and (
-            built_in or not _http.lasting(error)
+            built_in or _http.status(error) not in TABLE_REFUSED
         ):
             raise
         # The error's own text can name the table a person gave, so it is

@@ -973,3 +973,28 @@ def test_a_built_in_needs_table_that_has_changed_is_not_blamed_on_the_need(
             "https://www.nomisweb.co.uk/."
         ],
     }
+
+
+def test_a_named_table_that_nomis_turns_away_is_not_blamed_on_the_need(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Nomis may turn away whoever asks, which no other table would mend."""
+
+    def turned_away(*args: object, **kwargs: object) -> None:
+        raise fakes.refused(403)
+
+    monkeypatch.setattr(_need, "load_ons", turned_away)
+    need = {"dataset": "NM_1_1", "label": "People"}
+
+    answer = run_analysis_on_counts(
+        "need-reach", COUNCIL_COUNTS, options={"need": need}
+    )
+
+    assert answer == {
+        "status": "unavailable",
+        "message": (
+            "A data source this analysis needs turned the request away, or could "
+            "not be reached safely. Asking again will not help: this is a fault "
+            "on the server or the source, not in what you asked."
+        ),
+    }
