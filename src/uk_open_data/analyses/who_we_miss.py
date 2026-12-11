@@ -286,11 +286,13 @@ INFO = AnalysisInfo(
                 "their ethnic group."
             ),
             example="Black Caribbean",
-            # A label can be the same as a census group name, and the result
-            # names those groups. It repeats no other label.
+            # A label can be the same as a census group name, or the name of a
+            # characteristic such as "Disability", and the result names those.
+            # It repeats no other label.
             reported=True,
-            reported_values=tuple(
-                key for item in CHARACTERISTICS.values() for key in item.keys
+            reported_values=(
+                *(key for item in CHARACTERISTICS.values() for key in item.keys),
+                *(item.label for item in CHARACTERISTICS.values()),
             ),
         ),
         Role(

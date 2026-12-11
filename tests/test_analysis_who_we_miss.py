@@ -194,12 +194,22 @@ def test_characteristics_can_be_picked_from_a_list(capsys):
     assert '    "sex": Sex' in capsys.readouterr().out
 
 
-def test_only_the_census_group_names_are_public_in_the_group_column():
+def test_only_the_census_names_are_public_in_the_group_column():
     info = describe_analysis(ANALYSIS_ID)
     group = info.roles[0]
-    # A label can be the same as one of these, and the result names them.
-    # Every other label is a person's own words and must never come back.
-    expected = (*GROUPS, "Female", "Male", "Disabled", "Not disabled")
+    # A label can be the same as one of these, and the result names them: the
+    # census groups, and what each characteristic is called. Every other
+    # label is a person's own words and must never come back.
+    expected = (
+        *GROUPS,
+        "Female",
+        "Male",
+        "Disabled",
+        "Not disabled",
+        "Ethnic group",
+        "Sex",
+        "Disability",
+    )
     assert group.reported_values == expected
     assert info.to_dict()["roles"][0]["reported_values"] == list(expected)
     assert all(role.reported_values == () for role in info.roles[1:])
@@ -721,6 +731,7 @@ DISABILITY_LABELS = (
     "Yes, a little",
     "A little",
     "Not at all",
+    "Disability",
     "Learning disability",
     "Mental health condition",
     "Long-term health condition",
@@ -747,7 +758,10 @@ def test_a_check_for_repeated_labels_finds_none(nomis, characteristic, labels):
         for value in describe_analysis(ANALYSIS_ID).roles[0].reported_values
     }
     guarded = [label for label in labels if label.casefold() not in public]
-    assert len(guarded) == len(labels) - (5 if characteristic == "ethnic_group" else 2)
+    # The census names among the labels: the five ethnic groups, the two
+    # sexes, and the two disability groups with "Disability" itself.
+    named = {"ethnic_group": 5, "sex": 2, "disability": 3}
+    assert len(guarded) == len(labels) - named[characteristic]
     rows = [{"Ethnicity": label, "Clients": 7 + n} for n, label in enumerate(labels)]
     result = _run(
         rows, options={"catchment": "Lewisham", "characteristic": characteristic}
