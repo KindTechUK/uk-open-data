@@ -177,7 +177,9 @@ def locate_in_neighbourhoods(values: list[Any], trail: Trail) -> list[Position |
         for postcode, code in zip(distinct, neighbourhoods, strict=True)
     }
     edition = str(info["edition"])
-    table = ons_postcode_lookup(edition, tuple(info["attribution"]))
+    table = ons_postcode_lookup(
+        edition, tuple(info["attribution"]), str(info["source"])
+    )
     trail.sources.append(
         replace(table, used_for="Finding the neighbourhood each site is in.")
     )

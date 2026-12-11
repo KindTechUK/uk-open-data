@@ -117,11 +117,20 @@ POSTCODES_IO = Source(
 )
 
 
-def ons_postcode_lookup(edition: str, attribution: tuple[str, ...]) -> Source:
-    """Describe the ONS postcode lookup behind the table on this machine."""
+def ons_postcode_lookup(
+    edition: str, attribution: tuple[str, ...], name: str = SOURCE_NAME
+) -> Source:
+    """Describe the ONS postcode lookup behind the table on this machine.
+
+    Args:
+        edition: The lookup's edition, such as ``"November 2026"``.
+        attribution: The credit lines its licence asks for.
+        name: The lookup's title. ONS has renamed it, so a table built from an
+            older edition gives the title it was published under.
+    """
     return Source(
         id="ons-postcode-lookup",
-        name=SOURCE_NAME,
+        name=name,
         publisher="Office for National Statistics",
         url=SOURCE_URL,
         licence=OGL,

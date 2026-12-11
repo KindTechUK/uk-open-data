@@ -741,7 +741,9 @@ def _record_lookup(answer: dict[str, Any], what: str) -> dict[str, Any]:
         return answer
     if postcode_table_path() is not None:
         info = postcode_table_info()
-        source = ons_postcode_lookup(str(info["edition"]), tuple(info["attribution"]))
+        source = ons_postcode_lookup(
+            str(info["edition"]), tuple(info["attribution"]), str(info["source"])
+        )
         answer["privacy"]["notes"].append(
             f"{what} was looked up on this machine. It was not sent anywhere and "
             "is not repeated in this answer."

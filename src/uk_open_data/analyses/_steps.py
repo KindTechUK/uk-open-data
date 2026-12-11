@@ -834,7 +834,9 @@ def _look_up_on_this_machine(
     except PostcodeTableError as error:
         raise AnalysisInputError(str(error)) from error
     edition = str(info["edition"])
-    source = ons_postcode_lookup(edition, tuple(info["attribution"]))
+    source = ons_postcode_lookup(
+        edition, tuple(info["attribution"]), str(info["source"])
+    )
     trail.sources.append(replace(source, used_for=_used_for(level)))
     trail.choices.append(
         Choice(

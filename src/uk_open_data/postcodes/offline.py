@@ -476,8 +476,8 @@ def _source_rows(source: Path) -> Iterator[dict[str, str]]:
         if missing:
             msg = (
                 f"The source has no column called {', '.join(missing)}. It "
-                "should be the ONS postcode to OA (2021) to LSOA to MSOA to LAD "
-                "best-fit lookup."
+                f"should be the ONS lookup called '{SOURCE_NAME}', with its "
+                "edition in brackets before 'Lookup'."
             )
             raise PostcodeTableError(msg)
         positions = {name: names.index(name) for name in _SOURCE_FIELDS}
