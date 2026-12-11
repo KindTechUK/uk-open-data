@@ -25,7 +25,7 @@ from typing import Any
 import narwhals.stable.v2 as nw
 import requests
 
-from uk_open_data import _caches
+from uk_open_data import _caches, _http
 from uk_open_data._nations import nations_label
 from uk_open_data.analyses._deprivation import (
     COVERAGE,
@@ -43,7 +43,11 @@ from uk_open_data.areas import (
     local_authority_lookup,
     retired,
 )
-from uk_open_data.connector.privacy import ensure_totals_only, looks_like_postcode
+from uk_open_data.connector.privacy import (
+    ensure_totals_only,
+    log_failed_source,
+    looks_like_postcode,
+)
 from uk_open_data.postcodes import (
     PostcodeTableError,
     district_to_local_authorities,
@@ -66,6 +70,11 @@ ADDRESS = (
     "describes areas, not buildings, and an address can be a person's home. It "
     "was not looked up or sent anywhere. Give the name of the council area, or "
     "the first half of the postcode, such as SE13."
+)
+UNAVAILABLE = "A data source could not be reached just now. Try again in a minute."
+NOT_HELD = (
+    "A data source answered that it does not hold the figures asked for. Asking "
+    "again will not help: the source may have moved."
 )
 
 NO_DOMAINS = (
@@ -181,9 +190,10 @@ def describe_place(place: str) -> dict[str, Any]:
         such as London or Kent; ``matches`` lists them), ``not_found``,
         ``not_covered`` (outside England and Wales), ``not_accepted`` (a full
         postcode or a street address, which is never looked up or repeated) or
-        ``unavailable`` (a data source could not be reached). When found it
-        carries ``place``, ``figures``, ``tables``, ``caveats``, ``warnings``,
-        ``sources`` and ``privacy``, in the same shapes an analysis result uses.
+        ``unavailable`` (a data source could not be reached, or does not hold
+        the figures). When found it carries ``place``, ``figures``, ``tables``,
+        ``caveats``, ``warnings``, ``sources`` and ``privacy``, in the same
+        shapes an analysis result uses.
     """
     text = " ".join(str(place).split()).upper()
     if not text:
@@ -204,12 +214,8 @@ def describe_place(place: str) -> dict[str, Any]:
             "is a fault on the server, not in what you asked.",
         )
     except (requests.RequestException, PostcodeTableError) as error:
-        # The error text can hold the address asked for, so only its kind is logged.
-        logger.warning("A data source could not be reached: %s", type(error).__name__)
-        return _status(
-            "unavailable",
-            "A data source could not be reached just now. Try again in a minute.",
-        )
+        log_failed_source(logger, error)
+        return _status("unavailable", NOT_HELD if _http.gone(error) else UNAVAILABLE)
 
 
 @_caches.register

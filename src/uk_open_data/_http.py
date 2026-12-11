@@ -71,12 +71,18 @@ def post(url: str, *, json: Any, timeout: float = TIMEOUT) -> requests.Response:
     return _ask(requests.post, url, (), json=json, timeout=timeout)
 
 
-def gone(error: requests.RequestException) -> bool:
+def gone(error: Exception) -> bool:
     """Whether a source answered that what was asked for is not there.
 
-    Asking again will not help, unlike when a source is busy or down.
+    Asking again will not help, unlike when a source is busy or down. An error
+    that carries no answer from a source, such as a refused connection, is not.
     """
-    return getattr(error.response, "status_code", None) in GONE
+    return status(error) in GONE
+
+
+def status(error: Exception) -> int | None:
+    """The status a source answered with, or ``None`` if it gave no answer."""
+    return getattr(getattr(error, "response", None), "status_code", None)
 
 
 def _ask(

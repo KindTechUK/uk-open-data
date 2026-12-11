@@ -836,3 +836,28 @@ def test_says_when_a_data_source_cannot_be_reached(
     assert answer["status"] == "unavailable"
     assert "could not be reached" in answer["message"]
     assert "secret" not in json.dumps(answer) + caplog.text
+
+
+def test_a_source_that_does_not_hold_the_figures_is_not_asked_again(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A 404 is the same next time, so waiting a minute will not help (#226)."""
+
+    def not_there(*args: object, **kwargs: object) -> None:
+        response = requests.Response()
+        response.status_code = 404
+        raise requests.HTTPError("404 for https://example.invalid", response=response)
+
+    monkeypatch.setattr(who_we_miss, "load_ons", not_there)
+
+    answer = run_analysis_on_counts("who-we-miss", GROUP_COUNTS, options=CATCHMENT)
+
+    assert answer == {
+        "status": "unavailable",
+        "message": (
+            "A data source this analysis needs answered that it does not hold the "
+            "figures asked for. Asking again will not help: the source may have "
+            "moved."
+        ),
+    }
+    assert "example.invalid" not in caplog.text
