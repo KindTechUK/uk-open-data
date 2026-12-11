@@ -73,11 +73,11 @@ cannot be reused, and some are already planned.
    `uk_open_data._caches`, so `clear_caches()` forgets them too. Add a live check for it in `tests/test_live_sources.py`, and
    update the table on the [Datasets](../api/datasets.md) page. Tests fail until
    all three are done, and the page's test prints the whole table to paste.
-   If several files are kept from one published file, such as two needs,
-   add a test that keeping them fetches it once, as
-   `test_keeping_both_needs_fetches_ukhsa_once` in
-   `tests/test_vaccination_needs.py` does, and list the dataset in
-   `test_each_dataset_kept_in_several_files_is_known`.
+   If it is kept in several files, list it in
+   `test_each_dataset_kept_in_several_files_is_known`. If those files come
+   from one published file, such as two needs, first add a test that keeping
+   them fetches it once, as `test_keeping_both_needs_fetches_ukhsa_once` in
+   `tests/test_vaccination_needs.py` does.
 7. Run [the checks](index.md#the-checks), then open a pull request.
 
 ## Checklist
