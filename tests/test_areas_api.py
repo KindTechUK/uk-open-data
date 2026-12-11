@@ -119,6 +119,32 @@ def test_councils_are_looked_up_in_their_combined_authority() -> None:
     assert "E09000023" not in {part.lad_code for part in parts}
 
 
+def test_councils_are_looked_up_in_their_region() -> None:
+    parts = local_authority_lookup("region")
+    english = [code for code in local_authorities() if code.startswith("E")]
+    north_east = sorted(
+        part.lad_code for part in parts if part.area_name == "North East"
+    )
+
+    # Each English council is in one of England's nine regions; Wales has none.
+    assert sorted(part.lad_code for part in parts) == sorted(english)
+    assert len({part.area_code for part in parts}) == 9
+    assert north_east == [
+        "E06000001",  # Hartlepool
+        "E06000002",  # Middlesbrough
+        "E06000003",  # Redcar and Cleveland
+        "E06000004",  # Stockton-on-Tees
+        "E06000005",  # Darlington
+        "E06000047",  # County Durham
+        "E06000057",  # Northumberland
+        "E08000021",  # Newcastle upon Tyne
+        "E08000022",  # North Tyneside
+        "E08000023",  # South Tyneside
+        "E08000024",  # Sunderland
+        "E08000037",  # Gateshead
+    ]
+
+
 def test_buckinghamshire_has_four_partnerships_and_dorset_is_split() -> None:
     parts = local_authority_lookup("community_safety_partnership")
     buckinghamshire = [part for part in parts if part.lad_code == "E06000060"]
