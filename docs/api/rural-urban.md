@@ -47,6 +47,12 @@ The six classes, from the most urban to the most rural:
 distance between them. It says nothing about buses or services: for that, see
 [transport connectivity](connectivity.md).
 
+## In the analyses
+
+[Reach against rural and urban neighbourhoods](analyses.md#reach-against-rural-and-urban-neighbourhoods)
+sets the people a charity reaches in rural neighbourhoods, and in each of the
+six classes, against the residents there.
+
 ## Keeping the classes on this machine
 
 ONS gives the table a thousand rows at a time, so fetching it takes 36

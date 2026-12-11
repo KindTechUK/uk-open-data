@@ -233,7 +233,7 @@ class _NeedDownload:
 _NEED = ("need-reach", "provision-gap", "access-distance")
 # The analyses that place people in neighbourhoods and read their residents
 # from the indices of deprivation.
-_NEIGHBOURHOOD_REACH = ("reach-deprivation", "reach-connectivity")
+_NEIGHBOURHOOD_REACH = ("reach-deprivation", "reach-connectivity", "reach-rural-urban")
 _EVERY_ANALYSIS = (*_NEIGHBOURHOOD_REACH, "who-we-miss", *_NEED)
 # The census tables are published for the local authorities of 2023. The
 # centres, and the figures that give today's codes, are for today's councils.
@@ -295,6 +295,7 @@ DATASETS = (
         "land-and-property",
         _NEIGHBOURHOODS,
         ENGLAND_AND_WALES,
+        ("reach-rural-urban",),
         downloads=(download_rural_urban,),
     ),
     Dataset(

@@ -16,6 +16,7 @@ import requests
 from uk_open_data._mapping import geo_code_field
 from uk_open_data.analyses._deprivation import ENGLAND, WALES
 from uk_open_data.areas import local_authorities, local_authority_lookup
+from uk_open_data.rural_urban.api import CLASSES
 
 # The fields the boundary service names a council's code and name by, for
 # today's codes (those of 2025).
@@ -243,6 +244,44 @@ CONNECTIVITY = (
     ("W01001741", 50.0, 80.0),
     ("W01001742", 90.0, 9.0),
 )
+
+
+# Invented rural-urban classes for the same fourteen neighbourhoods: (LSOA code,
+# class). Lewisham's four are urban nearer to a major town or city, urban
+# further from one, larger rural nearer and smaller rural further. Bristol,
+# Newcastle upon Tyne and Cardiff are urban only.
+RURAL_URBAN = (
+    ("E01000001", "UN1"),
+    ("E01000002", "UF1"),
+    ("E01000003", "RLN1"),
+    ("E01000004", "RSF1"),
+    ("E01000005", "UN1"),
+    ("E01000006", "UN1"),
+    ("E01000007", "RLF1"),
+    ("E01000008", "UN1"),
+    ("E01000009", "UF1"),
+    ("E01000010", "RSN1"),
+    ("W01000240", "UF1"),
+    ("W01000241", "RSN1"),
+    ("W01001741", "UN1"),
+    ("W01001742", "UN1"),
+)
+
+
+def rural_urban_frame(classes: tuple = RURAL_URBAN) -> pd.DataFrame:
+    """The rural-urban classes in the shape ``load_rural_urban`` returns."""
+    return pd.DataFrame(
+        [
+            {
+                "geography_code": code,
+                "geography_name": code,
+                "ruc_code": ruc,
+                "ruc_name": CLASSES[ruc][0],
+                "urban_rural": CLASSES[ruc][1],
+            }
+            for code, ruc in classes
+        ]
+    )
 
 
 def connectivity_frame(scores: tuple = CONNECTIVITY) -> pd.DataFrame:

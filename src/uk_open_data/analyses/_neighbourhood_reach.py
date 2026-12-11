@@ -1,16 +1,16 @@
 """Steps shared by the analyses that set reach against a neighbourhood measure.
 
-Reach against deprivation and reach against connectivity each place the people
-a charity helped in 2021 neighbourhoods, choose the area it serves, and set the
-people in each band of their measure against the residents there: deciles of
-deprivation, or fifths of connectivity. What differs is the measure and the
-words for it, which each analysis passes in.
+Reach against deprivation, connectivity and rural and urban neighbourhoods each
+place the people a charity helped in 2021 neighbourhoods, choose the area it
+serves, and set the people in each band of their measure against the residents
+there: deciles of deprivation, fifths of connectivity, or rural-urban classes.
+What differs is the measure and the words for it, which each analysis passes in.
 """
 
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -24,11 +24,13 @@ from uk_open_data.analyses._answers import (
     values,
 )
 from uk_open_data.analyses._deprivation import (
+    INDICES,
     Area,
     Index,
     KeptIndexError,
     areas_from,
     load_index,
+    nations_named,
 )
 from uk_open_data.analyses._labels import LABELS, said
 from uk_open_data.analyses._model import (
@@ -59,16 +61,20 @@ from uk_open_data.analyses._privacy import (
     hide_totals,
 )
 from uk_open_data.analyses._steps import (
+    ENGLAND_AND_WALES,
     Counted,
     Placed,
     Trail,
     before_rounding,
+    catchment_entries,
     find_postcodes,
+    matched_codes,
     note_neighbourhood_counts,
     note_placed,
     percent,
     read_neighbourhood_counts,
     use_postcode_table,
+    whole_area,
 )
 
 ROLES = (
@@ -248,6 +254,114 @@ def note_kept_index(note: str | None, trail: Trail, index: Index | None = None) 
     )
 
 
+def note_kept_copy(note: str | None, trail: Trail, what: str) -> None:
+    """Say in the working that the measure was a copy kept on this machine.
+
+    Args:
+        what: The measure, such as "connectivity scores".
+    """
+    if note is None:
+        return
+    trail.working.append(
+        Step(
+            title=f"Read the {what} kept on this machine",
+            detail=(
+                f"A copy of the {what} kept on this machine was used, so they "
+                f"were not downloaded. The copy was {note}"
+            ),
+        )
+    )
+
+
+# --- England and Wales together --------------------------------------------
+
+# What the indices of deprivation are read for, by a measure that covers
+# England and Wales together.
+NEIGHBOURHOODS_USED_FOR = (
+    "The name, local authority and residents of each neighbourhood."
+)
+
+
+def named_area(wanted: Any, covered: str) -> tuple[list[str], tuple[str, ...] | None]:
+    """Read the area served, as the option names it, for England and Wales.
+
+    An area outside England and Wales is refused here, before anything is
+    fetched.
+
+    Args:
+        covered: What the measure is, as an area outside it is told, such as
+            "connectivity scores".
+
+    Returns:
+        The places named, empty when the option is not given, and the nations
+        they name as a whole, or None when they name local authorities.
+    """
+    if wanted is None:
+        return [], None
+    entries = catchment_entries(wanted, "'England', 'Wales' or 'England and Wales'")
+    return entries, whole_area(entries, ENGLAND_AND_WALES, covered)
+
+
+def nations_to_read(counts: Mapping[str, int], entries: list[str]) -> tuple[str, ...]:
+    """The nations whose neighbourhoods are read: where people live, or named."""
+    placed = {nation for nation, n in people_by_nation(counts).items() if n}
+    wanted = placed | nations_named(entries)
+    return tuple(nation for nation in ENGLAND_AND_WALES if nation in wanted)
+
+
+def areas_in(
+    nations: tuple[str, ...], measured: Collection[str], trail: Trail
+) -> tuple[dict[str, Area], list[tuple[Index, str | None]]]:
+    """Each measured neighbourhood's name, local authority and residents.
+
+    They come from the nations' indices of deprivation, which give the
+    residents of every 2021 neighbourhood. Only the nations given are read.
+
+    Args:
+        measured: The codes of the neighbourhoods the measure covers.
+
+    Returns:
+        One record per measured neighbourhood, and each index read with the
+        note of its copy kept on this machine, or None when it was downloaded.
+    """
+    areas: dict[str, Area] = {}
+    kept: list[tuple[Index, str | None]] = []
+    for nation in nations:
+        index = INDICES[nation]
+        read, note = read_index(index, trail, NEIGHBOURHOODS_USED_FOR)
+        kept.append((index, note))
+        areas.update((code, area) for code, area in read.items() if code in measured)
+    return areas, kept
+
+
+def catchment_in_england_and_wales(
+    located: dict[str, int],
+    areas: dict[str, Area],
+    entries: list[str],
+    whole: tuple[str, ...] | None,
+    min_share: float,
+    covered: str,
+) -> Catchment:
+    """Work out the area served, from the option or from where people live.
+
+    Args:
+        entries, whole: The option, as :func:`named_area` reads it.
+        covered: What the measure is, as an area outside it is told.
+    """
+    if not entries:
+        placed = people_by_nation(located)
+        everywhere = tuple(nation for nation in ENGLAND_AND_WALES if placed[nation])
+        return worked_out_catchment(located, areas, min_share, everywhere)
+    if whole is not None:
+        return whole_nations(
+            whole, f"You gave the whole of {nations_label(whole)} as the area."
+        )
+    lad_names = authority_names(areas)
+    places = "local authorities in England and Wales"
+    chosen = matched_codes(entries, lad_names, ENGLAND_AND_WALES, covered, places)
+    return councils(chosen, lad_names, "You gave the area.")
+
+
 # --- the area served -------------------------------------------------------
 
 
@@ -420,14 +534,17 @@ def band_table(
     people: list[int],
     residents: list[float],
     hide: list[bool],
+    names: tuple[str, ...] = (),
 ) -> Table:
     """People, residents and reach by band, in the catchment.
 
     Args:
-        column: The column that holds each band's number, from 1.
+        column: The column that holds each band's number, from 1, or its name.
+        names: The name of each band, in order, when it is named, not numbered.
     """
     total = sum(people)
     all_residents = sum(residents)
+    bands = names or range(1, len(people) + 1)
     rows = [
         {
             column: band,
@@ -438,9 +555,7 @@ def band_table(
             "people_per_1000": None if hidden else per_1000(n, lived),
             "suppressed": hidden,
         }
-        for band, n, lived, hidden in zip(
-            range(1, len(people) + 1), people, residents, hide, strict=True
-        )
+        for band, n, lived, hidden in zip(bands, people, residents, hide, strict=True)
     ]
     return Table(
         id=table_id,
@@ -550,12 +665,14 @@ def neighbourhood_table(
     bands: Mapping[str, int],
     column: str,
     title: str,
+    names: tuple[str, ...] = (),
 ) -> Table:
     """One row per catchment neighbourhood, with people in bands, for the map.
 
     Args:
         bands: Each neighbourhood's band of the measure, by its code.
         column: The column that holds the band.
+        names: The name of each band, in order, when it is named, not numbered.
     """
     # Only the catchment is sorted, not all 33,000 neighbourhoods of England.
     kept = [area for area in areas.values() if catchment.covers(area.lad_code)]
@@ -564,7 +681,7 @@ def neighbourhood_table(
             "geography_code": area.code,
             "geography_name": area.name,
             "lad_name": area.lad_name,
-            column: bands[area.code],
+            column: names[bands[area.code] - 1] if names else bands[area.code],
             "residents": round(area.residents),
             "people_band": count_band(in_catchment.get(area.code, 0), threshold),
         }

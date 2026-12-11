@@ -17,18 +17,12 @@ from typing import Any
 import narwhals as nw
 
 import uk_open_data
-from uk_open_data._nations import nations_label
 from uk_open_data.analyses._answers import (
     number,
     sentence_case,
     shown_first,
 )
-from uk_open_data.analyses._deprivation import (
-    INDICES,
-    Area,
-    Index,
-    nations_named,
-)
+from uk_open_data.analyses._deprivation import Area
 from uk_open_data.analyses._inputs import is_blank
 from uk_open_data.analyses._labels import LABELS, said
 from uk_open_data.analyses._model import (
@@ -53,47 +47,41 @@ from uk_open_data.analyses._neighbourhood_reach import (
     CATCHMENT_MIN_SHARE,
     INPUT_MODES,
     ROLES,
-    Catchment,
     area_choices,
-    authority_names,
+    areas_in,
     authority_table,
     band_chart,
     band_figures,
     band_map,
     band_table,
+    catchment_in_england_and_wales,
     checks,
-    councils,
     hide_people_totals,
     keep_catchment,
+    named_area,
+    nations_to_read,
     neighbourhood_table,
     note_catchment,
     note_hidden,
+    note_kept_copy,
     note_kept_index,
     note_no_map,
     note_people,
     people_by_band,
-    people_by_nation,
     people_figures,
     reach_answer,
     reach_privacy,
-    read_index,
     read_people,
     residents_by_band,
-    whole_nations,
-    worked_out_catchment,
 )
 from uk_open_data.analyses._privacy import LeftOut, cells_to_hide
 from uk_open_data.analyses._steps import (
-    ENGLAND_AND_WALES,
     EVERYWHERE,
     POSTCODE_LOOKUP,
     SUPPRESS_BELOW,
     Trail,
-    catchment_entries,
-    matched_codes,
     read_min_share,
     read_threshold,
-    whole_area,
 )
 from uk_open_data.analyses.sources import DFT_CONNECTIVITY_2025, kept_copy
 from uk_open_data.connectivity import (
@@ -135,10 +123,6 @@ PURPOSES = (
 )
 # What the connectivity scores are, as an area outside them is told.
 COVERED = "connectivity scores"
-# What the indices of deprivation are read for here.
-NEIGHBOURHOODS_USED_FOR = (
-    "The name, local authority and residents of each neighbourhood."
-)
 
 INFO = AnalysisInfo(
     id=ANALYSIS_ID,
@@ -195,27 +179,22 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     mode = _read_mode(analysis_input.options)
     trail = Trail()
     given = read_people(analysis_input, trail)
-    wanted = analysis_input.options.get("catchment")
-    entries = (
-        catchment_entries(wanted, "'England', 'Wales' or 'England and Wales'")
-        if wanted is not None
-        else []
-    )
-    # An area outside England and Wales is refused before anything is fetched.
-    whole = whole_area(entries, ENGLAND_AND_WALES, COVERED) if entries else None
+    entries, whole = named_area(analysis_input.options.get("catchment"), COVERED)
     scores, kept_scores = _load_scores(mode, trail)
     fifths = _fifths(scores)
     least = sum(1 for fifth in fifths.values() if fifth == 1)
-    nations = _nations(given.counts, entries)
-    areas, kept = _load_areas(nations, fifths, trail)
+    nations = nations_to_read(given.counts, entries)
+    areas, kept = areas_in(nations, fifths, trail)
     located = _keep_scored(given.counts, areas, threshold, analysis_input.mode.name)
-    catchment = _choose_catchment(located, areas, entries, whole, min_share)
+    catchment = catchment_in_england_and_wales(
+        located, areas, entries, whole, min_share, COVERED
+    )
     in_catchment = keep_catchment(located, areas, catchment, threshold)
     # Nothing that counts people is written until the totals that would give
     # away a few people left out are known.
     privacy = hide_people_totals(given, located, in_catchment, threshold)
     note_people(given, trail, privacy)
-    _note_kept_scores(kept_scores, trail)
+    note_kept_copy(kept_scores, trail, "connectivity scores")
     for index, note in kept:
         note_kept_index(note, trail, index)
     _note_scored(given.counts, located, privacy, trail, len(fifths), least)
@@ -339,21 +318,6 @@ def _load_scores(mode: str, trail: Trail) -> tuple[dict[str, float], str | None]
     }, note
 
 
-def _note_kept_scores(note: str | None, trail: Trail) -> None:
-    """Say in the working that the scores were a copy kept on this machine."""
-    if note is None:
-        return
-    trail.working.append(
-        Step(
-            title="Read the connectivity scores kept on this machine",
-            detail=(
-                "A copy of the scores kept on this machine was used, so they "
-                f"were not downloaded. The copy was {note}"
-            ),
-        )
-    )
-
-
 def _fifths(scores: dict[str, float]) -> dict[str, int]:
     """Each neighbourhood's fifth of England and Wales, 1 the least connected.
 
@@ -363,35 +327,6 @@ def _fifths(scores: dict[str, float]) -> dict[str, int]:
     """
     parts = tied_parts(list(scores.values()), len(FIFTHS))
     return {code: 1 + part for code, part in zip(scores, parts, strict=True)}
-
-
-def _nations(counts: dict[str, int], entries: list[str]) -> tuple[str, ...]:
-    """The nations whose neighbourhoods are read: where people live, or named."""
-    placed = {nation for nation, n in people_by_nation(counts).items() if n}
-    wanted = placed | nations_named(entries)
-    return tuple(nation for nation in ENGLAND_AND_WALES if nation in wanted)
-
-
-def _load_areas(
-    nations: tuple[str, ...], fifths: dict[str, int], trail: Trail
-) -> tuple[dict[str, Area], list[tuple[Index, str | None]]]:
-    """Each scored neighbourhood's name, local authority and residents.
-
-    They come from the nations' indices of deprivation, which give the
-    residents of every 2021 neighbourhood. Only the nations given are read.
-
-    Returns:
-        One record per scored neighbourhood, and each index read with the note
-        of its copy kept on this machine, or None when it was downloaded.
-    """
-    areas: dict[str, Area] = {}
-    kept: list[tuple[Index, str | None]] = []
-    for nation in nations:
-        index = INDICES[nation]
-        read, note = read_index(index, trail, NEIGHBOURHOODS_USED_FOR)
-        kept.append((index, note))
-        areas.update((code, area) for code, area in read.items() if code in fifths)
-    return areas, kept
 
 
 def _keep_scored(
@@ -463,35 +398,6 @@ def _note_scored(
             "neighbourhood with no connectivity score (for example a 2011 "
             "code). They are left out."
         )
-
-
-# --- the area served -------------------------------------------------------
-
-
-def _choose_catchment(
-    located: dict[str, int],
-    areas: dict[str, Area],
-    entries: list[str],
-    whole: tuple[str, ...] | None,
-    min_share: float,
-) -> Catchment:
-    """Work out the area served, from the option or from where people live.
-
-    Args:
-        whole: The nations the option names as a whole, if it names any.
-    """
-    if not entries:
-        placed = people_by_nation(located)
-        everywhere = tuple(nation for nation in ENGLAND_AND_WALES if placed[nation])
-        return worked_out_catchment(located, areas, min_share, everywhere)
-    if whole is not None:
-        return whole_nations(
-            whole, f"You gave the whole of {nations_label(whole)} as the area."
-        )
-    lad_names = authority_names(areas)
-    places = "local authorities in England and Wales"
-    chosen = matched_codes(entries, lad_names, ENGLAND_AND_WALES, COVERED, places)
-    return councils(chosen, lad_names, "You gave the area.")
 
 
 # --- tables, chart and map -------------------------------------------------
