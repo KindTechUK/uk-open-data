@@ -264,6 +264,7 @@ def nomis_measure(
 # 2 is male. Ages 2 to 5 are the bands from 16 to 64.
 _WORKING_AGE = (2, 3, 4, 5)
 _NOT_STUDENTS = "not counting full-time students"
+_CENSUS_REASON = "The census counts every local authority, with nothing hidden."
 
 
 def _unemployed(measure_id: str, label: str, sexes: tuple[int, ...]) -> Measure:
@@ -277,7 +278,7 @@ def _unemployed(measure_id: str, label: str, sexes: tuple[int, ...]) -> Measure:
             "c_sex": list(sexes),
             "c2021_age_7": list(_WORKING_AGE),
         },
-        reason="The census counts every local authority, with nothing hidden.",
+        reason=_CENSUS_REASON,
         caveat=(
             "The need figures describe census day, 21 March 2021. Unemployment "
             "was affected by the pandemic then and has changed since. Full-time "
@@ -356,7 +357,7 @@ RESIDENTS = replace(
         label="Residents of every age",
         dataset=CENSUS_SEX,
         filters={"c_sex": 0},
-        reason="The census counts every local authority, with nothing hidden.",
+        reason=_CENSUS_REASON,
         caveat=(
             "The residents are everyone counted on census day, 21 March 2021, "
             "of every age. Not all of them need what you offer."
@@ -392,7 +393,7 @@ def _census_households(
             label=label,
             dataset=dataset,
             filters=filters,
-            reason="The census counts every local authority, with nothing hidden.",
+            reason=_CENSUS_REASON,
             caveat=(
                 "The figures count households, not people, on census day, 21 "
                 f"March 2021: {counted}. {_AGAINST_HOUSEHOLDS}"
@@ -412,7 +413,9 @@ _DEPRIVED = _census_households(
     counted=(
         "those deprived in three or four of the census's dimensions of "
         "education, employment, health and disability, and housing, as ONS "
-        "defines them. These are not the Index of Multiple Deprivation's domains"
+        "defines them. These are not the Index of Multiple Deprivation's domains. "
+        "The employment dimension counts unemployment, which the pandemic "
+        "affected then"
     ),
 )
 # Census 2021 table TS052, occupancy rating for bedrooms. Categories 4 and 5

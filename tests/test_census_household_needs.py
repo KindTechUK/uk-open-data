@@ -96,14 +96,19 @@ def test_a_result_says_what_the_census_counted_and_when(
         options={"need": need, "catchment": ["Lewisham", "Greenwich"]},
     )
 
-    caveat = result.caveats[-1]
-    assert caveat.startswith("The figures count households, not people")
+    caveat = next(
+        c for c in result.caveats if c.startswith("The figures count households")
+    )
     assert "21 March 2021" in caveat
     assert counted in caveat
 
 
-def test_both_tables_are_listed_for_the_need_analyses() -> None:
+def test_both_tables_are_listed_for_each_need_analysis() -> None:
     listed = {dataset.source.id: dataset for dataset in list_datasets()}
 
     for table in ("nomis-nm_2031_1", "nomis-nm_2070_1"):
-        assert {"need-reach", "provision-gap"} <= set(listed[table].used_by)
+        assert set(listed[table].used_by) == {
+            "need-reach",
+            "provision-gap",
+            "access-distance",
+        }

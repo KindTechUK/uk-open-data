@@ -1100,9 +1100,10 @@ compared in today's codes, as in [need against reach](#need-against-reach).
 
 The analysis loads a count of people in every local authority from
 [Nomis](ons.md), of households from Nomis, [MHCLG](homelessness.md) or
-[DESNZ](fuel-poverty.md), or of children from [DWP](low-income.md), divides the
+[DESNZ](fuel-poverty.md), of children from [DWP](low-income.md) or
+[UKHSA](vaccinations.md), or of offences from [ONS](crime.md), divides the
 provision in each one by it, and lists the high-need local authorities with the
-least provision per 1,000 people, households or children. A local authority is high need when its count is in the top quarter
+least provision per 1,000 people, households, children or offences. A local authority is high need when its count is in the top quarter
 of the area you serve, as in the second analysis.
 
 The `need` option takes the same values as in the second analysis, and the same
