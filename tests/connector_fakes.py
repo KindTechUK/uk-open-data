@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pandas as pd
+import requests
 
 from uk_open_data._mapping import geo_code_field
 from uk_open_data.analyses._deprivation import ENGLAND, WALES
@@ -545,3 +546,19 @@ def fake_engine(*, leak: bool = False) -> SimpleNamespace:
         runs=runs,
         AnalysisInputError=AnalysisInputError,
     )
+
+
+def refused(status: int) -> requests.HTTPError:
+    """A source's answer that it will not give what was asked, as ``status``."""
+    response = requests.Response()
+    response.status_code = status
+    return requests.HTTPError(f"{status} https://example.invalid", response=response)
+
+
+def token_required(url: str, **kwargs: object) -> requests.Response:
+    """The boundary service's answer for a lost service: 200, with the error inside."""
+    reply = requests.Response()
+    reply.status_code = 200
+    reply._content = b'{"error": {"code": 499, "message": "Token Required"}}'
+    reply.url = url
+    return reply
