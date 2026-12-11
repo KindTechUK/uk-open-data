@@ -48,23 +48,19 @@ OUTCOME = "Outcomes"
 NUMBER = "Number"
 # Wales and its regions have rows of their own. Any other area is a council.
 NOT_COUNCILS = {"Wales", "North Wales", "Mid and South West Wales", "South East Wales"}
-# Each outcome for all households under a section of the Act starts "Eligible"
-# and names its section, such as "(Section 73)". The one for those it ended
+# The outcomes the loader reads, by how each starts and the section of the Act
+# it names, such as "(Section 73)", with the column each fills. The outcome for
+# all households under a section starts "Eligible"; the one for those it ended
 # well for starts with how, such as "Successfully relieved".
-SECTIONS = {"66": "prevention", "73": "relief", "75": "main_duty"}
-ENDED_WELL = {
-    "Successful prevention": "prevention_successful",
-    "Successfully relieved": "relief_successful",
-    "Positively discharged": "main_duty_discharged",
+OUTCOMES = {
+    ("Eligible", "66"): "prevention_households",
+    ("Successful prevention", "66"): "prevention_successful",
+    ("Eligible", "73"): "relief_households",
+    ("Successfully relieved", "73"): "relief_successful",
+    ("Eligible", "75"): "main_duty_households",
+    ("Positively discharged", "75"): "main_duty_discharged",
 }
-COLUMNS = (
-    "prevention_households",
-    "prevention_successful",
-    "relief_households",
-    "relief_successful",
-    "main_duty_households",
-    "main_duty_discharged",
-)
+COLUMNS = tuple(OUTCOMES.values())
 LATEST = "latest"
 ALL = "all"
 _SECTION = re.compile(r"\(Section (\d+)\)")
@@ -100,12 +96,12 @@ def load_homelessness_wales(year: str) -> Any:
     """
     wanted = _wanted(year)
     table = _every_year()
+    if wanted != ALL:
+        years = sorted(table["year"].unique().to_list())
+        chosen = years[-1] if wanted == LATEST else _held(wanted, years)
+        table = table.filter(nw.col("year") == chosen)
     # A copy, so a caller that changes its table does not change the next one.
-    if wanted == ALL:
-        return table.clone().to_native()
-    years = sorted(table["year"].unique().to_list())
-    chosen = years[-1] if wanted == LATEST else _held(wanted, years)
-    return table.filter(nw.col("year") == chosen).clone().to_native()
+    return table.clone().to_native()
 
 
 @_caches.register
@@ -161,52 +157,53 @@ def _read_councils(content: bytes) -> Any:
     A short row, such as a note, has its missing fields read as blank.
     """
     reader = csv.DictReader(StringIO(content.decode("utf-8-sig")), restval="")
-    missing = [
-        name
-        for name in (VALUE, MEASURE, PERIOD, AREA, OUTCOME)
-        if name not in (reader.fieldnames or ())
-    ]
+    missing = next(
+        (
+            name
+            for name in (VALUE, MEASURE, PERIOD, AREA, OUTCOME)
+            if name not in (reader.fieldnames or ())
+        ),
+        None,
+    )
     if missing:
-        raise ValueError(_changed(f"the table has no column '{missing[0]}'"))
+        raise ValueError(_changed(f"the table has no column '{missing}'"))
     codes = {
         name: code for code, name in local_authorities().items() if code.startswith("W")
     }
-    councils: dict[tuple[str, str], dict[str, Any]] = {}
-    read: set[tuple[str, str, str]] = set()
+    councils: dict[tuple[str, str], dict[str, int | None]] = {}
     for row in reader:
         area, year, column = row[AREA].strip(), row[PERIOD], _column(row[OUTCOME])
         if row[MEASURE] != NUMBER or area in NOT_COUNCILS or column is None:
             continue
         if area not in codes:
             raise ValueError(_changed(f"'{area}' is not a council in Wales"))
-        if (area, year, column) in read:
+        counts = councils.setdefault((area, year), {})
+        if column in counts:
             raise ValueError(_changed(f"{area} has '{row[OUTCOME]}' twice in {year}"))
-        read.add((area, year, column))
-        council = councils.setdefault(
-            (area, year),
-            {"geography_code": codes[area], "geography_name": area, "year": year}
-            | dict.fromkeys(COLUMNS),
-        )
-        council[column] = _count(row[VALUE])
+        counts[column] = _count(row[VALUE])
     if not councils:
         raise ValueError(_changed("the table lists no council's number of households"))
-    return dicts_to_frame(list(councils.values()))
+    return dicts_to_frame(
+        [
+            {"geography_code": codes[area], "geography_name": area, "year": year}
+            | dict.fromkeys(COLUMNS)
+            | counts
+            for (area, year), counts in councils.items()
+        ]
+    )
 
 
 def _column(outcome: str) -> str | None:
     """The loader's column for an outcome, or None for one it does not read."""
-    if not outcome.startswith("Eligible"):
-        return next(
-            (
-                column
-                for start, column in ENDED_WELL.items()
-                if outcome.startswith(start)
-            ),
-            None,
-        )
     section = _SECTION.search(outcome)
-    duty = SECTIONS.get(section[1]) if section else None
-    return f"{duty}_households" if duty else None
+    return next(
+        (
+            column
+            for (start, number), column in OUTCOMES.items()
+            if section and section[1] == number and outcome.startswith(start)
+        ),
+        None,
+    )
 
 
 def _count(value: str) -> int | None:

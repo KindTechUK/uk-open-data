@@ -3,6 +3,7 @@
 The table is replaced with a small invented one, so no test uses the network.
 """
 
+from collections.abc import Callable
 from unittest.mock import MagicMock
 
 import narwhals as nw
@@ -14,27 +15,27 @@ from uk_open_data.analyses import clear_caches
 from uk_open_data.homelessness import load_homelessness_wales, wales
 
 HEADER = "Data values,Data description,Period,Area,Outcomes,Notes"
-PREVENTION = "Eligible, threatened with homelessness, prevention assistance provided"
-PREVENTED = f"Successful prevention - {PREVENTION}"
-RELIEF = "Eligible, homeless, subject to duty to help to secure"
-RELIEVED = f"Successfully relieved - {RELIEF}"
-MAIN_DUTY = "Eligible, unintentionally homeless and in priority need"
-DISCHARGED = f"Positively discharged - {MAIN_DUTY}"
-OUTCOMES = {
-    PREVENTION: "66",
-    PREVENTED: "66",
-    RELIEF: "73",
-    RELIEVED: "73",
-    MAIN_DUTY: "75",
-    DISCHARGED: "75",
-}
+PREVENTION = (
+    "Eligible, threatened with homelessness, prevention assistance provided "
+    "(Section 66)"
+)
+RELIEF = "Eligible, homeless, subject to duty to help to secure (Section 73)"
+MAIN_DUTY = "Eligible, unintentionally homeless and in priority need (Section 75)"
+OUTCOMES = (
+    PREVENTION,
+    f"Successful prevention - {PREVENTION}",
+    RELIEF,
+    f"Successfully relieved - {RELIEF}",
+    MAIN_DUTY,
+    f"Positively discharged - {MAIN_DUTY}",
+)
 
 
 def _rows(year: str, area: str, counts: list[str], measure: str = "Number") -> list:
     """One area's six outcomes in one year, as StatsWales gives them."""
     return [
-        f'"{count}","{measure}",{year},{area},"{outcome} (Section {section})",'
-        for count, (outcome, section) in zip(counts, OUTCOMES.items(), strict=True)
+        f'"{count}","{measure}",{year},{area},"{outcome}",'
+        for count, outcome in zip(counts, OUTCOMES, strict=True)
     ]
 
 
@@ -191,9 +192,7 @@ def test_a_count_written_with_a_comma_is_read(
 def test_an_outcome_the_loader_does_not_read_is_left_out(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    unsuccessful = (
-        f'"300","Number",2025-26,Cardiff,"Unsuccessful - {PREVENTION} (Section 66)",'
-    )
+    unsuccessful = f'"300","Number",2025-26,Cardiff,"Unsuccessful - {PREVENTION}",'
     _serve(monkeypatch, "\n".join([TABLE, unsuccessful]))
 
     table = _read("latest")
@@ -210,28 +209,17 @@ def test_a_note_below_the_figures_is_left_out(monkeypatch: pytest.MonkeyPatch) -
     assert table["geography_name"].to_list() == ["Cardiff", "Swansea"]
 
 
-def test_the_table_is_fetched_once_until_caches_are_cleared(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("clear", [clear_caches, homelessness.clear_cache])
+def test_the_table_is_fetched_once_until_its_cache_is_cleared(
+    monkeypatch: pytest.MonkeyPatch, clear: Callable[[], None]
 ) -> None:
     statswales = _serve(monkeypatch)
 
     load_homelessness_wales("latest")
     load_homelessness_wales("all")
     fetched_once = statswales.call_count
-    clear_caches()
+    clear()
     load_homelessness_wales("latest")
 
     assert fetched_once == 1
-    assert statswales.call_count == 2
-
-
-def test_clearing_the_homelessness_cache_forgets_wales_too(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    statswales = _serve(monkeypatch)
-
-    load_homelessness_wales("latest")
-    homelessness.clear_cache()
-    load_homelessness_wales("latest")
-
     assert statswales.call_count == 2
