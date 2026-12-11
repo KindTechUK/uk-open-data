@@ -3320,15 +3320,17 @@ option:</p>
 <p>The census counts a person as disabled under the Equality Act 2010 when a
 long-term physical or mental health condition limits their day-to-day
 activities a little or a lot. Its answers match: "Yes, a lot" and "Yes, a
-little" are Disabled, and "Not at all" and "No" are Not disabled. So do
-"Disabled", "Not disabled", "No disability" and "Not limited", and kinds of
-impairment such as "Deaf" or "Physical impairment". A health condition on its
-own, such as "Mental health condition", matches nothing, because the census
-counts people whose condition does not limit them as not disabled. A plain
-"Yes" is read as an answer to "Are you disabled?". If your form asked whether people have "a
-disability or a long-term health condition", a yes also takes in people the
-census counts as not disabled, so set where your answers belong with <code>groups</code>.
-The result asks about this in its checks.</p>
+little" are Disabled, and "Not at all" and "No" are Not disabled.</p>
+<ul>
+<li><strong>Labels that say disabled, disability, impairment or limited</strong> match, such as "Disabled", "Learning disability" or "Visually impaired".</li>
+<li><strong>A "no" before that word</strong> makes the label Not disabled, as in "Not disabled", "No known disability" or "I don't have a disability".</li>
+<li><strong>A label that ends in "No"</strong> is Not disabled too, as in "Disability: No".</li>
+<li><strong>A condition named on its own</strong> matches nothing, such as "Deaf" or "Mental health condition", because the census counts people whose condition does not limit them as not disabled. Set where such labels belong with <code>groups</code>, as for single letters such as "Y" and "N".</li>
+</ul>
+<p>A plain "Yes" is read as an answer to "Are you disabled?". If your form asked
+whether people have "a disability or a long-term health condition", a yes also
+takes in people the census counts as not disabled, so set where your answers
+belong with <code>groups</code>. The result asks about this in its checks.</p>
 <p>The result names the census groups. It never repeats one of your own labels.
 The <code>group</code> role lists the census group names, and the names of the
 characteristics such as "Disability", as its <code>reported_values</code>, because a
