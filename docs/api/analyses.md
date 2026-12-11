@@ -692,6 +692,8 @@ Choose the need with the `need` option:
 | `"unemployed_women"` | Unemployed women aged 16 to 64, not counting full-time students, Census 2021 |
 | `"unemployed_men"` | Unemployed men aged 16 to 64, not counting full-time students, Census 2021 |
 | `"residents"` | Everyone who lives there, of every age, Census 2021. Use it when what you offer is for anyone |
+| `"households_deprived_in_three_or_more_dimensions"` | Households deprived in three or four of the census's four dimensions: education, employment, health and disability, and housing, Census 2021 (TS011). These are ONS's dimensions, not the Index of Multiple Deprivation's domains |
+| `"overcrowded_households"` | Households with fewer bedrooms than they need under the bedroom standard, an occupancy rating of -1 or less, Census 2021 (TS052) |
 | `"owed_a_homelessness_duty"` | Households a council assessed as owed a homelessness prevention or relief duty in the latest quarter, England only, from MHCLG |
 | `"in_temporary_accommodation"` | Households in temporary accommodation on the last day of the latest quarter, England only, from MHCLG. A household placed in another council's area is counted by the council that placed it |
 | `"households_in_fuel_poverty"` | Households in fuel poverty in one year, England only, from DESNZ. Modelled estimates, published as Official Statistics in Development |
@@ -736,6 +738,11 @@ are DESNZ's modelled estimates for one year, by the Low Income Low Energy
 Efficiency measure, and the result cites the year. DESNZ publishes them as
 Official Statistics in Development, for general patterns and to find places of
 particularly high or low fuel poverty, and the result's caveats say so.
+
+The two census household needs, households deprived in three or more
+dimensions and overcrowded households, count **households** in the same way.
+They describe census day, 21 March 2021, and count every council, with nothing
+held back.
 
 The two low income needs count **children** under 16 in families whose income
 is below 60% of the UK's median that year, so the result says "children in low
@@ -1092,7 +1099,7 @@ the postcode table is installed, and with postcodes.io otherwise. Councils are
 compared in today's codes, as in [need against reach](#need-against-reach).
 
 The analysis loads a count of people in every local authority from
-[Nomis](ons.md), of households from [MHCLG](homelessness.md) or
+[Nomis](ons.md), of households from Nomis, [MHCLG](homelessness.md) or
 [DESNZ](fuel-poverty.md), or of children from [DWP](low-income.md), divides the
 provision in each one by it, and lists the high-need local authorities with the
 least provision per 1,000 people, households or children. A local authority is high need when its count is in the top quarter

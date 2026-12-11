@@ -44,6 +44,8 @@ from uk_open_data.vaccinations.api import (
 CENSUS_UNEMPLOYMENT = "NM_2124_1"  # RM024, economic activity status by sex by age
 CENSUS_SEX = "NM_2028_1"  # TS008, sex
 CENSUS_ETHNIC_GROUP = "NM_2041_1"  # TS021, ethnic group
+CENSUS_DEPRIVATION = "NM_2031_1"  # TS011, households by deprivation dimensions
+CENSUS_OCCUPANCY = "NM_2070_1"  # TS052, occupancy rating for bedrooms
 # The neighbourhoods whose centres place each site. The local authorities'
 # centres are those of today's council codes (CODES_YEAR).
 NEIGHBOURHOOD_YEAR = 2021

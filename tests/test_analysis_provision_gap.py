@@ -142,6 +142,8 @@ def test_needs_can_be_picked_from_a_list():
         "unemployed_women",
         "unemployed_men",
         "residents",
+        "households_deprived_in_three_or_more_dimensions",
+        "overcrowded_households",
         "owed_a_homelessness_duty",
         "in_temporary_accommodation",
         "households_in_fuel_poverty",
@@ -215,6 +217,8 @@ def test_need_must_be_chosen(nomis):
         "to 64, not counting full-time students; Unemployed women aged 16 to "
         "64, not counting full-time students; Unemployed men aged 16 to 64, "
         "not counting full-time students; Residents of every age; Households "
+        "deprived in three or more of the census's four dimensions; Overcrowded "
+        "households, with fewer bedrooms than they need; Households "
         "owed a homelessness prevention or relief duty; Households in "
         "temporary accommodation; Households in fuel poverty; Children under 16 "
         "in low income families, before housing costs; Children under 16 in "
