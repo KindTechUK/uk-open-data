@@ -17,12 +17,7 @@ import narwhals as nw
 from uk_open_data._nations import ADJECTIVES, NATIONS, nations_label
 from uk_open_data.analyses._inputs import is_blank
 from uk_open_data.analyses._model import Source
-from uk_open_data.analyses._steps import (
-    nations_named_by,
-    place_key,
-    places_by_key,
-    wider_areas,
-)
+from uk_open_data.analyses._steps import named_places, nations_named_by, place_key
 from uk_open_data.analyses.sources import (
     IOD_2025,
     WALES_RESIDENTS,
@@ -209,14 +204,12 @@ def nations_named(places: Iterable[str]) -> set[str]:
     nations they are in, such as S for City of Edinburgh. Anything else, such
     as a name spelt wrong, says nothing.
     """
-    councils = places_by_key(local_authorities())
     nations: set[str] = set()
     for place in places:
-        key = place_key(place)
         if (whole := nations_named_by(place)) is not None:
             nations.update(whole)
-        elif (code := councils.get(key)) is not None:
-            nations.add(code[:1])
-        elif (area := wider_areas().get(key)) is not None:
-            nations.update(code[:1] for code in area.councils)
+        else:
+            nations.update(
+                code[:1] for code in named_places().get(place_key(place), ())
+            )
     return nations
