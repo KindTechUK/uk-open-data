@@ -27,6 +27,7 @@ import requests
 
 from uk_open_data import _caches
 from uk_open_data._nations import nations_label
+from uk_open_data.analyses._answers import names
 from uk_open_data.analyses._deprivation import (
     COVERAGE,
     INDICES,
@@ -35,14 +36,16 @@ from uk_open_data.analyses._deprivation import (
     load_index,
     todays_council,
 )
-from uk_open_data.analyses._steps import name_key, place_key, places_by_key
-from uk_open_data.analyses.sources import POSTCODES_IO, installed_postcode_lookup
-from uk_open_data.areas import (
-    current_code,
-    local_authorities,
-    local_authority_lookup,
-    retired,
+from uk_open_data.analyses._steps import (
+    WIDER_KINDS,
+    WiderArea,
+    name_key,
+    place_key,
+    places_by_key,
+    wider_areas,
 )
+from uk_open_data.analyses.sources import POSTCODES_IO, installed_postcode_lookup
+from uk_open_data.areas import current_code, local_authorities, retired
 from uk_open_data.connector.privacy import (
     ensure_totals_only,
     looks_like_postcode,
@@ -103,40 +106,6 @@ _UNCOVERED_KEYS = tuple(
     for code, name in local_authorities().items()
     if code[:1] not in INDICES
 )
-# London's councils, its 32 boroughs and the City of London, in name order.
-# Theirs are the only council codes that begin E09.
-_LONDON_COUNCILS = {
-    code: name
-    for code, name in sorted(local_authorities().items(), key=lambda pair: pair[1])
-    if code.startswith("E09")
-}
-
-
-def _county_districts() -> dict[str, dict[str, str]]:
-    """The districts of each county with two tiers of council, such as Kent.
-
-    Each county is given by the words that name it, and its districts by code,
-    in name order. A unitary council is its own county in the lookup, so it is
-    left out.
-    """
-    counties: dict[str, dict[str, str]] = {}
-    for part in sorted(local_authority_lookup("county"), key=lambda p: p.lad_name):
-        if part.area_code != part.lad_code:
-            districts = counties.setdefault(name_key(part.area_name), {})
-            districts[part.lad_code] = part.lad_name
-    return counties
-
-
-# Areas larger than one council, by the words that name them, with their
-# councils. This tool describes one council at a time, so such a name is
-# answered with a choice of them, not with a council whose name holds it, as
-# the City of London's holds "London" and South Gloucestershire's holds
-# "Gloucestershire".
-_WIDER_AREAS = {
-    "london": _LONDON_COUNCILS,
-    "greater london": _LONDON_COUNCILS,
-    **_county_districts(),
-}
 _OTHER_NATION_CODE = re.compile(r"^[SN]\d{8}$|^95[A-Z]{2}\d{2}(S\d)?$")
 _OUTCODE = re.compile(r"^[A-Z]{1,2}\d[A-Z\d]?$")
 _POSTCODE_INSIDE = re.compile(r"\b[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}\b")
@@ -190,8 +159,8 @@ def describe_place(place: str) -> dict[str, Any]:
     Returns:
         A dict of plain JSON types. ``status`` is one of ``found``, ``choose``
         (several places match, an area with several councils is named, such
-        as London or Kent, or a name is only part of a council's, such as
-        Berkshire; ``matches`` lists them), ``not_found``,
+        as London, Kent or Merseyside, or a name is only part of a council's,
+        such as Berkshire; ``matches`` lists them), ``not_found``,
         ``not_covered`` (outside England and Wales), ``not_accepted`` (a full
         postcode or a street address, which is never looked up or repeated) or
         ``unavailable`` (a data source could not be reached, turned the request
@@ -259,7 +228,10 @@ def _describe(text: str) -> dict[str, Any]:
         if code[:1] not in INDICES:
             return _not_covered()
         return _describe_authorities(_by_authority_code(code), "name")
-    area = _WIDER_AREAS.get(name_key(text))
+    # An area of several councils, such as Kent, is answered with a choice of
+    # them, not with a council whose name holds it, as South Gloucestershire's
+    # holds "Gloucestershire".
+    area = wider_areas().get(name_key(text))
     if area is not None:
         return _choose_in_area(area)
     codes = _by_part_of_name(text, "E")
@@ -271,29 +243,61 @@ def _describe(text: str) -> dict[str, Any]:
         return _describe_authorities(in_full, "name")
     # Only part of a council's name, so it may mean a wider area, as Berkshire.
     if codes:
-        return _choose_from(codes, PART_OF_A_NAME)
+        return _choose_from(
+            codes, PART_OF_A_NAME + _cut_short(len(codes)) + _wider_named(text)
+        )
     if _names_part_of(text, _UNCOVERED_KEYS):
         return _not_covered()
-    return _not_found()
+    return _not_found(_wider_named(text))
 
 
-def _choose_in_area(area: dict[str, str]) -> dict[str, Any]:
+def _choose_in_area(area: WiderArea) -> dict[str, Any]:
     """Ask which of an area's councils is meant, of those the index holds.
 
     A copy of the index kept on this machine may hold only some councils, and
     one it does not hold would not be found when asked for by its code.
     """
     held = {
-        code: name for code, name in area.items() if code in _authority_names(code[:1])
+        code: name
+        for code, name in area.councils.items()
+        if code in _authority_names(code[:1])
     }
     if not held:
         return _not_found()
-    some = " The figures here cover only those listed." if held != area else ""
+    kinds = names([WIDER_KINDS[kind] for kind in area.kinds])
+    holds = "together hold" if len(area.kinds) > 1 else "holds"
+    some = " The figures here cover only those listed." if held != area.councils else ""
     return _choose(
         held,
-        f"That area is split into {len(area)} local authorities, and this "
-        f"describes one at a time.{some} Ask which one is meant, then call again "
-        "with its code.",
+        f"That is the name of {kinds}, which {holds} {len(area.councils)} local "
+        f"authorities. This describes one at a time.{some} Ask which one is "
+        "meant, then call again with its code.",
+    )
+
+
+def _cut_short(matched: int) -> str:
+    """Say how many councils matched, when there are more than are listed."""
+    if matched <= MAX_MATCHES:
+        return ""
+    return (
+        f" {matched} local authorities have that in their name, and the first "
+        f"{MAX_MATCHES} are listed: ask for more of the name to narrow it."
+    )
+
+
+def _wider_named(text: str) -> str:
+    """Name the wider areas whose names hold ``text``'s words, if any do."""
+    wanted = name_key(text)
+    named = sorted(
+        area.name
+        for key, area in wider_areas().items()
+        if wanted and _holds_words(key, wanted)
+    )
+    if not named:
+        return ""
+    return (
+        f" These wider areas have that in their name: {', '.join(named)}. Ask for "
+        "one by name to list its local authorities."
     )
 
 
@@ -304,7 +308,12 @@ def _names_part_of(text: str, keys: tuple[str, ...]) -> bool:
     does not load the Welsh index.
     """
     wanted = name_key(text)
-    return bool(wanted) and any(f" {wanted} " in f" {key} " for key in keys)
+    return bool(wanted) and any(_holds_words(key, wanted) for key in keys)
+
+
+def _holds_words(key: str, wanted: str) -> bool:
+    """Whether a name's words, as :func:`name_key` gives them, hold ``wanted``'s."""
+    return f" {wanted} " in f" {key} "
 
 
 def _describe_outcode(outcode: str) -> dict[str, Any]:
@@ -628,7 +637,7 @@ def _by_part_of_name(text: str, nation: str) -> list[str]:
     if not wanted:
         return []
     keys = _nation(nation).keys
-    return [code for code, key in keys.items() if f" {wanted} " in f" {key} "]
+    return [code for code, key in keys.items() if _holds_words(key, wanted)]
 
 
 def _named_in_full(codes: list[str], text: str) -> list[str]:
@@ -777,12 +786,16 @@ def _record_lookup(answer: dict[str, Any], what: str) -> dict[str, Any]:
     return answer
 
 
-def _not_found() -> dict[str, Any]:
-    """The answer when no local authority matched what was asked."""
+def _not_found(also: str = "") -> dict[str, Any]:
+    """The answer when no local authority matched what was asked.
+
+    Args:
+        also: More to say, such as the wider areas whose names hold the words.
+    """
     return _status(
         "not_found",
         f"No local authority in {nations_label(INDICES, 'or')} matched. Try the "
-        "council's name, a postcode district such as SE13, or an area code.",
+        f"council's name, a postcode district such as SE13, or an area code.{also}",
     )
 
 

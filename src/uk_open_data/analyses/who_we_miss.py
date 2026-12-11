@@ -267,7 +267,8 @@ INFO = AnalysisInfo(
             name="catchment",
             label=LABELS["catchment"],
             description=(
-                "The area you serve: a list of local authority names or codes, "
+                "The area you serve: a list of local authority names or codes, or "
+                "of wider areas such as Kent, "
                 "or 'England', 'Wales' or 'England and Wales'. With postcodes "
                 "it can be left empty, and the analysis uses the local authorities "
                 "where most of your people live. Without postcodes it must be "

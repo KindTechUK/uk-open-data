@@ -551,7 +551,7 @@ against the share of residents of the area you serve.
 | --- | --- | --- |
 | `suppress_below` | `5` | Counts above zero and below this are hidden |
 | `postcode_lookup` | `"auto"` | `"offline"` uses the table on your machine and fails without one, `"online"` uses postcodes.io, `"auto"` uses the table when it is installed |
-| `catchment` | worked out | A local authority name or code, a list of them in one nation, or `"England"` or `"Wales"`. A council's code from any year finds it, as in [need against reach](#need-against-reach) |
+| `catchment` | worked out | A local authority name or code, a wider area such as Kent, a list of them in one nation, or `"England"` or `"Wales"`. A council's code from any year finds it, as in [need against reach](#need-against-reach) |
 | `catchment_min_share` | `0.05` | The share a local authority needs to join a worked-out area |
 
 ```python
@@ -630,7 +630,7 @@ against the share of residents of the area you serve.
 | `suppress_below` | `5` | Counts above zero and below this are hidden |
 | `postcode_lookup` | `"auto"` | As in reach against deprivation |
 | `mode` | `"public_transport"` | The way of travelling the neighbourhoods are ranked by |
-| `catchment` | worked out | A local authority name or code, or a list of them, in England and Wales, or `"England"`, `"Wales"` or `"England and Wales"` |
+| `catchment` | worked out | A local authority name or code, a wider area such as Kent, or a list of them, in England and Wales, or `"England"`, `"Wales"` or `"England and Wales"` |
 | `catchment_min_share` | `0.05` | The share a local authority needs to join a worked-out area |
 
 ```python
@@ -844,7 +844,13 @@ every built-in need at once, with everything else the analyses use, and
 `clear_caches()` forgets what every dataset fetched.
 
 The area you serve should hold the places you do not reach yet as well. Name it with `catchment`: a
-list of local authorities, or a country. When you leave it out, the analysis
+list of local authorities, or a country. An entry can also be a wider area: a
+region, a county, a police force area or a combined authority, such as
+"Kent", "Merseyside" or "Greater Manchester". It stands for those of its local
+authorities the figures list, and the result names them. A council's own name
+is matched first, so "North Yorkshire" is the council, not the police force
+area that adds York. A wider area none of whose local authorities the figures
+list is an input problem that says why, as for a council. When you leave it out, the analysis
 works the area out as the first analysis does: each local authority that holds
 at least 5% of the people located (`catchment_min_share`). When none does,
 every local authority the need figures cover is compared.
@@ -925,7 +931,7 @@ that a run kept off the network stays off it.
 | `suppress_below` | `5` | Counts above zero and below this are hidden |
 | `postcode_lookup` | `"auto"` | As for the first analysis |
 | `need` | `"unemployed"` | The need to compare your reach with |
-| `catchment` | worked out | A local authority name or code, a list of them, or `"England"`, `"Wales"` or `"England and Wales"` |
+| `catchment` | worked out | A local authority name or code, a wider area such as Kent, a list of them, or `"England"`, `"Wales"` or `"England and Wales"` |
 | `catchment_min_share` | `0.05` | The share a local authority needs to join a worked-out area |
 | `top` | `10` | How many places to list, from 1 to 50 |
 
@@ -1061,7 +1067,7 @@ group against the share of residents.
 | `postcode_lookup` | `"auto"` | As for the first analysis |
 | `characteristic` | `"ethnic_group"` | What the group column holds |
 | `groups` | none | Your label to census group, for labels the wording does not settle |
-| `catchment` | worked out from postcodes | A local authority name or code, a list of them, or `"England"`, `"Wales"` or `"England and Wales"`. Needed when there are no postcodes. A council's code or name from any year is taken as today's, as in [need against reach](#need-against-reach) |
+| `catchment` | worked out from postcodes | A local authority name or code, a wider area such as Kent, a list of them, or `"England"`, `"Wales"` or `"England and Wales"`. Needed when there are no postcodes. A council's code or name from any year is taken as today's, as in [need against reach](#need-against-reach) |
 | `catchment_min_share` | `0.05` | The share a local authority needs to join a worked-out area |
 | `under_represented_below` | `0.8` | A group is under-represented below this fraction of its share of residents |
 
@@ -1144,7 +1150,7 @@ on provision.
 | --- | --- | --- |
 | `postcode_lookup` | `"auto"` | As for the first analysis |
 | `need` | none, must be given | The people to set your provision against |
-| `catchment` | England and Wales | A local authority name or code, a list of them, or `"England"`, `"Wales"` or `"England and Wales"` |
+| `catchment` | England and Wales | A local authority name or code, a wider area such as Kent, a list of them, or `"England"`, `"Wales"` or `"England and Wales"` |
 | `top` | `10` | How many places to list, from 1 to 50 |
 
 ```python
@@ -1298,7 +1304,7 @@ two layers, `distance` and `need`.
 | --- | --- | --- |
 | `postcode_lookup` | `"auto"` | How site postcodes are placed. See the table above |
 | `need` | `"residents"` | The people to measure distance for |
-| `catchment` | England and Wales | A local authority name or code, a list of them, or `"England"`, `"Wales"` or `"England and Wales"`. A council's code or name from any year is taken as today's, as in [need against reach](#need-against-reach) |
+| `catchment` | England and Wales | A local authority name or code, a wider area such as Kent, a list of them, or `"England"`, `"Wales"` or `"England and Wales"`. A council's code or name from any year is taken as today's, as in [need against reach](#need-against-reach) |
 | `within_km` | `10` | How many kilometres from a site counts as within reach |
 | `top` | `10` | How many places to list, from 1 to 50 |
 

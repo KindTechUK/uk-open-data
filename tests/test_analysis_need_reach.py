@@ -866,6 +866,28 @@ def test_catchment_can_name_local_authorities(nomis):
     assert "Adur, Greenwich, Lewisham" in check.question
 
 
+def test_a_wider_area_served_is_its_local_authorities(nomis):
+    result = _run(
+        _counts(Hartlepool=30, Darlington=20, Lewisham=10),
+        options={"catchment": "Tees Valley"},
+    )
+
+    # The combined authority's five councils, all in the need figures.
+    rows = result.table("by_local_authority").rows
+    assert sorted(row["geography_code"] for row in rows) == [
+        "E06000001",
+        "E06000002",
+        "E06000003",
+        "E06000004",
+        "E06000005",
+    ]
+    choice = next(c for c in result.choices if c.id == "catchment")
+    # In code order, as a list of councils is named.
+    assert choice.value == (
+        "Hartlepool, Middlesbrough, Redcar and Cleveland, Stockton-on-Tees, Darlington"
+    )
+
+
 def test_catchment_can_be_a_country(nomis):
     wales = _run(_counts(Cardiff=10), options={"catchment": "Wales"})
     assert _names(wales.table("by_local_authority")) == ["Cardiff"]

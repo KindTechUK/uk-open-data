@@ -11,6 +11,8 @@ import re
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from functools import cache
+from operator import itemgetter
 from typing import Any
 
 import narwhals as nw
@@ -38,6 +40,7 @@ from uk_open_data.areas import (
     code_changes,
     current_code,
     local_authorities,
+    local_authority_lookup,
 )
 from uk_open_data.postcodes import (
     PostcodeTableError,
@@ -60,6 +63,8 @@ _WHOLE_AREAS = {
     **{name.casefold(): (letter,) for letter, name in NATIONS.items()},
     EVERYWHERE.casefold(): ENGLAND_AND_WALES,
 }
+# Other names a wider area goes by, with the name ONS gives it.
+ALSO_CALLED = {"Greater London": "London"}
 # Words that do not tell one council from another, such as "council" or "the".
 # "City of London" keeps its words, or "London" would find it. A name that ends
 # in "City", such as ONS's "Aberdeen City", loses it, as "Aberdeen City
@@ -166,6 +171,83 @@ def places_by_key(names: Mapping[str, str]) -> dict[str, str]:
         if today in names:
             by_key.setdefault(place_key(change.old_name), today)
     return by_key
+
+
+@dataclass(frozen=True)
+class WiderArea:
+    """An area of several local authorities, which a person may name.
+
+    Attributes:
+        name: The area's name, as ONS gives it.
+        kinds: What it is, such as ``"county"`` and ``"police_force_area"``
+            for Kent, in the order of :data:`WIDER_KINDS`, which says each.
+        councils: Its local authorities, code to name, in name order.
+    """
+
+    name: str
+    kinds: tuple[str, ...]
+    councils: Mapping[str, str]
+
+
+# The kinds of wider area, as an answer says each, in the order they are named.
+WIDER_KINDS = {
+    "region": "a region",
+    "county": "a county",
+    "police_force_area": "a police force area",
+    "combined_authority": "a combined authority",
+}
+
+
+@cache
+def wider_areas() -> dict[str, WiderArea]:
+    """Areas of several local authorities, by the words that name them.
+
+    England's regions, the counties, the police force areas and the combined
+    authorities. Areas named alike are one, with the councils of each, so Kent
+    is the county's districts and Medway, which its police force covers, and
+    the North East is the region, which holds the combined authority. A name
+    that is a council's stays that council's, so North Yorkshire is the
+    council, not the police force area that adds York.
+    """
+    areas: dict[tuple[str, str], dict[str, str]] = {}
+    for kind in WIDER_KINDS:
+        for part in local_authority_lookup(kind):
+            areas.setdefault((kind, part.area_name), {})[part.lad_code] = part.lad_name
+    named = places_by_key(local_authorities())
+    merged: dict[str, tuple[str, list[str], dict[str, str]]] = {}
+    for (kind, area), councils in areas.items():
+        key = name_key(area)
+        # An area of one council is that council, as the City of London is.
+        if len(councils) == 1 or key in named:
+            continue
+        found, kinds, together = merged.setdefault(key, (area, [], {}))
+        if kind not in kinds:
+            kinds.append(kind)
+        together.update(councils)
+    wider = {
+        key: WiderArea(
+            found, tuple(kinds), dict(sorted(councils.items(), key=itemgetter(1)))
+        )
+        for key, (found, kinds, councils) in merged.items()
+    }
+    for also, name in ALSO_CALLED.items():
+        if name_key(name) in wider:
+            wider[name_key(also)] = replace(wider[name_key(name)], name=also)
+    return wider
+
+
+@cache
+def named_places() -> dict[str, tuple[str, ...]]:
+    """The local authorities each place a person may name stands for.
+
+    Keyed as :func:`place_key` matches an entry. A council's name or code from
+    any year stands for that council, and a wider area's name, such as Kent,
+    for its councils in name order. Every council in the UK is here, not only
+    those some figures list.
+    """
+    areas = {key: tuple(area.councils) for key, area in wider_areas().items()}
+    councils = places_by_key(local_authorities())
+    return areas | {key: (code,) for key, code in councils.items()}
 
 
 def note_moved_codes(trail: Trail, moved: int, what: str) -> None:
@@ -346,8 +428,9 @@ def named_areas(
     """Turn the area a person named into local authority codes.
 
     Args:
-        wanted: The 'catchment' option: a local authority name or code, a list
-            of them, or 'England', 'Wales' or 'England and Wales'.
+        wanted: The 'catchment' option: a local authority name or code, a
+            wider area's name, a list of them, or 'England', 'Wales' or
+            'England and Wales'.
         names: Code to name, for every local authority the analysis has figures
             for.
         listed_in: What those figures are, for the message when a name is not
@@ -390,7 +473,7 @@ def catchment_entries(wanted: Any, wholes: str) -> list[str]:
     ):
         msg = (
             f"{said('catchment')} must be a local authority name or code, a "
-            f"list of them, or {wholes}."
+            f"wider area's name such as Kent, a list of them, or {wholes}."
         )
         raise AnalysisInputError(msg, option="catchment")
     return [item.strip() for item in items]
@@ -430,7 +513,11 @@ def matched_codes(
     listed_in: str,
     places: str,
 ) -> list[str]:
-    """Each entry's local authority code, in the order given, without repeats.
+    """Each entry's local authority codes, in the order given, without repeats.
+
+    An entry is a local authority's name or code, or a wider area's name, such
+    as Kent, which stands for those of its local authorities the figures list.
+    A council's own name is matched first, so North Yorkshire is the council.
 
     Args:
         entries: The entries of the area served.
@@ -445,13 +532,24 @@ def matched_codes(
     """
     by_key = places_by_key(names)
     keys = [place_key(entry) for entry in entries]
-    unknown = [
-        position for position, key in enumerate(keys, start=1) if key not in by_key
-    ]
+    found = [_codes_for(key, by_key, names) for key in keys]
+    unknown = [position for position, codes in enumerate(found, start=1) if not codes]
     if unknown:
         msg = _not_found(keys, unknown, nations, listed_in, places)
         raise AnalysisInputError(msg, option="catchment")
-    return list(dict.fromkeys(by_key[key] for key in keys))
+    return list(dict.fromkeys(code for codes in found for code in codes))
+
+
+def _codes_for(
+    key: str, by_key: Mapping[str, str], names: Mapping[str, str]
+) -> list[str]:
+    """The codes an entry stands for, of those the figures list: none if unknown.
+
+    The figures' own spelling of a council is matched first.
+    """
+    if key in by_key:
+        return [by_key[key]]
+    return [code for code in named_places().get(key, ()) if code in names]
 
 
 def _not_found(
@@ -463,10 +561,10 @@ def _not_found(
 ) -> str:
     """Say what is wrong with each entry the figures do not list.
 
-    An entry that is a council is spelt right, so it is given the reason
-    rather than advice on spelling: it is in a nation the figures do not
-    cover, such as Cardiff with figures for England, or the figures leave it
-    out.
+    An entry that is a council or a wider area is spelt right, so it is given
+    the reason rather than advice on spelling: it is in a nation the figures do
+    not cover, such as Cardiff with figures for England, or the figures leave
+    it out.
 
     Args:
         keys: The entries given, as they are matched.
@@ -476,12 +574,13 @@ def _not_found(
         places: The places the figures list, in the plural, such as "local
             authorities in the need figures".
     """
-    councils = places_by_key(local_authorities())
     outside: dict[int, str] = {}
     left_out: list[int] = []
     misspelt: list[int] = []
     for position in unknown:
-        nation = councils.get(keys[position - 1], "")[:1]
+        codes = named_places().get(keys[position - 1])
+        # A wider area lies in one nation, so its first council says which.
+        nation = codes[0][:1] if codes else ""
         if not nation:
             misspelt.append(position)
         elif nation in nations:
@@ -492,39 +591,40 @@ def _not_found(
     if outside:
         elsewhere = nations_label(outside.values(), "or")
         said_wrong.append(
-            _councils_to_leave_out(
+            _to_leave_out(
+                keys,
                 list(outside),
-                len(keys),
                 f"in {elsewhere}, which the {listed_in} do not cover",
                 f", or name an area in {nations_label(nations, 'or')}",
             )
         )
     if left_out:
         said_wrong.append(
-            _councils_to_leave_out(
-                left_out, len(keys), f"with no figure in the {listed_in}"
-            )
+            _to_leave_out(keys, left_out, f"with no figure in the {listed_in}")
         )
     if misspelt:
         said_wrong.append(not_listed(misspelt, len(keys), places))
     return " ".join(said_wrong)
 
 
-def _councils_to_leave_out(
-    positions: list[int], given: int, why: str, advice: str = ""
+def _to_leave_out(
+    keys: Sequence[str], positions: list[int], why: str, advice: str = ""
 ) -> str:
-    """Say which entries are councils to leave out of the area, and why.
+    """Say which entries are councils or wider areas to leave out, and why.
 
     Args:
+        keys: The entries given, as they are matched.
         positions: The places in the list of those entries.
-        given: How many entries were given.
         why: Why, after "is a council", such as "with no figure in the need
             figures".
         advice: What else to do, after "Leave it out", such as ", or name an
             area in England".
     """
+    areas = [keys[position - 1] in wider_areas() for position in positions]
+    one = "an area" if any(areas) else "a council"
+    many = "areas" if all(areas) else "councils or areas" if any(areas) else "councils"
     entries = which_entries(
-        positions, given, f"is a council {why}", f"are councils {why}"
+        positions, len(keys), f"is {one} {why}", f"are {many} {why}"
     )
     them = "it" if len(positions) == 1 else "them"
     return f"{entries} Leave {them} out{advice}."

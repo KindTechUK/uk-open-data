@@ -180,7 +180,8 @@ INFO = AnalysisInfo(
             label=LABELS["catchment"],
             description=(
                 "The area you serve, with the places in it that you do not "
-                "reach yet: a list of local authority names or codes, or "
+                "reach yet: a list of local authority names or codes, or of wider "
+                "areas such as Kent, or "
                 "'England', 'Wales' or 'England and Wales'. Left empty, every "
                 "local authority the need figures cover is compared."
             ),
