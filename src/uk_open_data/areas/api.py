@@ -39,6 +39,7 @@ AREA_KINDS = (
     "community_safety_partnership",
     "police_force_area",
     "combined_authority",
+    "region",
 )
 # An ONS area code: a letter for the country and eight digits.
 _AREA_CODE = re.compile(r"[EKLMNSW]\d{8}")
@@ -240,12 +241,13 @@ def bring_forward(counts: Mapping[str, float]) -> dict[str, float]:
 
 
 def local_authority_lookup(to: str) -> list[CouncilPart]:
-    """Return each council's county, partnership, police force or combined authority.
+    """Return the county, partnership, police force area or other area of each council.
 
     Covers the councils of England and Wales, by today's codes. Each council
     lies whole in one county and one police force area, and most in one
     community safety partnership. An English council lies whole in one
-    combined authority or in none, as most do, and then has no row. A few lie
+    region, and in one combined authority or in none, as most do, and then has
+    no row. Wales has no regions or combined authorities. A few lie
     across more than one partnership, such as Buckinghamshire, so each row is
     the part of a council in an area, with the share of residents that both
     sides hold.
@@ -259,8 +261,9 @@ def local_authority_lookup(to: str) -> list[CouncilPart]:
             there is one tier, as for a unitary council or a London borough.
             These are the upper-tier local authorities that DfE and UKHSA
             publish by. ``"community_safety_partnership"``,
-            ``"police_force_area"``, or ``"combined_authority"``, such as
-            Greater Manchester.
+            ``"police_force_area"``, ``"combined_authority"``, such as
+            Greater Manchester, or ``"region"``, one of England's nine, such as
+            the North East.
 
     Returns:
         A part for each council and area it lies in, in order of council code.

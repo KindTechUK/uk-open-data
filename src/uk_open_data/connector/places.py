@@ -289,7 +289,7 @@ def _wider_named(text: str) -> str:
     named = sorted(
         area.name
         for key, area in wider_areas().items()
-        if wanted and f" {wanted} " in f" {key} "
+        if wanted and _holds_words(key, wanted)
     )
     if not named:
         return ""
@@ -306,7 +306,12 @@ def _names_part_of(text: str, keys: tuple[str, ...]) -> bool:
     does not load the Welsh index.
     """
     wanted = name_key(text)
-    return bool(wanted) and any(f" {wanted} " in f" {key} " for key in keys)
+    return bool(wanted) and any(_holds_words(key, wanted) for key in keys)
+
+
+def _holds_words(key: str, wanted: str) -> bool:
+    """Whether a name's words, as :func:`name_key` gives them, hold ``wanted``'s."""
+    return f" {wanted} " in f" {key} "
 
 
 def _describe_outcode(outcode: str) -> dict[str, Any]:
@@ -630,7 +635,7 @@ def _by_part_of_name(text: str, nation: str) -> list[str]:
     if not wanted:
         return []
     keys = _nation(nation).keys
-    return [code for code, key in keys.items() if f" {wanted} " in f" {key} "]
+    return [code for code, key in keys.items() if _holds_words(key, wanted)]
 
 
 def _named_in_full(codes: list[str], text: str) -> list[str]:

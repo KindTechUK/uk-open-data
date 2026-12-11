@@ -9,8 +9,8 @@ postcode lookups give today's. So figures from different sources line up only
 once they use the same year's codes.
 
 The `uk_open_data.areas` module brings any council code to today's, and says
-which county, community safety partnership, police force area and combined
-authority each council is in. It reads small tables that ship with the package, so it needs no
+which county, community safety partnership, police force area, combined
+authority and region each council is in. It reads small tables that ship with the package, so it needs no
 network.
 
 ```python
@@ -34,8 +34,8 @@ bring_forward({"E07000026": 10, "E07000028": 20, "E07000029": 5})
 | `local_authorities()` | Today's councils across the UK: each code and its name |
 | `code_changes()` | Every retired council code, with its name, the code that took its place and the day it did |
 | `CODES_YEAR` | The year of ONS's council codes that today's codes are: 2025. The codes have not changed since |
-| `local_authority_lookup(to)` | The county, community safety partnership, police force area or combined authority of each council in England and Wales, with the share of residents in each. See [below](#a-councils-county-partnership-and-police-force-area) |
-| `AREA_KINDS` | What `to` can be: `"county"`, `"community_safety_partnership"`, `"police_force_area"` and `"combined_authority"` |
+| `local_authority_lookup(to)` | The county, community safety partnership, police force area, combined authority or region of each council in England and Wales, with the share of residents in each. See [below](#a-councils-county-partnership-and-police-force-area) |
+| `AREA_KINDS` | What `to` can be: `"county"`, `"community_safety_partnership"`, `"police_force_area"`, `"combined_authority"` and `"region"` |
 
 A council whose boundary moved a little, rather than merging, counts whole
 under its successor of the same name. Most of Barnsley stayed Barnsley in
@@ -68,6 +68,7 @@ for part in local_authority_lookup("community_safety_partnership"):
 | `"community_safety_partnership"` | The 314 community safety partnerships, which police-recorded crime is published by |
 | `"police_force_area"` | The 43 police force areas |
 | `"combined_authority"` | England's 15 combined authorities, such as Greater Manchester and Liverpool City Region. Most English councils are in none, and have no row |
+| `"region"` | England's 9 regions, such as London and the North East. Welsh councils have no row |
 
 Each row is a `CouncilPart`, the part of a council in one area:
 
@@ -80,8 +81,8 @@ Each row is a `CouncilPart`, the part of a council in one area:
 | `share_of_area` | This part's share of the area's residents. An area's shares add up to 1 |
 
 Each council lies whole in one county and one police force area, and most lie
-whole in one partnership. An English council lies whole in one combined
-authority or in none. Seven councils are split, because their partnerships
+whole in one partnership. An English council lies whole in one region, and in
+one combined authority or in none. Seven councils are split, because their partnerships
 still follow the districts they were made from:
 
 - Buckinghamshire and North Northamptonshire have four partnerships each;
@@ -123,10 +124,14 @@ The table of areas is built from ONS's lookups of 2026, from councils
 [to counties](https://geoportal.statistics.gov.uk/datasets/73192b833390481f8f9be627a474f1d9),
 [to community safety partnerships and police force areas](https://geoportal.statistics.gov.uk/datasets/b6f6725f6c40493ebb65288df7240076)
 and [to combined authorities](https://geoportal.statistics.gov.uk/datasets/007d2f2b716c4961ab0474cba9aaa39d),
+and its lookup of 2025
+[to regions](https://geoportal.statistics.gov.uk/datasets/1c17a07ff8fc44218883049f0afa3de1),
 with usual residents from the 2021 Census (table TS001, on Nomis). For the split
 councils it also reads ONS's lookup from 2021 neighbourhoods to councils, the
 neighbourhoods' centres, and the partnerships' outlines of December 2023. The
-partnerships have not changed since.
+partnerships have not changed since. The lookups to combined authorities and
+regions are read only for the councils each area holds, so each is read at its
+newest year: ONS had not yet published a 2026 lookup to regions.
 
 When ONS publishes new council codes, as it will when Surrey's councils are
 reorganised in April 2027, or new lookups, the weekly check of the public

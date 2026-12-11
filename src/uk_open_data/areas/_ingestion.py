@@ -4,8 +4,8 @@ Build the shipped tables of council codes, and of the areas councils are in.
 Reads today's councils from ONS's newest list of local authority names and
 codes, and the changes to council codes from ONS's Code History Database.
 Then reads ONS's lookups from those councils to counties, community safety
-partnerships and police force areas, with the 2021 Census residents that
-weight them.
+partnerships, police force areas, regions and combined authorities, with the
+2021 Census residents that weight them.
 
 Run it when ONS publishes new council codes or lookups; the weekly check of
 the public sources says when. A new edition of the Code History Database is
@@ -28,7 +28,7 @@ from collections.abc import Mapping
 from datetime import datetime
 from itertools import pairwise
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import narwhals.stable.v2 as nw
 
@@ -38,6 +38,7 @@ from uk_open_data._mapping import (
     geo_name_field,
     resolve_nomis_geography,
 )
+from uk_open_data._nations import nations_label
 from uk_open_data.areas.api import (
     AREA_KINDS,
     FILE_FORMAT,
@@ -65,19 +66,42 @@ COUNCILS = ("E06", "E07", "E08", "E09", "W06", "S12", "N09")
 MONTHS = tuple(month.name for month in Month)
 OUTPUT = Path(__file__).parent / "data" / "council_codes.json"
 LOOKUPS_OUTPUT = Path(__file__).parent / "data" / "lookups.json"
-# The ONS lookup that holds each kind of area, by the start of its name, and the
-# letters of the area's fields in it. LAD{yy} is the year of the council codes.
 # The lookups cover the councils of England and Wales, by their codes' letters.
 ENGLAND_AND_WALES = ("E", "W")
+
+
+class Lookup(NamedTuple):
+    """An ONS lookup from councils to one kind of area.
+
+    Attributes:
+        service: The start of its service's name. LAD{yy} is the year of the
+            council codes.
+        letters: The letters of the area's fields in it.
+        nations: The letters of the nations whose councils it holds.
+        every: Whether it holds every council of those nations, or only those
+            in an area, as most English councils are in no combined authority.
+        names_only: Whether it is read only for the areas' names and councils.
+            Such a lookup is read at its own newest year. The others share
+            figures among councils, so are read at the newest year they have
+            in common with the neighbourhoods that split a council.
+    """
+
+    service: str
+    letters: str
+    nations: tuple[str, ...] = ENGLAND_AND_WALES
+    every: bool = True
+    names_only: bool = False
+
+
 LOOKUPS = {
-    "county": ("LAD{yy}_CTYUA{yy}_EW_LU", "CTYUA"),
-    "community_safety_partnership": ("LAD{yy}_CSP{yy}_PFA{yy}_EW_LU", "CSP"),
-    "police_force_area": ("LAD{yy}_CSP{yy}_PFA{yy}_EW_LU", "PFA"),
-    "combined_authority": ("LAD{yy}_CAUTH{yy}_EN_LU", "CAUTH"),
+    "county": Lookup("LAD{yy}_CTYUA{yy}_EW_LU", "CTYUA"),
+    "community_safety_partnership": Lookup("LAD{yy}_CSP{yy}_PFA{yy}_EW_LU", "CSP"),
+    "police_force_area": Lookup("LAD{yy}_CSP{yy}_PFA{yy}_EW_LU", "PFA"),
+    "combined_authority": Lookup(
+        "LAD{yy}_CAUTH{yy}_EN_LU", "CAUTH", ("E",), every=False, names_only=True
+    ),
+    "region": Lookup("LAD{yy}_RGN{yy}_EN_LU", "RGN", ("E",), names_only=True),
 }
-# Most English councils are in no combined authority, so that lookup holds only
-# those that are. Every other lookup holds every council of England and Wales.
-IN_SOME = frozenset({"combined_authority"})
 # The 2021 neighbourhoods each council holds. Their centres, and the outlines
 # of the partnerships, place the neighbourhoods of a council split between them.
 NEIGHBOURHOODS = "LSOA21_WD{yy}_LAD{yy}_EW_LU"
@@ -317,13 +341,13 @@ def _check_chains(changes: list[list[str]], councils: dict[str, str]) -> None:
 
 
 def build_lookups(services: list[str], councils: Mapping[str, str]) -> dict[str, Any]:
-    """Build the table of the county, partnership, force and combined authority.
+    """Build the table of the areas each council is in, by kind of area.
 
     Reads ONS's newest lookups, which must hold today's councils of England
-    and Wales. Each row is the part of a council in an area, with its
-    residents at the 2021 Census: the council's published figure, or for a
-    council split between partnerships, its share by the residents of its
-    neighbourhoods.
+    and Wales, or of England for those that cover only England. Each row is
+    the part of a council in an area, with its residents at the 2021 Census:
+    the council's published figure, or for a council split between
+    partnerships, its share by the residents of its neighbourhoods.
 
     Args:
         services: The names of ONS's services.
@@ -333,27 +357,34 @@ def build_lookups(services: list[str], councils: Mapping[str, str]) -> dict[str,
         ValueError: If a source cannot be read, or a lookup does not hold
             today's councils of England and Wales.
     """
-    yy, rows = _newest_lookups(services)
+    years, rows = _newest_lookups(services)
     wanted = {
         code: name
         for code, name in councils.items()
         if code.startswith(ENGLAND_AND_WALES)
     }
-    _check_councils(rows, set(wanted), yy)
+    _check_councils(rows, set(wanted), years)
     residents = _council_residents(set(wanted))
     split = _split_councils(rows["community_safety_partnership"])
+    yy = years["community_safety_partnership"]
     parts = _split_residents(services, yy, split, residents)
+    # Lookups read only for names may be of another year, as ONS may not yet
+    # have published that year's.
+    when = f"of 20{yy}" + "".join(
+        f", and the {kind.replace('_', ' ')} lookup of 20{year}"
+        for kind, year in years.items()
+        if year != yy
+    )
     return {
         "format": LOOKUPS_FORMAT,
         "note": (
-            f"Local authority to county, community safety partnership, police "
-            f"force area and combined authority lookups of 20{yy}, from the "
-            "Office for National Statistics, with usual residents from the "
-            "2021 Census "
-            "(TS001), on Nomis. Contains public sector information licensed "
-            "under the Open Government Licence v3.0."
+            "Local authority to county, community safety partnership, police "
+            f"force area, combined authority and region lookups {when}, from "
+            "the Office for National Statistics, with usual residents from the "
+            "2021 Census (TS001), on Nomis. Contains public sector information "
+            "licensed under the Open Government Licence v3.0."
         ),
-        "edition": f"Lookups of 20{yy}, with residents from the 2021 Census",
+        "edition": f"Lookups {when}, with residents from the 2021 Census",
         "councils": dict(sorted(wanted.items())),
         "lookups": {kind: _lookup(rows[kind], residents, parts) for kind in AREA_KINDS},
     }
@@ -372,25 +403,41 @@ def newest_lookups() -> dict[str, set[tuple[str, str, str]]]:
 
 def _newest_lookups(
     services: list[str],
-) -> tuple[int, dict[str, list[tuple[str, str, str]]]]:
-    """The year of ONS's newest lookups, as two digits, and each kind's rows."""
-    yy = _lookup_year(services)
-    return yy, {kind: _lookup_rows(services, kind, yy) for kind in AREA_KINDS}
+) -> tuple[dict[str, int], dict[str, list[tuple[str, str, str]]]]:
+    """The year of each kind's newest lookup, as two digits, and its rows."""
+    years = _lookup_years(services)
+    rows = {kind: _lookup_rows(services, kind, years[kind]) for kind in AREA_KINDS}
+    return years, rows
 
 
-def _lookup_year(services: list[str]) -> int:
-    """The newest year, as two digits, that ONS has every lookup the table needs.
+def _lookup_years(services: list[str]) -> dict[str, int]:
+    """The year, as two digits, to read each kind's lookup at.
+
+    A lookup read only for names is read at its newest year. The others are
+    read at the newest year ONS has all of them and the neighbourhoods for.
 
     Raises:
-        ValueError: If there is no year with all of them.
+        ValueError: If there is no such year.
     """
-    needed = {*(name for name, _ in LOOKUPS.values()), NEIGHBOURHOODS}
-    years = [{yy for yy, _, _ in _versions(services, name)} for name in needed]
-    common = set.intersection(*years)
+    needed = {
+        *(lookup.service for lookup in LOOKUPS.values() if not lookup.names_only),
+        NEIGHBOURHOODS,
+    }
+    common = set.intersection(
+        *({yy for yy, _, _ in _versions(services, name)} for name in needed)
+    )
     if not common:
         msg = f"ONS lists no year with every one of {', '.join(sorted(needed))}."
         raise ValueError(msg)
-    return max(common)
+    years = {}
+    for kind in AREA_KINDS:
+        lookup = LOOKUPS[kind]
+        found = [yy for yy, _, _ in _versions(services, lookup.service)]
+        if not found:
+            msg = f"ONS lists no {lookup.service} lookup."
+            raise ValueError(msg)
+        years[kind] = max(found) if lookup.names_only else max(common)
+    return years
 
 
 def _versions(services: list[str], name: str) -> list[tuple[int, int, str]]:
@@ -422,34 +469,39 @@ def _lookup_rows(services: list[str], kind: str, yy: int) -> list[tuple[str, str
 
     A council split between areas has a row for each.
     """
-    lookup, letters = LOOKUPS[kind]
+    lookup = LOOKUPS[kind]
     council = geo_code_field("LAD", yy)
-    code, area = geo_code_field(letters, yy), geo_name_field(letters, yy)
-    rows = _rows(_service(services, lookup, yy), f"{council},{code},{area}")
+    code = geo_code_field(lookup.letters, yy)
+    area = geo_name_field(lookup.letters, yy)
+    rows = _rows(_service(services, lookup.service, yy), f"{council},{code},{area}")
     names = {(row[council], row[code]): row[area] for row in rows}
     return sorted((lad, found, name) for (lad, found), name in names.items())
 
 
 def _check_councils(
-    rows: Mapping[str, list[tuple[str, str, str]]], wanted: set[str], yy: int
+    rows: Mapping[str, list[tuple[str, str, str]]],
+    wanted: set[str],
+    years: Mapping[str, int],
 ) -> None:
-    """Check that every lookup holds today's councils of England and Wales.
+    """Check that every lookup holds today's councils of the nations it covers.
 
-    A combined authority lookup holds only some of today's English councils.
+    A lookup that holds only the councils in an area, as of combined
+    authorities, must hold some of them and no others.
 
     Raises:
         ValueError: If one does not, as when ONS has new councils but no
             lookups for them yet.
     """
-    english = {code for code in wanted if code.startswith("E")}
     for kind, found in rows.items():
+        lookup = LOOKUPS[kind]
+        covered = {code for code in wanted if code.startswith(lookup.nations)}
         held = {council for council, _, _ in found}
-        if held == wanted or (kind in IN_SOME and held and held <= english):
+        if held == covered or (not lookup.every and held and held <= covered):
             continue
         msg = (
-            f"ONS's {kind} lookup of 20{yy} does not hold today's councils "
-            "of England and Wales. It may not have published one for the "
-            "newest councils yet."
+            f"ONS's {kind} lookup of 20{years[kind]} does not hold today's "
+            f"councils of {nations_label(lookup.nations)}. It may not have "
+            "published one for the newest councils yet."
         )
         raise ValueError(msg)
 

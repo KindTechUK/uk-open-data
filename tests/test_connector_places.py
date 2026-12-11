@@ -206,6 +206,25 @@ def test_a_name_only_part_of_a_councils_asks_which_is_meant() -> None:
             ],
             "a county and a police force area, which together hold 13",
         ),
+        (
+            # The region, which holds the combined authority of that name.
+            "North East",
+            [
+                "County Durham",
+                "Darlington",
+                "Gateshead",
+                "Hartlepool",
+                "Middlesbrough",
+                "Newcastle upon Tyne",
+                "North Tyneside",
+                "Northumberland",
+                "Redcar and Cleveland",
+                "South Tyneside",
+                "Stockton-on-Tees",
+                "Sunderland",
+            ],
+            "a region and a combined authority, which together hold 12",
+        ),
     ],
 )
 def test_a_wider_area_asks_which_of_its_councils(
@@ -245,8 +264,8 @@ def test_a_list_cut_short_says_how_many_matched() -> None:
         "authority at a time. Ask which one is meant, then call again with its "
         "code. 14 local authorities have that in their name, and the first 10 are "
         "listed: ask for more of the name to narrow it. These wider areas have "
-        "that in their name: North East, North Wales, York and North Yorkshire. "
-        "Ask for one by name to list its local authorities."
+        "that in their name: North East, North Wales, North West, York and North "
+        "Yorkshire. Ask for one by name to list its local authorities."
     )
 
 

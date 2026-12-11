@@ -14,7 +14,8 @@ import pandas as pd
 
 from uk_open_data._mapping import geo_code_field
 from uk_open_data.analyses._deprivation import ENGLAND, WALES
-from uk_open_data.areas import local_authorities, local_authority_lookup
+from uk_open_data.analyses._steps import name_key, wider_areas
+from uk_open_data.areas import local_authorities
 
 # The fields the boundary service names a council's code and name by, for
 # today's codes (those of 2025).
@@ -72,25 +73,25 @@ _AREAS = [
     ),
     ("E01000013", "West Berkshire 001A", "E06000037", "West Berkshire", 13, 10, 0),
 ]
-# A neighbourhood with no residents in each other council of London, of
-# Gloucestershire, Kent and Merseyside, of the Liverpool City Region, and each
-# English council with "North" in its name. So naming one lists all of its
-# councils, as the full index does.
-_WIDER = {
-    ("county", "Gloucestershire"),
-    ("police_force_area", "Kent"),
-    ("police_force_area", "Merseyside"),
-    ("combined_authority", "Liverpool City Region"),
-}
+# A neighbourhood with no residents in each other council of these wider areas,
+# and each English council with "North" in its name. So naming one lists all of
+# its councils, as the full index does.
+_WIDER = (
+    "London",
+    "Gloucestershire",
+    "Kent",
+    "Merseyside",
+    "Liverpool City Region",
+    "North East",
+)
 _LISTED = {
     code: name
     for code, name in local_authorities().items()
-    if code.startswith("E09") or (code[:1] == "E" and " North " in f" {name} ")
+    if code[:1] == "E" and " North " in f" {name} "
 } | {
-    part.lad_code: part.lad_name
-    for kind, area in _WIDER
-    for part in local_authority_lookup(kind)
-    if part.area_name == area
+    code: name
+    for area in _WIDER
+    for code, name in wider_areas()[name_key(area)].councils.items()
 }
 _HELD = {lad_code for _, _, lad_code, *_ in _AREAS}
 _AREAS += [

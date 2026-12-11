@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import cache
+from operator import itemgetter
 from typing import Any
 
 import narwhals as nw
@@ -63,8 +64,8 @@ _WHOLE_AREAS = {
     **{name.casefold(): (letter,) for letter, name in NATIONS.items()},
     EVERYWHERE.casefold(): ENGLAND_AND_WALES,
 }
-# The names London goes by as a whole.
-LONDON = ("London", "Greater London")
+# Other names a wider area goes by, with the name ONS gives it.
+ALSO_CALLED = {"Greater London": "London"}
 # Words that do not tell one council from another, such as "council" or "the".
 # "City of London" keeps its words, or "London" would find it. A name that ends
 # in "City", such as ONS's "Aberdeen City", loses it, as "Aberdeen City
@@ -189,8 +190,7 @@ class WiderArea:
     councils: Mapping[str, str]
 
 
-# The kinds of wider area, as an answer says each, in the order they are named:
-# London, then the areas of ONS's lookups.
+# The kinds of wider area, as an answer says each, in the order they are named.
 WIDER_KINDS = {
     "region": "a region",
     "county": "a county",
@@ -203,15 +203,17 @@ WIDER_KINDS = {
 def wider_areas() -> dict[str, WiderArea]:
     """Areas of several local authorities, by the words that name them.
 
-    London, the counties, the police force areas and the combined authorities.
-    Areas named alike are one, with the councils of each, so Kent is the
-    county's districts and Medway, which its police force covers. A name that
-    is a council's stays that council's, so North Yorkshire is the council,
-    not the police force area that adds York.
+    England's regions, the counties, the police force areas and the combined
+    authorities. Areas named alike are one, with the councils of each, so Kent
+    is the county's districts and Medway, which its police force covers, and
+    the North East is the region, which holds the combined authority. A name
+    that is a council's stays that council's, so North Yorkshire is the
+    council, not the police force area that adds York.
     """
     areas: dict[tuple[str, str], dict[str, str]] = {}
-    for kind, area, code, name in _wider_parts():
-        areas.setdefault((kind, area), {})[code] = name
+    for kind in WIDER_KINDS:
+        for part in local_authority_lookup(kind):
+            areas.setdefault((kind, part.area_name), {})[part.lad_code] = part.lad_name
     named = places_by_key(local_authorities())
     merged: dict[str, tuple[str, list[str], dict[str, str]]] = {}
     for (kind, area), councils in areas.items():
@@ -223,29 +225,15 @@ def wider_areas() -> dict[str, WiderArea]:
         if kind not in kinds:
             kinds.append(kind)
         together.update(councils)
-    return {
-        key: WiderArea(found, tuple(kinds), dict(sorted(councils.items(), key=_name)))
+    wider = {
+        key: WiderArea(
+            found, tuple(kinds), dict(sorted(councils.items(), key=itemgetter(1)))
+        )
         for key, (found, kinds, councils) in merged.items()
     }
-
-
-def _wider_parts() -> Iterator[tuple[str, str, str, str]]:
-    """Each wider area's kind and name, with the code and name of a council in it.
-
-    London's councils are its 32 boroughs and the City of London, the only
-    council codes that begin E09.
-    """
-    for code, name in local_authorities().items():
-        if code.startswith("E09"):
-            yield from (("region", area, code, name) for area in LONDON)
-    for kind in [kind for kind in WIDER_KINDS if kind != "region"]:
-        for part in local_authority_lookup(kind):
-            yield kind, part.area_name, part.lad_code, part.lad_name
-
-
-def _name(item: tuple[str, str]) -> str:
-    """A council's name, from its code and name, to put councils in name order."""
-    return item[1]
+    for also, name in ALSO_CALLED.items():
+        wider[name_key(also)] = replace(wider[name_key(name)], name=also)
+    return wider
 
 
 def note_moved_codes(trail: Trail, moved: int, what: str) -> None:

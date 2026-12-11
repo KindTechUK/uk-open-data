@@ -422,7 +422,7 @@ DATASETS = (
         ONS_LOCAL_AUTHORITY_LOOKUPS,
         "government-and-parliament",
         f"{_TODAYS_COUNCILS}, with their counties, community safety "
-        "partnerships, police force areas and combined authorities",
+        "partnerships, police force areas, combined authorities and regions",
         ENGLAND_AND_WALES,
         _NEED,
     ),
