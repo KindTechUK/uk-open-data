@@ -4,6 +4,7 @@ The page and the workbook are replaced with small invented ones, so no test
 uses the network.
 """
 
+from datetime import date
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -188,6 +189,31 @@ def test_every_quarter_is_read_and_early_section_4_support_has_no_council(
     assert no_council["date"].to_list() == ["31 Mar 2017"]
     assert no_council["geography_name"].is_null().to_list() == [True]
     assert no_council["people"].to_list() == [4000]
+
+
+def test_dates_kept_as_spreadsheet_dates_read_as_the_home_office_writes_them(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    as_dates = [[date(2026, 9, 30), *row[1:]] for row in ROWS[2:]]
+    _serve(monkeypatch, _workbook(as_dates))
+
+    assert {row["date"] for row in _read("latest")} == {"30 Sep 2026"}
+
+
+def test_a_note_below_the_figures_is_left_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _serve(monkeypatch, _workbook([*ROWS, ["Source: Home Office, Asy_D11"]]))
+
+    assert len(_read("all")) == len(ROWS)
+
+
+def test_a_listed_workbook_without_an_address_is_passed_over(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _serve(monkeypatch, attachments=[{"title": ATTACHMENTS[2]["title"]}, *ATTACHMENTS])
+
+    assert {row["date"] for row in _read("latest")} == {"30 Sep 2026"}
 
 
 def test_a_quarter_the_tables_do_not_hold_says_which_they_do(

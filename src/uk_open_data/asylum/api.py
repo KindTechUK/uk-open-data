@@ -22,7 +22,7 @@ https://www.gov.uk/government/statistical-data-sets/immigration-system-statistic
 """
 
 import re
-from datetime import datetime
+from datetime import date, datetime
 from functools import lru_cache
 from typing import Any
 
@@ -154,9 +154,18 @@ def _held(date: str, dates: list[str]) -> str:
     raise ValueError(msg)
 
 
-def _day(date: str) -> datetime:
+def _day(text: str) -> datetime:
     """A date as the Home Office writes it, such as "30 Sep 2026"."""
-    return datetime.strptime(date, DATE_FORMAT)
+    return datetime.strptime(text, DATE_FORMAT)
+
+
+def _is_date(text: str) -> bool:
+    """Whether ``text`` is a date as the Home Office writes it."""
+    try:
+        _day(text)
+    except ValueError:
+        return False
+    return True
 
 
 @lru_cache(maxsize=1)
@@ -169,11 +178,12 @@ def _every_quarter() -> nw.DataFrame:
 def _latest_file() -> str:
     """Find the address of the latest workbook on the page."""
     files = [
-        str(attachment.get("url") or "")
+        url
         for attachment in _govuk.attachments(_govuk.page(DATA_TABLES_PAGE))
         if str(attachment.get("title", "")).startswith(TITLE)
+        and (url := str(attachment.get("url") or ""))
     ]
-    if not files or not files[0]:
+    if not files:
         raise ValueError(_changed(f"{DATA_TABLES_PAGE} lists no '{TITLE}'"))
     return files[0]
 
@@ -188,7 +198,12 @@ def _read_rows(content: bytes) -> Any:
     missing = [heading for heading in COLUMNS if heading not in headings]
     if missing:
         raise ValueError(_changed(f"sheet {SHEET} has no column '{missing[0]}'"))
-    read = [_row(row, headings) for row in rows]
+    # A row without a date, such as a note below the figures, is left out.
+    read = [
+        row
+        for row in (_row(cells, headings) for cells in rows)
+        if _is_date(row["date"])
+    ]
     if not read:
         raise ValueError(_changed(f"sheet {SHEET} has no rows"))
     return dicts_to_frame(read)
@@ -198,10 +213,15 @@ def _row(row: dict[str, Any], headings: dict[str, str]) -> dict[str, Any]:
     """One row, in the loader's columns, with no council where there is none."""
     cells = {name: row[headings[heading]] for heading, name in COLUMNS.items()}
     council = bool(_COUNCIL_CODE.fullmatch(text_or_blank(cells["geography_code"])))
+    day = cells["date"]
     return {
         "geography_code": text_or_blank(cells["geography_code"]) if council else None,
         "geography_name": text_or_blank(cells["geography_name"]) if council else None,
-        "date": text_or_blank(cells["date"]),
+        # A date the sheet keeps as a date, not as text, is written as the
+        # Home Office writes it.
+        "date": day.strftime(DATE_FORMAT)
+        if isinstance(day, date)
+        else text_or_blank(day),
         "support_type": text_or_blank(cells["support_type"]),
         "accommodation_type": text_or_blank(cells["accommodation_type"]),
         "people": number_or_none(cells["people"]),

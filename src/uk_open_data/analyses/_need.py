@@ -74,6 +74,7 @@ from uk_open_data.areas import (
     AREA_KINDS,
     CouncilPart,
     bring_forward,
+    current_code,
     local_authorities,
     local_authority_lookup,
     retired,
@@ -539,24 +540,40 @@ def _supported_by_council() -> Any:
     """Each council's people seeking asylum on Home Office support, latest date.
 
     The Home Office counts them by type of support and of accommodation, so
-    each council's rows are added up. It lists only the councils with someone
-    on its support, so a council it leaves out has none.
+    each council's rows are added up, by its code. A council whose counts are
+    all held back has none to add up, and is missing. The Home Office lists
+    only the councils with someone on its support, so one it leaves out, by
+    any year's code, has none.
     """
     table = nw.from_native(asylum.load_asylum_support("latest"), eager_only=True)
-    counted = (
-        table.filter(~nw.col("geography_code").is_null())
-        .group_by("geography_code", "geography_name", "date")
-        .agg(nw.col("people").sum())
-        .rows(named=True)
+    listed = table.filter(~nw.col("geography_code").is_null())
+    names: dict[str, str] = {}
+    for code, name in zip(
+        listed["geography_code"].to_list(),
+        listed["geography_name"].to_list(),
+        strict=True,
+    ):
+        names.setdefault(code, name)
+    totals = listed.group_by("geography_code").agg(
+        nw.col("people").sum(), nw.col("people").count().alias("counted")
     )
-    listed = {row["geography_code"] for row in counted}
     date = table["date"][0]
+    figures = [
+        {
+            "geography_code": row["geography_code"],
+            "geography_name": names[row["geography_code"]],
+            "date": date,
+            "people": row["people"] if row["counted"] else None,
+        }
+        for row in totals.rows(named=True)
+    ]
+    reached = {current_code(code) for code in names}
     none = [
         {"geography_code": code, "geography_name": name, "date": date, "people": 0.0}
         for code, name in local_authorities().items()
-        if code not in listed
+        if code not in reached
     ]
-    return dicts_to_frame([*counted, *none])
+    return dicts_to_frame([*figures, *none])
 
 
 MEASURES = {
