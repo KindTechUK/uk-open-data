@@ -649,6 +649,83 @@ result = run_analysis(
     of journeys in October to December 2024, which DfT calls experimental
     statistics, and they say nothing about reaching your own service.
 
+## Reach against rural and urban neighbourhoods
+
+`reach-rural-urban` answers: are we reaching people in rural areas as well as
+in towns and cities? It sets your people against the ONS
+[Rural Urban Classification (2021)](rural-urban.md), which puts every 2021
+neighbourhood (LSOA) of England and Wales in one of six classes. It works like
+[reach against connectivity](#reach-against-connectivity), with the six
+classes in place of connectivity fifths.
+
+**The six classes**, in ONS's order: urban, larger rural, then smaller rural,
+each nearer to a major town or city before further from one. The order is not
+a scale, so the map's darker shades are later in ONS's list, not more rural.
+ONS flags the four larger and smaller rural classes as rural, and the result
+puts that split first: the share of your people in rural neighbourhoods
+against the share of residents, and your reach in them against your reach in
+the urban rest. The table, the chart and the map then show all six. One
+classification covers both nations, so one result can cover both.
+
+An area with no rural neighbourhood, such as a city, gets an answer that says
+so. That is expected, not a fault.
+
+**Names, councils and residents** of each neighbourhood come from the indices
+of deprivation, as in reach against connectivity, and only the nations your
+people were placed in, or that the area you serve names, are read. The classes
+are fetched from the ONS Open Geography Portal, or read from a
+[copy kept on your machine](rural-urban.md#keeping-the-classes-on-this-machine).
+A result that used a kept copy says so in its `sources` and its `working`.
+
+People are placed, counted and hidden as in reach against deprivation, with
+the same input modes and the same rules for the area you serve and for small
+counts. When two counts are hidden, the second is taken from the same side of
+the rural and urban split as the first where it can be, so the rural share can
+still be shown. People in Scotland and Northern Ireland are left out, with a
+warning.
+
+| Figure | Meaning |
+| --- | --- |
+| `people_supplied` | People in the data you gave |
+| `people_located` | People placed in a neighbourhood of England or Wales |
+| `people_in_catchment` | People who live in the area you serve |
+| `share_rural` | Share of them in rural neighbourhoods |
+| `catchment_share_rural` | Share of residents of the area you serve who live in rural neighbourhoods, for comparison |
+| `reach_per_1000_rural` | People reached per 1,000 residents of the rural neighbourhoods of the area you serve |
+| `reach_per_1000_elsewhere` | People reached per 1,000 residents in the rest of the area you serve, which is urban |
+
+The chart `people_by_class` sets the share of your people in each class
+against the share of residents of the area you serve.
+
+| Table | Rows |
+| --- | --- |
+| `by_class` | One per class, named as ONS names it, in ONS's order: people, share of people, residents, share of residents, people per 1,000 |
+| `by_local_authority` | One per local authority; authorities outside the area you serve with few people share one unnamed row |
+| `by_neighbourhood` | One per neighbourhood in the area you serve: class, residents, and people in bands. This feeds the map |
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `suppress_below` | `5` | Counts above zero and below this are hidden |
+| `postcode_lookup` | `"auto"` | As in reach against deprivation |
+| `catchment` | worked out | A local authority name or code, or a list of them, in England and Wales, or `"England"`, `"Wales"` or `"England and Wales"` |
+| `catchment_min_share` | `0.05` | The share a local authority needs to join a worked-out area |
+
+```python
+result = run_analysis(
+    "reach-rural-urban",
+    clients,
+    columns={"postcode": "Client postcode"},
+    options={"catchment": ["Cumberland"]},
+)
+```
+
+!!! note "Before you use the figures"
+    Read `result.checks` and `result.caveats`. The class describes
+    neighbourhoods, not people, and rural neighbourhoods are large and mixed.
+    "Further from a major town or city" is about the size of places and the
+    distance between them, not about buses or services: pair this result with
+    [reach against connectivity](#reach-against-connectivity) for that.
+
 ## Need against reach
 
 `need-reach` answers: where is need high and our presence low? It covers

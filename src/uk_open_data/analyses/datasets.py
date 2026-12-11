@@ -41,6 +41,7 @@ from uk_open_data.analyses.sources import (
     ONS_CODE_HISTORY,
     ONS_LOCAL_AUTHORITY_LOOKUPS,
     ONS_POLICE_RECORDED_CRIME,
+    ONS_RURAL_URBAN_2021,
     POSTCODES_IO,
     SIMD_2020,
     UK_COMPOSITE_IMD,
@@ -63,6 +64,7 @@ from uk_open_data.postcodes.offline import (
     postcode_table_info,
     postcode_table_path,
 )
+from uk_open_data.rural_urban.api import download_rural_urban
 
 logger = logging.getLogger(__name__)
 
@@ -231,7 +233,7 @@ class _NeedDownload:
 _NEED = ("need-reach", "provision-gap", "access-distance")
 # The analyses that place people in neighbourhoods and read their residents
 # from the indices of deprivation.
-_NEIGHBOURHOOD_REACH = ("reach-deprivation", "reach-connectivity")
+_NEIGHBOURHOOD_REACH = ("reach-deprivation", "reach-connectivity", "reach-rural-urban")
 _EVERY_ANALYSIS = (*_NEIGHBOURHOOD_REACH, "who-we-miss", *_NEED)
 # The census tables are published for the local authorities of 2023. The
 # centres, and the figures that give today's codes, are for today's councils.
@@ -287,6 +289,14 @@ DATASETS = (
         ENGLAND_AND_WALES,
         ("reach-connectivity",),
         downloads=(download_connectivity,),
+    ),
+    Dataset(
+        ONS_RURAL_URBAN_2021,
+        "land-and-property",
+        _NEIGHBOURHOODS,
+        ENGLAND_AND_WALES,
+        ("reach-rural-urban",),
+        downloads=(download_rural_urban,),
     ),
     Dataset(
         _UNEMPLOYMENT,

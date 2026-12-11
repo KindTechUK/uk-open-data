@@ -347,7 +347,8 @@ def _layer_url(service_url: str) -> str:
     """The address of the layer a boundary service holds.
 
     Most services hold one layer, numbered 0, but not all: the 2021
-    neighbourhoods at full extent hold only layer 3. A service is asked for
+    neighbourhoods at full extent hold only layer 3. A service of a lookup
+    holds a table instead, which is asked for the same way. A service is asked for
     its layers once and the answer is kept. When it cannot be asked, or
     lists no layer, layer 0 is tried and nothing is kept, so the next call
     asks again. A service that cannot be reached, or answers that it is down
@@ -362,9 +363,13 @@ def _layer_url(service_url: str) -> str:
 
 
 def _first_layer(service_url: str) -> int | None:
-    """Ask a service for the number of its first layer, or None if it has none."""
+    """Ask a service for the number of its first layer, or None if it has none.
+
+    A service with no layer gives its first table's number instead.
+    """
     try:
-        layers = _ask(service_url, {"f": "json"}).get("layers") or []
+        answer = _ask(service_url, {"f": "json"})
+        layers = answer.get("layers") or answer.get("tables") or []
     except (requests.ConnectionError, requests.Timeout):
         # The service cannot be reached: asking for layer 0 would wait again.
         raise

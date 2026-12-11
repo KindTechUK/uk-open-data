@@ -150,6 +150,7 @@ changes the analysis options.
 | --- | --- | --- |
 | `reach-deprivation` | `{"lsoa_code": "E01003189", "count": 12}` | none |
 | `reach-connectivity` | `{"lsoa_code": "E01003189", "count": 12}` | none |
+| `reach-rural-urban` | `{"lsoa_code": "E01003189", "count": 12}` | none |
 | `need-reach` | `{"local_authority": "Lewisham", "count": 120}` | none |
 | `who-we-miss` | `{"group": "Black Caribbean", "count": 40}` | `catchment`, the area you serve |
 | `provision-gap` | `{"local_authority": "Lewisham", "volume": 1200}` | `need`, the people you are trying to reach |

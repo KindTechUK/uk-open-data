@@ -8,7 +8,12 @@ import pytest
 import requests
 
 from uk_open_data import _http
-from uk_open_data.analyses import _deprivation, clear_caches, reach_connectivity
+from uk_open_data.analyses import (
+    _deprivation,
+    clear_caches,
+    reach_connectivity,
+    reach_rural_urban,
+)
 from uk_open_data.connector import analyses, maps, places
 from uk_open_data.postcodes import build_postcode_table, install_postcode_table, offline
 
@@ -71,6 +76,12 @@ def connectivity(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         reach_connectivity, "load_connectivity", fakes.connectivity_frame
     )
+
+
+@pytest.fixture
+def rural_urban(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Replace the rural-urban classes with fourteen invented neighbourhoods."""
+    monkeypatch.setattr(reach_rural_urban, "load_rural_urban", fakes.rural_urban_frame)
 
 
 @pytest.fixture
