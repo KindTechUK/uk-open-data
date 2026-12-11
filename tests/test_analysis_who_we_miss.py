@@ -547,6 +547,7 @@ def test_scotland_is_not_in_the_census_figures(nomis):
         ("Any other ethnic group", "Other"),
         ("  ASIAN  ", "Asian"),
         ("White British (information from referral)", "White"),
+        ("White - not known", "White"),
     ],
 )
 def test_labels_are_matched_by_their_wording(nomis, label, group):
@@ -845,8 +846,19 @@ def test_people_can_be_grouped_by_disability(nomis):
         ("Limited a lot", "Disabled"),
         ("Disabled without support", "Disabled"),
         ("Physical impairment", "Disabled"),
-        ("Deaf", "Disabled"),
+        ("Visually impaired", "Disabled"),
         ("No impairment", "Not disabled"),
+        ("I do not have a disability", "Not disabled"),
+        ("I don't have a disability", "Not disabled"),
+        ("Does not consider themselves disabled", "Not disabled"),
+        ("No known disability", "Not disabled"),
+        ("Disability: No", "Not disabled"),
+        ("Disability: Yes", "Disabled"),
+        ("Disabled - no support needed", None),
+        # A condition named without saying it disables is set in `groups`.
+        ("Deaf", None),
+        ("Colour blind", None),
+        ("Y", None),
         ("Prefer not to say", None),
         ("Not known", None),
         ("Don't know", None),

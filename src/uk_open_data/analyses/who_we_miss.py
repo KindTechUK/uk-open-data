@@ -118,23 +118,13 @@ NOT_KNOWN = frozenset(
         "missing",
         "stated",
         "recorded",
-        # As in "Not known", "Unsure", "Do not wish to disclose" or "No answer".
-        "known",
-        "know",
-        "sure",
-        "unsure",
-        "disclose",
-        "disclosed",
-        "rather",
-        "answer",
-        "answered",
-        "response",
-        "applicable",
     }
 )
-# Words for disability. "Limited" is the census's word, as in "Day-to-day
-# activities limited a lot". A health condition alone is not matched, because
-# the census counts people whose condition does not limit them as not disabled.
+# Words that say a person is disabled. "Limited" is the census's word, as in
+# "Day-to-day activities limited a lot". A label that names a condition without
+# saying it disables, such as "Deaf" or "Mental health condition", is not
+# matched: the census counts people whose condition does not limit them as not
+# disabled, and the charity says where such a label belongs in `groups`.
 DISABLED_WORDS = frozenset(
     {
         "disabled",
@@ -144,16 +134,13 @@ DISABLED_WORDS = frozenset(
         "impairment",
         "impairments",
         "impaired",
-        "deaf",
-        "blind",
-        "wheelchair",
     }
 )
-# Words that turn a word for disability round when they come just before it,
-# as in "Not disabled", "No disability" or "Not limited".
-NEGATIONS = frozenset({"no", "non", "not", "without"})
-# Words that may stand between the two, as in "Without a disability".
-FILLERS = frozenset({"a", "an", "any"})
+# Words that turn a word for disability round when they come before it, as in
+# "Not disabled", "No disability" or "I don't have a disability".
+NEGATIONS = frozenset({"no", "non", "not", "without", "never", "don", "doesn", "isn"})
+# "No known disability": the code HESA and UCAS use for a person not disabled.
+NO_KNOWN = ("no", "known")
 # The census's answer for a condition that does not limit day-to-day activities.
 NOT_AT_ALL = ("not", "at", "all")
 
@@ -248,8 +235,12 @@ DISABILITY = _Characteristic(
         "they can do day to day. People with a condition that does not limit "
         "them are counted as not disabled."
     ),
-    # So "No data" or "No information" is not read as "No".
-    not_known=_words("given provided asked information data"),
+    # As in "Not known", "Unsure", "Do not wish to disclose", "No answer" or
+    # "No data", which would otherwise be read as an answer.
+    not_known=_words(
+        "known know sure unsure disclose disclosed rather answer answered "
+        "response applicable given provided asked information data"
+    ),
     checks=(
         Check(
             id="disability_question",
@@ -855,6 +846,8 @@ def _match(label: str, characteristic: _Characteristic) -> str | None:
     """
     found = re.findall(r"[a-z]+", label)
     words = frozenset(found)
+    if characteristic is DISABILITY and NO_KNOWN in pairwise(found):
+        return "Not disabled"
     if not words or words & (NOT_KNOWN | characteristic.not_known):
         return None
     if characteristic is DISABILITY and _says_not_disabled(found):
@@ -872,15 +865,17 @@ def _match(label: str, characteristic: _Characteristic) -> str | None:
 def _says_not_disabled(found: list[str]) -> bool:
     """Whether a label says a person is not disabled, though it may name disability.
 
-    A word such as "not" just before a word for disability does, as in "Not
-    disabled", "Without a disability" or "Not limited", and so does "Not at
-    all", the census's answer for a condition that does not limit a person's
-    day-to-day activities. "Disabled without support" does not.
+    A word such as "not" before a word for disability does, as in "Not
+    disabled", "I don't have a disability" or "Not limited". So does a label
+    that ends in "no" or "none", as in "Disability: No", and "Not at all", the
+    census's answer for a condition that does not limit a person's day-to-day
+    activities. "Disabled without support" does not.
     """
-    kept = [word for word in found if word not in FILLERS]
-    return NOT_AT_ALL in zip(found, found[1:], found[2:], strict=False) or any(
-        first in NEGATIONS and second in DISABLED_WORDS
-        for first, second in pairwise(kept)
+    at = next((i for i, word in enumerate(found) if word in DISABLED_WORDS), None)
+    return (
+        (at is not None and not NEGATIONS.isdisjoint(found[:at]))
+        or found[-1:] in (["no"], ["none"])
+        or NOT_AT_ALL in zip(found, found[1:], found[2:], strict=False)
     )
 
 
