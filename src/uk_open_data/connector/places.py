@@ -264,7 +264,7 @@ def _describe(text: str) -> dict[str, Any]:
     if _names_part_of(text, _WELSH_KEYS):
         codes += _by_part_of_name(text, "W")
     # A copy of the index kept on this machine may name a council unlike ONS.
-    in_full = [code for code in codes if _nation(code[:1]).keys[code] == name_key(text)]
+    in_full = _named_in_full(codes, text)
     if in_full:
         return _describe_authorities(in_full, "name")
     # Only part of a council's name, so it may mean a wider area, as Berkshire.
@@ -272,7 +272,7 @@ def _describe(text: str) -> dict[str, Any]:
         return _choose_from(codes, PART_OF_A_NAME)
     if _names_part_of(text, _UNCOVERED_KEYS):
         return _not_covered()
-    return _describe_authorities([], "name")
+    return _not_found()
 
 
 def _choose_in_area(area: dict[str, str]) -> dict[str, Any]:
@@ -285,7 +285,7 @@ def _choose_in_area(area: dict[str, str]) -> dict[str, Any]:
         code: name for code, name in area.items() if code in _authority_names(code[:1])
     }
     if not held:
-        return _describe_authorities([], "name")
+        return _not_found()
     some = " The figures here cover only those listed." if held != area else ""
     return _choose(
         held,
@@ -359,12 +359,7 @@ def _listed_authorities(listed: str, nation: str) -> set[str]:
 def _describe_authorities(codes: list[str], matched_from: str) -> dict[str, Any]:
     """Describe one local authority, or ask the caller to choose between several."""
     if not codes:
-        return _status(
-            "not_found",
-            f"No local authority in {nations_label(INDICES, 'or')} matched. Try "
-            "the council's name, a postcode district such as SE13, or an area "
-            "code.",
-        )
+        return _not_found()
     if len(codes) > 1:
         return _choose_from(
             codes,
@@ -375,7 +370,7 @@ def _describe_authorities(codes: list[str], matched_from: str) -> dict[str, Any]
 
 
 def _choose_from(codes: list[str], message: str) -> dict[str, Any]:
-    """Ask the caller to choose between the first of these councils, by code."""
+    """Ask the caller to choose between these councils, at most MAX_MATCHES."""
     return _choose(
         {code: _authority_names(code[:1])[code] for code in codes[:MAX_MATCHES]},
         message,
@@ -634,6 +629,12 @@ def _by_part_of_name(text: str, nation: str) -> list[str]:
     return [code for code, key in keys.items() if f" {wanted} " in f" {key} "]
 
 
+def _named_in_full(codes: list[str], text: str) -> list[str]:
+    """Those of these councils whose name in their nation's index is ``text``."""
+    wanted = name_key(text)
+    return [code for code in codes if _nation(code[:1]).keys[code] == wanted]
+
+
 def _authority_names(nation: str) -> dict[str, str]:
     """A nation's local authority codes and names, in name order."""
     return _nation(nation).names
@@ -773,6 +774,15 @@ def _record_lookup(answer: dict[str, Any], what: str) -> dict[str, Any]:
     if answer["status"] == "found":
         answer["sources"] = [*answer["sources"], asdict(source)]
     return answer
+
+
+def _not_found() -> dict[str, Any]:
+    """The answer when no local authority matched what was asked."""
+    return _status(
+        "not_found",
+        f"No local authority in {nations_label(INDICES, 'or')} matched. Try the "
+        "council's name, a postcode district such as SE13, or an area code.",
+    )
 
 
 def _not_covered() -> dict[str, Any]:
