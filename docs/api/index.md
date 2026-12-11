@@ -70,12 +70,15 @@ scores = load_connectivity()  # join on `geography_code`
 
 Load the latest quarter of MHCLG's statutory homelessness figures for every
 council in England: households owed a prevention or relief duty, and households
-in temporary accommodation.
+in temporary accommodation. For Wales, load the Welsh Government's figures on
+the households councils helped under each duty of the Housing (Wales) Act 2014,
+for a year you name.
 
 ```python
-from uk_open_data.homelessness import load_homelessness
+from uk_open_data.homelessness import load_homelessness, load_homelessness_wales
 
 councils = load_homelessness()  # join on `geography_code`
+welsh = load_homelessness_wales("latest")  # or "2024-25", or "all"
 ```
 
 ### [Fuel poverty](fuel-poverty.md) — `uk_open_data.fuel_poverty`

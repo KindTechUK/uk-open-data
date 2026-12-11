@@ -46,6 +46,7 @@ from uk_open_data.analyses.sources import (
     UK_COMPOSITE_IMD,
     UKHSA_CHILDHOOD_VACCINATIONS,
     WALES_RESIDENTS,
+    WELSH_GOVERNMENT_HOMELESSNESS,
     WIMD_2019,
     WIMD_2025,
     nomis_id,
@@ -311,6 +312,14 @@ DATASETS = (
         ("E",),
         _NEED,
         downloads=_kept_for_analyses(MHCLG_HOMELESSNESS),
+    ),
+    Dataset(
+        WELSH_GOVERNMENT_HOMELESSNESS,
+        "people",
+        _TODAYS_COUNCILS,
+        ("W",),
+        _NEED,
+        downloads=_kept_for_analyses(WELSH_GOVERNMENT_HOMELESSNESS),
     ),
     Dataset(
         DESNZ_FUEL_POVERTY,

@@ -64,9 +64,18 @@ SITES = [{"latitude": 51.4613, "longitude": -0.0117}]
 CENTRES = (("E09000011", 51.47, 0.05), ("E09000023", 51.45, -0.02))
 LEWISHAM = {"catchment": ["Lewisham"]}
 
-# Each analysis, in each way it can be run without the network: its id, the
-# rows, and the options.
 WELSH_COUNTS = [{"lsoa_code": "W01000240", "count": 20}]
+WELSH_COUNCILS = [{"local_authority": "Cardiff", "count": 120}]
+WELSH_VOLUMES = [{"local_authority": "Cardiff", "volume": 1200}]
+
+
+def _rows(need: str, english: list[dict], welsh: list[dict]) -> list[dict]:
+    """The rows to run a need with: Welsh ones for a need that covers only Wales."""
+    return english if "E" in MEASURES[need].nations else welsh
+
+
+# Each analysis, in each way it can be run without the network: its id, the
+# rows, and the options. A need for Wales alone is given Welsh councils.
 RUNS = [
     ("reach-deprivation", NEIGHBOURHOOD_COUNTS, {}),
     ("reach-deprivation", WELSH_COUNTS, {}),
@@ -76,8 +85,14 @@ RUNS = [
     ("reach-connectivity", WELSH_COUNTS, {}),
     ("reach-connectivity", POSTCODES, {"postcode_lookup": "online"}),
     ("reach-connectivity", POSTCODES, {"postcode_lookup": "offline"}),
-    *[("need-reach", COUNCIL_COUNTS, {"need": need}) for need in MEASURES],
-    *[("provision-gap", VOLUMES, {"need": need}) for need in MEASURES],
+    *[
+        ("need-reach", _rows(need, COUNCIL_COUNTS, WELSH_COUNCILS), {"need": need})
+        for need in MEASURES
+    ],
+    *[
+        ("provision-gap", _rows(need, VOLUMES, WELSH_VOLUMES), {"need": need})
+        for need in MEASURES
+    ],
     ("who-we-miss", GROUP_COUNTS, LEWISHAM),
     ("who-we-miss", SEX_COUNTS, {**LEWISHAM, "characteristic": "sex"}),
     ("access-distance", SITES, {}),
@@ -233,6 +248,7 @@ def test_each_dataset_kept_in_several_files_is_known() -> None:
         "ukhsa-childhood-vaccinations",
         "ons-police-recorded-crime",
         "mhclg-homelessness",
+        "welsh-government-homelessness",
         "dwp-children-low-income",
         # A Nomis query of its own for each file kept.
         "nomis-nm_2124_1",
