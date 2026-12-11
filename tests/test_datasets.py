@@ -60,6 +60,14 @@ SEX_RESIDENTS = (
     ("E09000023", "Lewisham", {"Female": 155000, "Male": 145000}),
     ("E09000011", "Greenwich", {"Female": 152000, "Male": 148000}),
 )
+DISABILITY_COUNTS = [
+    {"group": "Disabled", "count": 30},
+    {"group": "Not disabled", "count": 170},
+]
+DISABILITY_RESIDENTS = (
+    ("E09000023", "Lewisham", {"Disabled": 45000, "Not disabled": 255000}),
+    ("E09000011", "Greenwich", {"Disabled": 48000, "Not disabled": 252000}),
+)
 SITES = [{"latitude": 51.4613, "longitude": -0.0117}]
 CENTRES = (("E09000011", 51.47, 0.05), ("E09000023", 51.45, -0.02))
 LEWISHAM = {"catchment": ["Lewisham"]}
@@ -80,6 +88,7 @@ RUNS = [
     *[("provision-gap", VOLUMES, {"need": need}) for need in MEASURES],
     ("who-we-miss", GROUP_COUNTS, LEWISHAM),
     ("who-we-miss", SEX_COUNTS, {**LEWISHAM, "characteristic": "sex"}),
+    ("who-we-miss", DISABILITY_COUNTS, {**LEWISHAM, "characteristic": "disability"}),
     ("access-distance", SITES, {}),
 ]
 
@@ -133,6 +142,7 @@ def kept_figures(postcode_table: None) -> None:
         keep_need_figures(need, _for_areas(by_council, measure.area), NOTE)
     keep_residents("ethnic_group", fakes.RESIDENTS, NOTE)
     keep_residents("sex", SEX_RESIDENTS, NOTE)
+    keep_residents("disability", DISABILITY_RESIDENTS, NOTE)
     keep_centres(CENTRES, NOTE)
 
 

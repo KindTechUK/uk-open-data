@@ -66,8 +66,16 @@ class Role:
     a column that also holds a person's own words, such as their ethnic group.
     A caller that checks a result for values repeated from the input should
     leave out only the listed values, compared without case, and check every
-    other value in the column. When no values are listed, every value of a
-    reported column is a public name, and the caller leaves the column out.
+    other value in the column.
+
+    ``reported_pattern`` is a regular expression for more values the result
+    may repeat, such as age bands like "18-24", which cannot all be listed. A
+    value that matches it in full, ignoring case and with runs of spaces read
+    as one, is a public name as a listed one is. It is written in the syntax
+    Python's ``re`` and JavaScript share.
+
+    When neither values nor a pattern are given, every value of a reported
+    column is a public name, and the caller leaves the column out.
 
     ``amount`` is True when the column holds a number the analysis adds up, such
     as a count of people or a volume. A total of it appears in the result, so
@@ -82,6 +90,7 @@ class Role:
     example: str = ""
     reported: bool = False
     reported_values: tuple[str, ...] = ()
+    reported_pattern: str = ""
     amount: bool = False
 
 

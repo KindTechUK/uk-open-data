@@ -25,6 +25,8 @@ from uk_open_data.analyses._need import (
 )
 from uk_open_data.analyses._steps import ENGLAND_AND_WALES
 from uk_open_data.analyses.sources import (
+    CENSUS_AGE,
+    CENSUS_DISABILITY,
     CENSUS_ETHNIC_GROUP,
     CENSUS_SEX,
     CENSUS_UNEMPLOYMENT,
@@ -252,6 +254,12 @@ _BY_SEX = nomis_table(CENSUS_SEX, "Residents of each local authority, by sex.")
 _BY_ETHNIC_GROUP = nomis_table(
     CENSUS_ETHNIC_GROUP, "Residents of each local authority, by ethnic group."
 )
+_BY_DISABILITY = nomis_table(
+    CENSUS_DISABILITY, "Residents of each local authority, by disability."
+)
+_BY_AGE = nomis_table(
+    CENSUS_AGE, "Residents of each local authority, by single year of age."
+)
 # The Welsh index is kept with its residents, so both are kept by one download.
 _WALES_INDEX = partial(download_imd, 2025, "Wales")
 
@@ -356,6 +364,22 @@ DATASETS = (
         ENGLAND_AND_WALES,
         ("who-we-miss",),
         downloads=_kept_for_analyses(_BY_ETHNIC_GROUP),
+    ),
+    Dataset(
+        _BY_DISABILITY,
+        "people",
+        _LOCAL_AUTHORITIES,
+        ENGLAND_AND_WALES,
+        ("who-we-miss",),
+        downloads=_kept_for_analyses(_BY_DISABILITY),
+    ),
+    Dataset(
+        _BY_AGE,
+        "people",
+        _LOCAL_AUTHORITIES,
+        ENGLAND_AND_WALES,
+        ("who-we-miss",),
+        downloads=_kept_for_analyses(_BY_AGE),
     ),
     Dataset(
         POSTCODES_IO,
