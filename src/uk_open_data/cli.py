@@ -477,29 +477,27 @@ def _source_problem(error: requests.RequestException) -> str:
     address = getattr(error.request, "url", None) or getattr(response, "url", None)
     site = urlsplit(address).hostname if address else None
     where = f" ({site})" if site else ""
-    if response is None and _http.lasting(error):
-        return (
-            f"A data source this command needs could not be reached safely{where}, "
-            "because of a certificate. Asking again will not help "
-            "until the connection's settings change."
-        )
     if response is None:
+        if _http.lasting(error):
+            return (
+                "A data source this command needs could not be reached safely"
+                f"{where}, because of a certificate. Asking again will not help "
+                "until the connection's settings change."
+            )
         return (
             f"A data source this command needs could not be reached{where}. Check "
             "the connection and try again."
         )
     if _http.lasting(error):
-        gone = _http.gone(error)
-        answered = (
-            "answered that it does not hold what was asked for"
-            if gone
-            else "turned the request away"
+        answered, moved = (
+            ("answered that it does not hold what was asked for", "moved")
+            if _http.gone(error)
+            else ("turned the request away", "changed")
         )
         return (
             f"A data source this command needs {answered}{where}, status "
             f"{response.status_code}. Asking again will not help: check any "
-            "table named in the options. If none was, the source may have "
-            f"{'moved' if gone else 'changed'}."
+            f"table named in the options. If none was, the source may have {moved}."
         )
     return (
         f"A data source this command needs answered with an error{where}, "

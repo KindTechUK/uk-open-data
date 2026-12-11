@@ -403,10 +403,12 @@ def _ask(url: str, params: dict[str, Any]) -> dict[str, Any]:
         error = answer["error"]
         details = error if isinstance(error, dict) else {"message": error}
         code = details.get("code")
+        response = None
         if isinstance(code, int):
             reply.status_code = code
+            response = reply
         msg = f"The boundary service answered with an error: {details.get('message')}"
-        raise requests.HTTPError(msg, response=reply if isinstance(code, int) else None)
+        raise requests.HTTPError(msg, response=response)
     return answer
 
 

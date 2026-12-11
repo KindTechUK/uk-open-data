@@ -36,9 +36,10 @@ HOME = "https://github.com/KindTechUK/uk-open-data"
 # Names the package and its version, so a source can tell who is asking.
 HEADERS = {"User-Agent": f"uk-open-data/{__version__} (+{HOME})"}
 # Failures that come and go: the connection could not be made, or dropped part
-# way through an answer. Those that would only happen again are listed apart.
+# way through an answer. A refused certificate or a failed proxy is not asked
+# again at once, and is listed apart: whether it lasts is for lasting() to say.
 _PASSING = (requests.ConnectionError, requests.exceptions.ChunkedEncodingError)
-_LASTING = (requests.exceptions.SSLError, requests.exceptions.ProxyError)
+_NOT_RETRIED = (requests.exceptions.SSLError, requests.exceptions.ProxyError)
 
 
 def get(
@@ -114,7 +115,7 @@ def _ask(
         wait = WAIT_SECONDS * 2 ** (attempt - 1)
         try:
             response = send(url, headers=HEADERS, **options)
-        except _LASTING:
+        except _NOT_RETRIED:
             raise
         except _PASSING:
             if last:

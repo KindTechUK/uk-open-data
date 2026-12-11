@@ -863,18 +863,11 @@ def test_a_source_that_does_not_hold_the_figures_is_not_asked_again(
     assert "example.invalid" not in caplog.text
 
 
-def _refused(status: int) -> requests.HTTPError:
-    """A source's answer that it will not give what was asked, as ``status``."""
-    response = requests.Response()
-    response.status_code = status
-    return requests.HTTPError(f"{status} https://example.invalid", response=response)
-
-
 @pytest.mark.parametrize(
     "error",
     [
-        _refused(403),
-        _refused(400),
+        fakes.refused(403),
+        fakes.refused(400),
         requests.exceptions.SSLError("https://example.invalid"),
     ],
 )
