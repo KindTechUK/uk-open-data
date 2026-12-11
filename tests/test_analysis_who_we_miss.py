@@ -53,23 +53,10 @@ RESIDENTS_BY_SEX = (
     ("E09000023", "Lewisham", (156000, 144000)),
     ("E09000011", "Greenwich", (150000, 150000)),
 )
-# The names Nomis gives TS038's two groups, each with the names of its two parts.
+# The names Nomis gives TS038's two groups.
 DISABILITY_NAMES = (
-    (
-        "Disabled under the Equality Act",
-        (
-            "Day-to-day activities limited a lot",
-            "Day-to-day activities limited a little",
-        ),
-    ),
-    (
-        "Not disabled under the Equality Act",
-        (
-            "Has long term physical or mental health condition but day-to-day "
-            "activities are not limited",
-            "No long term physical or mental health conditions",
-        ),
-    ),
+    "Disabled under the Equality Act",
+    "Not disabled under the Equality Act",
 )
 # Invented residents by disability: disabled, not disabled.
 RESIDENTS_BY_DISABILITY = (
@@ -92,14 +79,19 @@ class _Nomis:
         if dataset == "NM_2028_1":
             return self._frame("c_sex_name", self._sex_rows())
         if dataset == "NM_2056_1":
-            return self._frame("c2021_disability_5_name", self._disability_rows())
-        return self._frame("c2021_eth_20_name", self._ethnic_group_rows())
+            rows = self._group_rows(RESIDENTS_BY_DISABILITY, DISABILITY_NAMES)
+            return self._frame("c2021_disability_5_name", rows)
+        rows = self._group_rows(RESIDENTS, CENSUS_NAMES)
+        rows.append(("S12000036", "City of Edinburgh", "White", 400000))
+        return self._frame("c2021_eth_20_name", rows)
 
-    def _ethnic_group_rows(self) -> list[tuple[str, str, str, float]]:
+    def _group_rows(
+        self, residents_by_group: tuple, census_names: tuple[str, ...]
+    ) -> list[tuple[str, str, str, float]]:
         rows = []
-        for code, name, residents in RESIDENTS:
+        for code, name, residents in residents_by_group:
             rows.append((code, name, "Total: All usual residents", sum(residents)))
-            for census_name, people in zip(CENSUS_NAMES, residents, strict=True):
+            for census_name, people in zip(census_names, residents, strict=True):
                 if census_name == self.leave_out:
                     continue
                 if self.own_rows:
@@ -107,7 +99,6 @@ class _Nomis:
                 # Two detailed rows that add up to the group.
                 rows.append((code, name, f"{census_name}: First", people - 100))
                 rows.append((code, name, f"{census_name}: Second", 100))
-        rows.append(("S12000036", "City of Edinburgh", "White", 400000))
         return rows
 
     def _sex_rows(self) -> list[tuple[str, str, str, float]]:
@@ -116,19 +107,6 @@ class _Nomis:
             rows.append((code, name, "All persons", female + male))
             rows.append((code, name, "Female", female))
             rows.append((code, name, "Male", male))
-        return rows
-
-    @staticmethod
-    def _disability_rows() -> list[tuple[str, str, str, float]]:
-        rows = []
-        for code, name, residents in RESIDENTS_BY_DISABILITY:
-            rows.append((code, name, "Total: All usual residents", sum(residents)))
-            for (group, (first, second)), people in zip(
-                DISABILITY_NAMES, residents, strict=True
-            ):
-                rows.append((code, name, group, people))
-                rows.append((code, name, f"{group}: {first}", people - 10000))
-                rows.append((code, name, f"{group}: {second}", 10000))
         return rows
 
     @staticmethod
@@ -221,20 +199,9 @@ def test_only_the_census_group_names_are_public_in_the_group_column():
     group = info.roles[0]
     # A label can be the same as one of these, and the result names them.
     # Every other label is a person's own words and must never come back.
-    assert group.reported_values == (
-        *GROUPS,
-        "Female",
-        "Male",
-        "Disabled",
-        "Not disabled",
-    )
-    assert info.to_dict()["roles"][0]["reported_values"] == [
-        *GROUPS,
-        "Female",
-        "Male",
-        "Disabled",
-        "Not disabled",
-    ]
+    expected = (*GROUPS, "Female", "Male", "Disabled", "Not disabled")
+    assert group.reported_values == expected
+    assert info.to_dict()["roles"][0]["reported_values"] == list(expected)
     assert all(role.reported_values == () for role in info.roles[1:])
 
 
@@ -569,16 +536,22 @@ def test_scotland_is_not_in_the_census_figures(nomis):
         ("Arab", "Other"),
         ("Any other ethnic group", "Other"),
         ("  ASIAN  ", "Asian"),
+        ("White British (information from referral)", "White"),
     ],
 )
 def test_labels_are_matched_by_their_wording(nomis, label, group):
-    rows = [*CLIENTS, {"Ethnicity": label, "Clients": 1000}]
-    with_label, without = _run(rows), _run(CLIENTS)
-    gained = {
+    gained = _gained(CLIENTS, label)
+    assert gained == {key: 1000 if key == group else 0 for key in GROUPS}
+
+
+def _gained(clients: list[dict], label: str, options=None) -> dict[str, int]:
+    """The people each group gains when 1,000 people with ``label`` are added."""
+    rows = [*clients, {"Ethnicity": label, "Clients": 1000}]
+    with_label, without = _run(rows, options), _run(clients, options)
+    return {
         key: row["people"] - _rows(without)[key]["people"]
         for key, row in _rows(with_label).items()
     }
-    assert gained == {key: 1000 if key == group else 0 for key in GROUPS}
 
 
 def test_a_few_people_left_out_cannot_be_worked_out_from_the_totals(nomis):
@@ -817,7 +790,7 @@ DISABILITY_CLIENTS = _counts(Yes=10, Disabled=10, No=160, Not_disabled=20)
 
 
 def test_people_can_be_grouped_by_disability(nomis):
-    rows = [*DISABILITY_CLIENTS, {"Ethnicity": "Prefer not to say", "Clients": 5}]
+    rows = [*DISABILITY_CLIENTS, *_counts(Prefer_not_to_say=5)]
     result = _run(rows, options=BY_DISABILITY)
     assert nomis.asked[0][0] == "NM_2056_1"
     table = _rows(result)
@@ -875,35 +848,17 @@ def test_people_can_be_grouped_by_disability(nomis):
     ],
 )
 def test_disability_labels_are_matched_by_their_wording(nomis, label, group):
-    rows = [*DISABILITY_CLIENTS, {"Ethnicity": label, "Clients": 1000}]
-    with_label = _run(rows, options=BY_DISABILITY)
-    without = _run(DISABILITY_CLIENTS, options=BY_DISABILITY)
-    gained = {
-        key: row["people"] - _rows(without)[key]["people"]
-        for key, row in _rows(with_label).items()
+    gained = _gained(DISABILITY_CLIENTS, label, BY_DISABILITY)
+    assert gained == {
+        key: 1000 if key == group else 0 for key in ("Disabled", "Not disabled")
     }
-    assert gained == {key: 1000 if key == group else 0 for key in gained}
-    assert list(gained) == ["Disabled", "Not disabled"]
 
 
 def test_grouping_by_disability_asks_what_a_yes_meant(nomis):
     by_disability = _run(DISABILITY_CLIENTS, options=BY_DISABILITY)
-    by_sex = _run(
-        _counts(Female=60, Male=140),
-        options={"catchment": "Lewisham", "characteristic": "sex"},
-    )
     (check,) = [c for c in by_disability.checks if c.id == "disability_question"]
     assert check.question == "Did a yes on your form mean the person is disabled?"
-    assert "disability_question" not in [c.id for c in by_sex.checks]
-
-
-def test_disability_figures_can_be_downloaded_and_kept(nomis):
-    path = download_residents("disability")
-    assert path == residents_path("disability")
-    assert len(nomis.asked) == 1
-    result = _run(DISABILITY_CLIENTS, options=BY_DISABILITY)
-    assert len(nomis.asked) == 1
-    assert _rows(result)["Disabled"]["residents"] == 45000
+    assert "disability_question" not in [c.id for c in _run(CLIENTS).checks]
 
 
 @pytest.mark.parametrize("characteristic", ["age", "", None, 3])
@@ -1230,13 +1185,23 @@ def test_kept_figures_are_for_one_characteristic(nomis):
     assert [dataset for dataset, _ in nomis.asked] == ["NM_2028_1"]
 
 
-def test_census_figures_can_be_downloaded_and_kept(nomis):
-    path = download_residents("ethnic_group")
-    assert path == residents_path("ethnic_group")
+@pytest.mark.parametrize(
+    ("characteristic", "clients", "group", "residents"),
+    [
+        ("ethnic_group", CLIENTS, "Black", 75000),
+        ("disability", DISABILITY_CLIENTS, "Disabled", 45000),
+    ],
+)
+def test_census_figures_can_be_downloaded_and_kept(
+    nomis, characteristic, clients, group, residents
+):
+    path = download_residents(characteristic)
+    assert path == residents_path(characteristic)
     assert len(nomis.asked) == 1
-    result = _run(CLIENTS)
+    options = {"catchment": "Lewisham", "characteristic": characteristic}
+    result = _run(clients, options)
     assert len(nomis.asked) == 1
-    assert _rows(result)["Black"]["residents"] == 75000
+    assert _rows(result)[group]["residents"] == residents
     assert "fetched from Nomis on" in result.sources[0].edition
 
 
