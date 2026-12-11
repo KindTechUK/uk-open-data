@@ -1,9 +1,9 @@
 """Who we are missing: who do we reach less than their share of the people here?
 
-Takes the group each person a charity helped belongs to (ethnic group or sex),
-counts people by group, and sets their shares against the shares of residents
-of the charity's area in the 2021 Census. It is the method of the Sobus case
-study as a function.
+Takes the group each person a charity helped belongs to (ethnic group, sex or
+disability), counts people by group, and sets their shares against the shares of
+residents of the charity's area in the 2021 Census. It is the method of the
+Sobus case study as a function.
 """
 
 from __future__ import annotations
@@ -79,6 +79,7 @@ from uk_open_data.analyses._steps import (
     use_postcode_table,
 )
 from uk_open_data.analyses.sources import (
+    CENSUS_DISABILITY,
     CENSUS_ETHNIC_GROUP,
     CENSUS_SEX,
     KEPT_COPY_USED,
@@ -118,6 +119,10 @@ NOT_KNOWN = frozenset(
         "recorded",
     }
 )
+# Words that turn "disabled" round, as in "Not disabled" or "No disability".
+NEGATIONS = frozenset({"no", "non", "none", "not", "without"})
+# The census's answer for a condition that does not limit day-to-day activities.
+NOT_AT_ALL = frozenset({"not", "at", "all"})
 
 
 @dataclass(frozen=True)
@@ -182,14 +187,43 @@ SEX = _Characteristic(
         "describes differently cannot be set against it and are left out."
     ),
 )
-CHARACTERISTICS = {item.id: item for item in (ETHNIC_GROUP, SEX)}
+# The census counts people as disabled under the Equality Act 2010 when a
+# long-term condition limits their day-to-day activities a little or a lot.
+# "Yes" is read as an answer to "Are you disabled?", and a check asks whether
+# the charity's form asked that.
+DISABILITY = _Characteristic(
+    id="disability",
+    label="Disability",
+    dataset=CENSUS_DISABILITY,
+    dimension="c2021_disability_5",
+    groups=(
+        _Group(
+            "Disabled",
+            "Disabled under the Equality Act",
+            _words("disabled disability disabilities yes"),
+        ),
+        _Group(
+            "Not disabled", "Not disabled under the Equality Act", _words("no none")
+        ),
+    ),
+    # The caveat and the check avoid words a charity may use as a label, such
+    # as "a little" or "health condition": the connector withholds a result
+    # that repeats one.
+    caveat=(
+        "The census counts people as disabled, as the Equality Act 2010 "
+        "defines it, when a condition that lasts a year or more limits what "
+        "they can do day to day. People with a condition that does not limit "
+        "them are counted as not disabled."
+    ),
+)
+CHARACTERISTICS = {item.id: item for item in (ETHNIC_GROUP, SEX, DISABILITY)}
 
 INFO = AnalysisInfo(
     id=ANALYSIS_ID,
     title="Who we are missing",
     question="Who do we reach less than their share of the people who live here?",
     summary=(
-        "Counts the people you helped by ethnic group or by sex and sets "
+        "Counts the people you helped by ethnic group, sex or disability and sets "
         "their shares against the shares of residents of your area in the "
         "2021 Census. It shows which groups you reach less than you would "
         "expect."
@@ -653,7 +687,7 @@ def residents_path(characteristic: str = ETHNIC_GROUP.id) -> Path | None:
     """Return where census figures are kept on this machine, or None.
 
     Args:
-        characteristic: ``ethnic_group`` or ``sex``.
+        characteristic: ``ethnic_group``, ``sex`` or ``disability``.
     """
     path = kept_file(RESIDENTS_FOLDER, characteristic)
     return path if characteristic in CHARACTERISTICS and path.is_file() else None
@@ -671,7 +705,7 @@ def keep_residents(
     (see :func:`uk_open_data.postcodes.offline.data_dir`).
 
     Args:
-        characteristic: ``ethnic_group`` or ``sex``.
+        characteristic: ``ethnic_group``, ``sex`` or ``disability``.
         residents: Local authority code, name, and residents by group, one per
             local authority. The groups are named as the analysis names them, for
             example ``{"Asian": 100, "Black": 80, ...}``.
@@ -707,7 +741,7 @@ def download_residents(characteristic: str = ETHNIC_GROUP.id) -> Path:
     Run this once when a server is built. Only public figures are fetched.
 
     Args:
-        characteristic: ``ethnic_group`` or ``sex``.
+        characteristic: ``ethnic_group``, ``sex`` or ``disability``.
 
     Returns:
         The path of the file written.
@@ -771,6 +805,8 @@ def _match(label: str, characteristic: _Characteristic) -> str | None:
     words = frozenset(re.findall(r"[a-z]+", label))
     if not words or words & NOT_KNOWN:
         return None
+    if characteristic is DISABILITY and _says_not_disabled(words):
+        return "Not disabled"
     named = [group.key for group in characteristic.groups if words & group.words]
     if len(named) == 1:
         return named[0]
@@ -779,6 +815,17 @@ def _match(label: str, characteristic: _Characteristic) -> str | None:
     if named:
         return "Mixed"
     return "Other" if "other" in words else None
+
+
+def _says_not_disabled(words: frozenset[str]) -> bool:
+    """Whether a label says a person is not disabled, though it may name disability.
+
+    "Not disabled" and "No disability" do, and so does "Not at all", the
+    census's answer for a condition that does not limit a person's day-to-day
+    activities.
+    """
+    disabled = DISABILITY.groups[0].words
+    return bool(words & NEGATIONS and words & disabled) or words >= NOT_AT_ALL
 
 
 @dataclass(frozen=True)
@@ -1321,6 +1368,7 @@ def _checks(
                 f"set any label in {said('groups')}."
             ),
         ),
+        *_disability_checks(characteristic),
         Check(
             id="self_described",
             question="Did people describe themselves?",
@@ -1341,6 +1389,26 @@ def _checks(
             id="period",
             question="Does the data cover the period you are reporting on?",
             why="The analysis cannot tell which dates the rows are from.",
+        ),
+    )
+
+
+def _disability_checks(characteristic: _Characteristic) -> tuple[Check, ...]:
+    """Ask what a yes answered, when people are grouped by disability."""
+    if characteristic is not DISABILITY:
+        return ()
+    return (
+        Check(
+            id="disability_question",
+            question="Did a yes on your form mean the person is disabled?",
+            why=(
+                "A yes is counted as disabled. The census counts people as "
+                "disabled only when a condition limits what they can do day to "
+                "day. If your form asked a wider question, about any condition "
+                "people have, a yes takes in people the census counts as not "
+                "disabled, and your people look more often disabled than "
+                f"residents. Set where your answers belong in {said('groups')}."
+            ),
         ),
     )
 
