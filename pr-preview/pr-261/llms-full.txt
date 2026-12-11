@@ -2117,8 +2117,9 @@ census counts as not disabled, so set where your answers belong with `groups`.
 The result asks about this in its checks.
 
 The result names the census groups. It never repeats one of your own labels.
-The `group` role lists the census group names as its `reported_values`,
-because a label of yours can be the same as one of them.
+The `group` role lists the census group names, and the names of the
+characteristics such as "Disability", as its `reported_values`, because a
+label of yours can be the same as one of them.
 
 With postcodes the analysis works out the area you serve as the first analysis does: the
 local authorities that each hold at least 5% of the people it could place.
