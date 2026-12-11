@@ -6,12 +6,14 @@ published them, which ship with the package.
 """
 
 import json
+from unittest.mock import MagicMock
 
 import pytest
 from need_fakes import COUNCIL_COUNTS, RUNS, area, keep_places, serve_gov_uk
 from spreadsheets import ods
 
 from uk_open_data.analyses import AnalysisInputError, AnalysisResult, run_analysis
+from uk_open_data.analyses.datasets import download_datasets
 from uk_open_data.areas import local_authority_lookup
 from uk_open_data.crime import api
 
@@ -96,16 +98,17 @@ def _table(noted: tuple[str, ...] = ()) -> bytes:
     return ods({"Notes - CSP": notes, "Table C2": [["Table C2"], HEADER, *rows]})
 
 
-def _serve(monkeypatch: pytest.MonkeyPatch, noted: tuple[str, ...] = ()) -> None:
+def _serve(monkeypatch: pytest.MonkeyPatch, noted: tuple[str, ...] = ()) -> MagicMock:
     """Serve ONS's tables, with some partnerships marked as incomplete."""
-    serve_gov_uk(monkeypatch, PAGES, {FILE: _table(noted)})
+    return serve_gov_uk(monkeypatch, PAGES, {FILE: _table(noted)})
 
 
 @pytest.fixture(autouse=True)
-def ons(monkeypatch: pytest.MonkeyPatch) -> None:
+def ons(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     """Serve ONS's tables, and keep the residents and centres the runs need."""
-    _serve(monkeypatch)
+    answer = _serve(monkeypatch)
     keep_places(KENT_RESIDENTS, KENT_CENTRES)
+    return answer
 
 
 def _compared(result: AnalysisResult) -> dict[str, int]:
@@ -208,3 +211,19 @@ def test_a_result_counts_offences_not_people() -> None:
     assert "ons-police-recorded-crime" in cited
     assert "ons-local-authority-lookups" in cited
     assert "in whole offences" in json.dumps(result.to_dict())
+
+
+def test_keeping_both_needs_fetches_the_file_once(ons: MagicMock) -> None:
+    """Both needs come from one file, so keeping them fetches it once (#241)."""
+    kept = download_datasets("ons-police-recorded-crime")
+
+    assert [path.name for path in kept["ons-police-recorded-crime"]] == [
+        "recorded_crime.json",
+        "violence_against_the_person.json",
+    ]
+    assert [call.args[0] for call in ons.call_args_list] == [
+        "https://www.ons.gov.uk/peoplepopulationandcommunity/crimeandjustice/"
+        "datasets/policeforceareadatatables/data",
+        f"https://www.ons.gov.uk{EDITION}/data",
+        FILE,
+    ]

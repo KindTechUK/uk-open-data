@@ -2,12 +2,14 @@
 
 import json
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
 from need_fakes import COUNCIL_COUNTS, RUNS, area, keep_places, serve_gov_uk
 from spreadsheets import ods
 
 from uk_open_data.analyses import AnalysisResult, run_analysis
+from uk_open_data.analyses.datasets import download_datasets
 from uk_open_data.low_income import api
 
 RELEASE_PATH = "/government/statistics/children-in-low-income-families-2022-to-2025"
@@ -63,7 +65,7 @@ NEEDS = [
 
 
 @pytest.fixture(autouse=True)
-def gov_uk(monkeypatch: pytest.MonkeyPatch) -> None:
+def gov_uk(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     """Serve DWP's statistics, and keep the residents and centres the runs need."""
     workbook = ods(
         {
@@ -71,8 +73,9 @@ def gov_uk(monkeypatch: pytest.MonkeyPatch) -> None:
             "2_AHC_Relative_LA": [["Table 2"], *AFTER],
         }
     )
-    serve_gov_uk(monkeypatch, PAGES, {RELEASE_FILE: workbook})
+    answer = serve_gov_uk(monkeypatch, PAGES, {RELEASE_FILE: workbook})
     keep_places(CARDIFF_RESIDENTS, CARDIFF_CENTRE)
+    return answer
 
 
 def _low_income(result: AnalysisResult) -> Any:
@@ -158,3 +161,19 @@ def test_a_result_counts_children_not_people() -> None:
         for caveat in result.caveats
     )
     assert "children in need" not in json.dumps(result.to_dict()).lower()
+
+
+def test_keeping_both_needs_fetches_the_file_once(gov_uk: MagicMock) -> None:
+    """Both needs come from one file, so keeping them fetches it once (#241)."""
+    kept = download_datasets("dwp-children-low-income")
+
+    assert [path.name for path in kept["dwp-children-low-income"]] == [
+        "children_in_low_income_families.json",
+        "children_in_low_income_families_after_housing_costs.json",
+    ]
+    assert [call.args[0] for call in gov_uk.call_args_list] == [
+        "https://www.gov.uk/api/content/government/collections/"
+        "children-in-low-income-families-local-area-statistics",
+        RELEASE,
+        RELEASE_FILE,
+    ]
