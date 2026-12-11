@@ -113,12 +113,24 @@ district or by its council's name or part of it, such as "Glasgow City
 Council" or "Orkney". A council's older name finds the council it is today, as
 in the analyses: Allerdale finds Cumberland. "London" or "Greater London" gives
 `choose`, listing all 33 of London's councils, because the tool describes one
-council at a time. The City of London is found by its own name. A county with
-two tiers of council, such as "Kent" or "Gloucestershire County Council", gives
-`choose` too, listing its districts. So does a name that is only part of a
-council's name, such as "Newcastle" or "Berkshire", listing those councils,
-because it may mean a wider area: no council is called Berkshire, and West
-Berkshire is one of the six councils in that county.
+council at a time. The City of London is found by its own name. Any other area
+of several councils in ONS's lookups gives `choose` too, listing its councils:
+a county with two tiers of council, such as "Kent" or "Gloucestershire County
+Council", a police force area, such as "Merseyside" or "Sussex", or a combined
+authority, such as "Greater Manchester" or "Liverpool City Region". The message
+says which of these the area is. Kent is a county and a police force area, so
+it lists the county's districts and Medway, which its police force also covers.
+A council's own name wins: "North Yorkshire" is the council, not the police
+force area that adds York.
+
+A name that is only part of a council's name, such as "Newcastle" or
+"Berkshire", gives `choose` too, listing those councils, because it may mean a
+wider area: no council is called Berkshire, and West Berkshire is one of the
+six councils in that county. When more than ten councils match, the first ten
+are listed and the message says how many matched. When the name is also part
+of a wider area's name, as "Midlands" is of East Midlands and West Midlands,
+the message names those areas, so the person can ask for one, whether or not
+any council matched.
 
 The deprivation index is read from a copy kept on this machine when there is
 one, and the source in the answer then says so. When you host the connector,

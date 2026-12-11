@@ -320,8 +320,8 @@ ONS_CODE_HISTORY = Source(
 ONS_LOCAL_AUTHORITY_LOOKUPS = Source(
     id="ons-local-authority-lookups",
     name=(
-        "Local authority to county, community safety partnership and police "
-        "force area lookups, with 2021 Census residents"
+        "Local authority to county, community safety partnership, police force "
+        "area and combined authority lookups, with 2021 Census residents"
     ),
     publisher="Office for National Statistics, Open Geography Portal and Nomis",
     url=GEOPORTAL,
@@ -330,7 +330,8 @@ ONS_LOCAL_AUTHORITY_LOOKUPS = Source(
     used_for=(
         "The county, community safety partnership and police force area each "
         "council is in, and how many of its residents live in each, to share "
-        "figures published for those areas among councils."
+        "figures published for those areas among councils. With the combined "
+        "authorities, they name the councils in a wider area."
     ),
 )
 

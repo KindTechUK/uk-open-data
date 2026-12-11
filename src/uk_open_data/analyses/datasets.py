@@ -421,8 +421,8 @@ DATASETS = (
     Dataset(
         ONS_LOCAL_AUTHORITY_LOOKUPS,
         "government-and-parliament",
-        f"{_TODAYS_COUNCILS}, with their counties, community safety partnerships "
-        "and police force areas",
+        f"{_TODAYS_COUNCILS}, with their counties, community safety "
+        "partnerships, police force areas and combined authorities",
         ENGLAND_AND_WALES,
         _NEED,
     ),

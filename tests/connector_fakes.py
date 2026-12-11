@@ -72,15 +72,25 @@ _AREAS = [
     ),
     ("E01000013", "West Berkshire 001A", "E06000037", "West Berkshire", 13, 10, 0),
 ]
-# A neighbourhood with no residents in each other council of London and each
-# district of Gloucestershire, so naming either lists all of its councils, as
-# the full index does.
+# A neighbourhood with no residents in each other council of London, of
+# Gloucestershire, Kent and Merseyside, of the Liverpool City Region, and each
+# English council with "North" in its name. So naming one lists all of its
+# councils, as the full index does.
+_WIDER = {
+    ("county", "Gloucestershire"),
+    ("police_force_area", "Kent"),
+    ("police_force_area", "Merseyside"),
+    ("combined_authority", "Liverpool City Region"),
+}
 _LISTED = {
-    code: name for code, name in local_authorities().items() if code.startswith("E09")
+    code: name
+    for code, name in local_authorities().items()
+    if code.startswith("E09") or (code[:1] == "E" and " North " in f" {name} ")
 } | {
     part.lad_code: part.lad_name
-    for part in local_authority_lookup("county")
-    if part.area_name == "Gloucestershire"
+    for kind, area in _WIDER
+    for part in local_authority_lookup(kind)
+    if part.area_name == area
 }
 _HELD = {lad_code for _, _, lad_code, *_ in _AREAS}
 _AREAS += [

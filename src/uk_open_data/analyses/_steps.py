@@ -9,8 +9,9 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from functools import cache
 from typing import Any
 
 import narwhals as nw
@@ -38,6 +39,7 @@ from uk_open_data.areas import (
     code_changes,
     current_code,
     local_authorities,
+    local_authority_lookup,
 )
 from uk_open_data.postcodes import (
     PostcodeTableError,
@@ -61,6 +63,8 @@ _WHOLE_AREAS = {
     **{name.casefold(): (letter,) for letter, name in NATIONS.items()},
     EVERYWHERE.casefold(): ENGLAND_AND_WALES,
 }
+# The names London goes by as a whole.
+LONDON = ("London", "Greater London")
 # Words that do not tell one council from another, such as "council" or "the".
 # "City of London" keeps its words, or "London" would find it. A name that ends
 # in "City", such as ONS's "Aberdeen City", loses it, as "Aberdeen City
@@ -167,6 +171,76 @@ def places_by_key(names: Mapping[str, str]) -> dict[str, str]:
         if today in names:
             by_key.setdefault(place_key(change.old_name), today)
     return by_key
+
+
+@dataclass(frozen=True)
+class WiderArea:
+    """An area of several local authorities, which a person may name.
+
+    Attributes:
+        name: The area's name, as ONS gives it.
+        kinds: What it is, such as ``"county"`` and ``"police_force_area"``
+            for Kent, in the order of :data:`WIDER_KINDS`.
+        councils: Its local authorities, code to name, in name order.
+    """
+
+    name: str
+    kinds: tuple[str, ...]
+    councils: Mapping[str, str]
+
+
+# The kinds of wider area, in the order they are named: London, then the areas
+# of ONS's lookups. A county with one tier of council is that council.
+WIDER_KINDS = ("region", "county", "police_force_area", "combined_authority")
+
+
+@cache
+def wider_areas() -> dict[str, WiderArea]:
+    """Areas of several local authorities, by the words that name them.
+
+    London, the counties, the police force areas and the combined authorities.
+    Areas named alike are one, with the councils of each, so Kent is the
+    county's districts and Medway, which its police force covers. A name that
+    is a council's stays that council's, so North Yorkshire is the council,
+    not the police force area that adds York.
+    """
+    areas: dict[tuple[str, str], dict[str, str]] = {}
+    for kind, area, code, name in _wider_parts():
+        areas.setdefault((kind, area), {})[code] = name
+    named = places_by_key(local_authorities())
+    merged: dict[str, tuple[str, list[str], dict[str, str]]] = {}
+    for (kind, area), councils in areas.items():
+        key = name_key(area)
+        # An area of one council is that council, as the City of London is.
+        if len(councils) == 1 or key in named:
+            continue
+        found, kinds, together = merged.setdefault(key, (area, [], {}))
+        if kind not in kinds:
+            kinds.append(kind)
+        together.update(councils)
+    return {
+        key: WiderArea(found, tuple(kinds), dict(sorted(councils.items(), key=_name)))
+        for key, (found, kinds, councils) in merged.items()
+    }
+
+
+def _wider_parts() -> Iterator[tuple[str, str, str, str]]:
+    """Each wider area's kind and name, with the code and name of a council in it.
+
+    London's councils are its 32 boroughs and the City of London, the only
+    council codes that begin E09.
+    """
+    for code, name in local_authorities().items():
+        if code.startswith("E09"):
+            yield from (("region", area, code, name) for area in LONDON)
+    for kind in WIDER_KINDS[1:]:
+        for part in local_authority_lookup(kind):
+            yield kind, part.area_name, part.lad_code, part.lad_name
+
+
+def _name(item: tuple[str, str]) -> str:
+    """A council's name, from its code and name, to put councils in name order."""
+    return item[1]
 
 
 def note_moved_codes(trail: Trail, moved: int, what: str) -> None:

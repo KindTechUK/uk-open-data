@@ -73,7 +73,11 @@ LOOKUPS = {
     "county": ("LAD{yy}_CTYUA{yy}_EW_LU", "CTYUA"),
     "community_safety_partnership": ("LAD{yy}_CSP{yy}_PFA{yy}_EW_LU", "CSP"),
     "police_force_area": ("LAD{yy}_CSP{yy}_PFA{yy}_EW_LU", "PFA"),
+    "combined_authority": ("LAD{yy}_CAUTH{yy}_EN_LU", "CAUTH"),
 }
+# Most English councils are in no combined authority, so that lookup holds only
+# those that are. Every other lookup holds every council of England and Wales.
+IN_SOME = frozenset({"combined_authority"})
 # The 2021 neighbourhoods each council holds. Their centres, and the outlines
 # of the partnerships, place the neighbourhoods of a council split between them.
 NEIGHBOURHOODS = "LSOA21_WD{yy}_LAD{yy}_EW_LU"
@@ -313,7 +317,7 @@ def _check_chains(changes: list[list[str]], councils: dict[str, str]) -> None:
 
 
 def build_lookups(services: list[str], councils: Mapping[str, str]) -> dict[str, Any]:
-    """Build the table of the county, partnership and force each council is in.
+    """Build the table of the county, partnership, force and combined authority.
 
     Reads ONS's newest lookups, which must hold today's councils of England
     and Wales. Each row is the part of a council in an area, with its
@@ -342,9 +346,10 @@ def build_lookups(services: list[str], councils: Mapping[str, str]) -> dict[str,
     return {
         "format": LOOKUPS_FORMAT,
         "note": (
-            f"Local authority to county, and to community safety partnership "
-            f"and police force area, lookups of 20{yy}, from the Office for "
-            "National Statistics, with usual residents from the 2021 Census "
+            f"Local authority to county, community safety partnership, police "
+            f"force area and combined authority lookups of 20{yy}, from the "
+            "Office for National Statistics, with usual residents from the "
+            "2021 Census "
             "(TS001), on Nomis. Contains public sector information licensed "
             "under the Open Government Licence v3.0."
         ),
@@ -430,18 +435,23 @@ def _check_councils(
 ) -> None:
     """Check that every lookup holds today's councils of England and Wales.
 
+    A combined authority lookup holds only some of today's English councils.
+
     Raises:
         ValueError: If one does not, as when ONS has new councils but no
             lookups for them yet.
     """
+    english = {code for code in wanted if code.startswith("E")}
     for kind, found in rows.items():
-        if {council for council, _, _ in found} != wanted:
-            msg = (
-                f"ONS's {kind} lookup of 20{yy} does not hold today's councils "
-                "of England and Wales. It may not have published one for the "
-                "newest councils yet."
-            )
-            raise ValueError(msg)
+        held = {council for council, _, _ in found}
+        if held == wanted or (kind in IN_SOME and held and held <= english):
+            continue
+        msg = (
+            f"ONS's {kind} lookup of 20{yy} does not hold today's councils "
+            "of England and Wales. It may not have published one for the "
+            "newest councils yet."
+        )
+        raise ValueError(msg)
 
 
 def _council_residents(wanted: set[str]) -> dict[str, int]:

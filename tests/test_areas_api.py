@@ -95,6 +95,30 @@ def test_each_council_is_in_one_county_and_one_force() -> None:
     ]
 
 
+def test_councils_are_looked_up_in_their_combined_authority() -> None:
+    parts = local_authority_lookup("combined_authority")
+    greater_manchester = sorted(
+        part.lad_code for part in parts if part.area_name == "Greater Manchester"
+    )
+
+    # Its ten metropolitan boroughs, as the old county had.
+    assert greater_manchester == [
+        "E08000001",
+        "E08000002",
+        "E08000003",
+        "E08000004",
+        "E08000005",
+        "E08000006",
+        "E08000007",
+        "E08000008",
+        "E08000009",
+        "E08000010",
+    ]
+    assert all(part.share_of_lad == 1 for part in parts)
+    # Most councils are in none, Lewisham among them.
+    assert "E09000023" not in {part.lad_code for part in parts}
+
+
 def test_buckinghamshire_has_four_partnerships_and_dorset_is_split() -> None:
     parts = local_authority_lookup("community_safety_partnership")
     buckinghamshire = [part for part in parts if part.lad_code == "E06000060"]
