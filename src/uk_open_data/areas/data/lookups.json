@@ -1,7 +1,7 @@
 {
  "format": "kindtech-area-lookups-1",
- "note": "Local authority to county, community safety partnership, police force area, combined authority and region lookups of 2026, except the region lookup of 2025, from the Office for National Statistics, with usual residents from the 2021 Census (TS001), on Nomis. Contains public sector information licensed under the Open Government Licence v3.0.",
- "edition": "Lookups of 2026, except the region lookup of 2025, with residents from the 2021 Census",
+ "note": "Local authority to county, community safety partnership, police force area, combined authority and region lookups of 2025, from the Office for National Statistics, with usual residents from the 2021 Census (TS001), on Nomis. Contains public sector information licensed under the Open Government Licence v3.0.",
+ "edition": "Lookups of 2025, with residents from the 2021 Census",
  "councils": {
   "E06000001": "Hartlepool",
   "E06000002": "Middlesbrough",

@@ -80,18 +80,12 @@ class Lookup(NamedTuple):
         nations: The letters of the nations whose councils it holds.
         every: Whether it holds every council of those nations, or only those
             in an area, as most English councils are in no combined authority.
-        names_only: Whether it is read only for the areas' names and councils.
-            Such a lookup is read at its own newest year, up to the others'.
-            The others share figures among councils, so are read at the newest
-            year they have in common with the neighbourhoods that split a
-            council.
     """
 
     service: str
     letters: str
     nations: tuple[str, ...] = ENGLAND_AND_WALES
     every: bool = True
-    names_only: bool = False
 
 
 LOOKUPS = {
@@ -99,9 +93,9 @@ LOOKUPS = {
     "community_safety_partnership": Lookup("LAD{yy}_CSP{yy}_PFA{yy}_EW_LU", "CSP"),
     "police_force_area": Lookup("LAD{yy}_CSP{yy}_PFA{yy}_EW_LU", "PFA"),
     "combined_authority": Lookup(
-        "LAD{yy}_CAUTH{yy}_EN_LU", "CAUTH", ("E",), every=False, names_only=True
+        "LAD{yy}_CAUTH{yy}_EN_LU", "CAUTH", ("E",), every=False
     ),
-    "region": Lookup("LAD{yy}_RGN{yy}_EN_LU", "RGN", ("E",), names_only=True),
+    "region": Lookup("LAD{yy}_RGN{yy}_EN_LU", "RGN", ("E",)),
 }
 # The 2021 neighbourhoods each council holds. Their centres, and the outlines
 # of the partnerships, place the neighbourhoods of a council split between them.
@@ -358,35 +352,26 @@ def build_lookups(services: list[str], councils: Mapping[str, str]) -> dict[str,
         ValueError: If a source cannot be read, or a lookup does not hold
             today's councils of England and Wales.
     """
-    years, rows = _newest_lookups(services)
+    yy, rows = _newest_lookups(services)
     wanted = {
         code: name
         for code, name in councils.items()
         if code.startswith(ENGLAND_AND_WALES)
     }
-    _check_councils(rows, set(wanted), years)
+    _check_councils(rows, set(wanted), yy)
     residents = _council_residents(set(wanted))
     split = _split_councils(rows["community_safety_partnership"])
-    yy = years["community_safety_partnership"]
     parts = _split_residents(services, yy, split, residents)
-    # Lookups read only for names may be older, as ONS may not yet have
-    # published that year's.
-    older = [
-        f"the {kind.replace('_', ' ')} lookup of 20{year}"
-        for kind, year in years.items()
-        if year != yy
-    ]
-    when = f"of 20{yy}" + (f", except {' and '.join(older)}" if older else "")
     return {
         "format": LOOKUPS_FORMAT,
         "note": (
             "Local authority to county, community safety partnership, police "
-            f"force area, combined authority and region lookups {when}, from "
+            f"force area, combined authority and region lookups of 20{yy}, from "
             "the Office for National Statistics, with usual residents from the "
             "2021 Census (TS001), on Nomis. Contains public sector information "
             "licensed under the Open Government Licence v3.0."
         ),
-        "edition": f"Lookups {when}, with residents from the 2021 Census",
+        "edition": f"Lookups of 20{yy}, with residents from the 2021 Census",
         "councils": dict(sorted(wanted.items())),
         "lookups": {kind: _lookup(rows[kind], residents, parts) for kind in AREA_KINDS},
     }
@@ -405,44 +390,25 @@ def newest_lookups() -> dict[str, set[tuple[str, str, str]]]:
 
 def _newest_lookups(
     services: list[str],
-) -> tuple[dict[str, int], dict[str, list[tuple[str, str, str]]]]:
-    """The year of each kind's newest lookup, as two digits, and its rows."""
-    years = _lookup_years(services)
-    rows = {kind: _lookup_rows(services, kind, years[kind]) for kind in AREA_KINDS}
-    return years, rows
+) -> tuple[int, dict[str, list[tuple[str, str, str]]]]:
+    """The year of ONS's newest lookups, as two digits, and each kind's rows."""
+    yy = _lookup_year(services)
+    return yy, {kind: _lookup_rows(services, kind, yy) for kind in AREA_KINDS}
 
 
-def _lookup_years(services: list[str]) -> dict[str, int]:
-    """The year, as two digits, to read each kind's lookup at.
-
-    The lookups that share figures are read at the newest year ONS has all of
-    them and the neighbourhoods for. A lookup read only for names is read at
-    its newest year up to that one, as a newer one may hold council codes that
-    are not yet today's.
+def _lookup_year(services: list[str]) -> int:
+    """The newest year, as two digits, that ONS has every lookup the table needs.
 
     Raises:
-        ValueError: If there is no such year.
+        ValueError: If there is no year with all of them.
     """
-    needed = {
-        *(lookup.service for lookup in LOOKUPS.values() if not lookup.names_only),
-        NEIGHBOURHOODS,
-    }
-    common = set.intersection(
-        *({yy for yy, _, _ in _versions(services, name)} for name in needed)
-    )
+    needed = {*(lookup.service for lookup in LOOKUPS.values()), NEIGHBOURHOODS}
+    years = [{yy for yy, _, _ in _versions(services, name)} for name in needed]
+    common = set.intersection(*years)
     if not common:
         msg = f"ONS lists no year with every one of {', '.join(sorted(needed))}."
         raise ValueError(msg)
-    shared = max(common)
-    years = {}
-    for kind in AREA_KINDS:
-        lookup = LOOKUPS[kind]
-        found = [yy for yy, _, _ in _versions(services, lookup.service) if yy <= shared]
-        if not found:
-            msg = f"ONS lists no {lookup.service} lookup of 20{shared} or before."
-            raise ValueError(msg)
-        years[kind] = max(found) if lookup.names_only else shared
-    return years
+    return max(common)
 
 
 def _versions(services: list[str], name: str) -> list[tuple[int, int, str]]:
@@ -484,9 +450,7 @@ def _lookup_rows(services: list[str], kind: str, yy: int) -> list[tuple[str, str
 
 
 def _check_councils(
-    rows: Mapping[str, list[tuple[str, str, str]]],
-    wanted: set[str],
-    years: Mapping[str, int],
+    rows: Mapping[str, list[tuple[str, str, str]]], wanted: set[str], yy: int
 ) -> None:
     """Check that every lookup holds today's councils of the nations it covers.
 
@@ -504,7 +468,7 @@ def _check_councils(
         if held == covered or (not lookup.every and held and held <= covered):
             continue
         msg = (
-            f"ONS's {kind} lookup of 20{years[kind]} does not hold today's "
+            f"ONS's {kind} lookup of 20{yy} does not hold today's "
             f"councils of {nations_label(lookup.nations)}. It may not have "
             "published one for the newest councils yet."
         )
