@@ -124,7 +124,7 @@ POSTCODES_IO = Source(
 def installed_postcode_lookup() -> Source:
     """Describe the ONS postcode lookup the table on this machine was built from.
 
-    ONS has renamed the lookup, so the title is the one the table recorded.
+    ONS has renamed the lookup, so the title is the one its edition had.
 
     Raises:
         PostcodeTableError: If no postcode table is installed.

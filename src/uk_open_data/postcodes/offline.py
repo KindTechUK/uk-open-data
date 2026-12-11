@@ -180,11 +180,16 @@ def district_to_local_authorities(district: str) -> list[str]:
 def postcode_table_info() -> dict[str, Any]:
     """Describe the installed table: edition, source, credits and size.
 
+    The source is the title ONS published the table's edition under. The
+    published November 2026 table was built before that title was known, so its
+    own header gives the earlier one.
+
     Raises:
         PostcodeTableError: If no postcode table is installed.
     """
     table = _open_table()
-    return {key: value for key, value in table.header.items() if key != "areas"}
+    info = {key: value for key, value in table.header.items() if key != "areas"}
+    return {**info, "source": _source_name(str(info["edition"]))}
 
 
 class _Table:

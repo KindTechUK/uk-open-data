@@ -311,6 +311,29 @@ def test_analysis_cites_the_lookup_the_installed_table_was_built_from(tmp_path):
     assert (lookup.name, lookup.edition) == (old_title, "May 2026")
 
 
+def test_analysis_cites_the_title_its_edition_was_published_under(
+    tmp_path, monkeypatch
+):
+    # The published November 2026 table was built before the package knew the
+    # new title, so its header still gives the old one.
+    old_title = "Postcode to OA (2021) to LSOA to MSOA to LAD Best Fit Lookup in the UK"
+    new_title = (
+        "Postcode to 2021 Census Output Area to Lower Layer Super Output Area to "
+        "Middle Layer Super Output Area to Local Authority District Lookup in the UK"
+    )
+    source = tmp_path / "lookup.csv"
+    source.write_text(_source_text(), encoding="utf-8")
+    with monkeypatch.context() as earlier_release:
+        earlier_release.setattr("uk_open_data.postcodes.offline.SOURCE_NAME", old_title)
+        build_postcode_table(source, tmp_path / "november.gz", "November 2026")
+    install_postcode_table(tmp_path / "november.gz")
+
+    result, _ = _run()
+
+    lookup = result.sources[0]
+    assert (lookup.name, lookup.edition) == (new_title, "November 2026")
+
+
 def test_analysis_goes_online_when_no_table_is_installed():
     result, online = _run()
     online.assert_called_once()
