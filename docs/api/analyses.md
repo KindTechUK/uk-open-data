@@ -274,7 +274,10 @@ svg = render_map(result, boundaries=boundaries)
 Portal. Only the public area codes of the area you serve, and of the local
 authorities near it, are sent. To draw without the network, pass `boundaries=`
 a GeoJSON FeatureCollection you already have; `load_map_boundaries(result)`
-fetches one you can save and reuse.
+fetches one you can save and reuse. An outline that does not come leaves a
+hole. When none comes because the portal refused every request, as it does
+when its outlines have moved, both let out the `requests.RequestException`,
+since asking again would be refused the same way.
 
 `load_map_boundaries` fetches the places around the map as well, and lists
 under `"focus"` the local authorities that hold a map's neighbourhoods. A map

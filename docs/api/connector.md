@@ -136,8 +136,9 @@ A postcode district is looked up in the
 not sent anywhere. Without a table it is sent to postcodes.io. Either way the
 answer says which happened under `privacy`. When you host the connector,
 install the table when the image is built (`uk-open-data postcodes download`),
-so a district stays on your server. A table that cannot be read gives the
-status `unavailable`, and the message says it is a fault on the server.
+so a district stays on your server. A file there that is not a postcode table
+gives the status `unavailable`, and the message says it is a fault on the
+server.
 
 ### `run_analysis_on_counts`
 

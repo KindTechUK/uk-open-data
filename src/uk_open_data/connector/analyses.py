@@ -196,8 +196,9 @@ def run_analysis_on_counts(
         many and ``choices`` what the person can do), ``input_problem``
         (``problems`` lists what to fix), ``needs_rows`` (the analysis takes no
         totals, so it cannot run here), ``unknown_analysis`` or ``unavailable``
-        (a data source the analysis needs could not be reached, or does not
-        hold the figures). When ok,
+        (a data source the analysis needs could not be reached, turned the
+        request away or does not hold the figures: the message says whether
+        asking again could help). When ok,
         ``result`` is the analysis result as plain JSON types without the rows of
         detail tables, and ``rows_left_out`` names those tables and says why.
         It never repeats a

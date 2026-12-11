@@ -62,8 +62,8 @@ MAP_NOT_DRAWN = (
 )
 MAP_REFUSED = (
     "The map was not drawn, because the ONS Open Geography Portal turned the "
-    "request for the outlines of its areas away. The report is complete without "
-    "it. Asking again will not help."
+    "request for the outlines of its areas away, or could not be reached "
+    "safely. The report is complete without it. Asking again will not help."
 )
 # Said before the outlines are asked for, so a wait is not a blank screen.
 MAP_BEING_FETCHED = (

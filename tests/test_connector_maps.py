@@ -109,8 +109,8 @@ class TestThePicture:
         assert picture_for(result) == (
             None,
             "No map was drawn, because the service that holds the outlines of "
-            "the areas turned the request away, so asking again will not draw "
-            "it. The figures are not affected.",
+            "the areas turned the request away, or could not be reached safely, "
+            "so asking again will not draw it. The figures are not affected.",
         )
 
     def test_outlines_that_match_no_area_are_treated_the_same(self) -> None:

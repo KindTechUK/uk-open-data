@@ -55,8 +55,8 @@ NO_OUTLINES = (
 # offered.
 OUTLINES_REFUSED = (
     "No map was drawn, because the service that holds the outlines of the "
-    "areas turned the request away, so asking again will not draw it. The "
-    "figures are not affected."
+    "areas turned the request away, or could not be reached safely, so asking "
+    "again will not draw it. The figures are not affected."
 )
 TOO_SLOW = (
     "No map was drawn, because the outlines of the areas were slow to arrive "

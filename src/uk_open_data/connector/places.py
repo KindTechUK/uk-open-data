@@ -205,8 +205,10 @@ def describe_place(place: str) -> dict[str, Any]:
         Berkshire; ``matches`` lists them), ``not_found``,
         ``not_covered`` (outside England and Wales), ``not_accepted`` (a full
         postcode or a street address, which is never looked up or repeated) or
-        ``unavailable`` (a data source could not be reached, or does not hold
-        the figures). When found it carries ``place``, ``figures``, ``tables``,
+        ``unavailable`` (a data source could not be reached, turned the request
+        away or does not hold the figures, or a table kept on the server could
+        not be read: the message says whether asking again could help). When
+        found it carries ``place``, ``figures``, ``tables``,
         ``caveats``, ``warnings``, ``sources`` and ``privacy``, in the same
         shapes an analysis result uses.
     """

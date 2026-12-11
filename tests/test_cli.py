@@ -498,7 +498,8 @@ def test_a_map_whose_service_has_gone_says_asking_again_will_not_help(
     assert shown.err == (
         f"{MAP_BEING_FETCHED}\nThe map was not drawn, because the ONS Open "
         "Geography Portal turned the request for the outlines of its areas "
-        "away. The report is complete without it. Asking again will not help.\n"
+        "away, or could not be reached safely. The report is complete without "
+        "it. Asking again will not help.\n"
     )
     assert not picture.exists()
 
