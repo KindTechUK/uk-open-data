@@ -460,7 +460,7 @@ def catchment_entries(wanted: Any, wholes: str) -> list[str]:
     ):
         msg = (
             f"{said('catchment')} must be a local authority name or code, a "
-            f"list of them, or {wholes}."
+            f"wider area's name such as Kent, a list of them, or {wholes}."
         )
         raise AnalysisInputError(msg, option="catchment")
     return [item.strip() for item in items]
@@ -559,11 +559,12 @@ def _not_found(
         places: The places the figures list, in the plural, such as "local
             authorities in the need figures".
     """
+    councils = places_by_key(local_authorities())
     outside: dict[str, dict[int, str]] = {"council": {}, "area": {}}
     left_out: dict[str, list[int]] = {"council": [], "area": []}
     misspelt: list[int] = []
     for position in unknown:
-        known = _kind_and_nation(keys[position - 1])
+        known = _kind_and_nation(keys[position - 1], councils)
         if known is None:
             misspelt.append(position)
             continue
@@ -593,13 +594,17 @@ def _not_found(
     return " ".join(said_wrong)
 
 
-def _kind_and_nation(key: str) -> tuple[str, str] | None:
+def _kind_and_nation(key: str, councils: Mapping[str, str]) -> tuple[str, str] | None:
     """Whether an entry is a council or a wider area, and its nation's letter.
 
     None if it is neither, as when it is spelt wrong. A wider area lies in one
     nation, so its first council's says which.
+
+    Args:
+        key: The entry, as it is matched.
+        councils: Every council in the UK, by the keys that find it.
     """
-    council = places_by_key(local_authorities()).get(key)
+    council = councils.get(key)
     if council is not None:
         return "council", council[:1]
     area = wider_areas().get(key)
