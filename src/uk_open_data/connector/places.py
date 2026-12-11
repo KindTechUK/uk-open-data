@@ -260,10 +260,14 @@ def _describe(text: str) -> dict[str, Any]:
     area = _WIDER_AREAS.get(name_key(text))
     if area is not None:
         return _choose_in_area(area)
-    # No council has this name, so it may mean a wider area, such as Berkshire.
     codes = _by_part_of_name(text, "E")
     if _names_part_of(text, _WELSH_KEYS):
         codes += _by_part_of_name(text, "W")
+    # A copy of the index kept on this machine may name a council unlike ONS.
+    in_full = [code for code in codes if _nation(code[:1]).keys[code] == name_key(text)]
+    if in_full:
+        return _describe_authorities(in_full, "name")
+    # Only part of a council's name, so it may mean a wider area, as Berkshire.
     if codes:
         return _choose_from(codes, PART_OF_A_NAME)
     if _names_part_of(text, _UNCOVERED_KEYS):
@@ -622,10 +626,7 @@ def _by_authority_code(code: str) -> list[str]:
 
 
 def _by_part_of_name(text: str, nation: str) -> list[str]:
-    """Codes of a nation's local authorities whose name holds ``text``'s words.
-
-    A council named in full is found before this, by its name.
-    """
+    """Codes of a nation's local authorities whose name holds ``text``'s words."""
     wanted = name_key(text)
     if not wanted:
         return []

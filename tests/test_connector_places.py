@@ -173,6 +173,33 @@ def test_a_name_only_part_of_a_councils_asks_which_is_meant() -> None:
     assert "figures" not in answer
 
 
+def test_a_council_is_found_by_the_full_name_its_index_gives(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A copy of the index kept on this machine may name a council unlike ONS.
+
+    "City and County of Bristol" is not a name ONS lists, so only the index
+    knows it as Bristol's.
+    """
+    index = fakes.england_frame()
+    index.loc[index["lad_code"] == "E06000023", "lad_name"] = (
+        "City and County of Bristol"
+    )
+    monkeypatch.setattr(
+        _deprivation,
+        "load_imd",
+        lambda nation="UK", year=None: (
+            fakes.wales_frame() if nation == "Wales" else index
+        ),
+    )
+    places.clear_cache()
+
+    answer = describe_place("City and County of Bristol")
+
+    assert answer["status"] == "found"
+    assert answer["place"]["code"] == "E06000023"
+
+
 def test_unknown_name_is_not_found_and_not_repeated() -> None:
     answer = describe_place("Atlantis-on-Sea")
 
