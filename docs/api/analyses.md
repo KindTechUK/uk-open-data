@@ -155,8 +155,9 @@ When a public data source the analysis needs cannot be reached, the
 `requests.RequestException` is let out. Its text holds the whole web address
 that was asked for, which can hold a postcode, so show a message of your own
 rather than the text. The command line names the site alone, and says
-whether the source could not be reached, answered with an error, or answered
-that it does not hold what was asked for, which asking again will not change.
+whether the source could not be reached, answered with an error, turned the
+request away, or answered that it does not hold what was asked for. Only the
+first two may change if you ask again.
 A source of need figures that answers that its page or file is not there, as
 when a publisher moves its tables, is different: asking again will not help,
 so the analysis raises an `AnalysisInputError` about `need` that says where
@@ -274,7 +275,10 @@ svg = render_map(result, boundaries=boundaries)
 Portal. Only the public area codes of the area you serve, and of the local
 authorities near it, are sent. To draw without the network, pass `boundaries=`
 a GeoJSON FeatureCollection you already have; `load_map_boundaries(result)`
-fetches one you can save and reuse.
+fetches one you can save and reuse. An outline that does not come leaves a
+hole. When none comes because the portal refused every request, as it does
+when its outlines have moved, both let out the `requests.RequestException`,
+since asking again would be refused the same way.
 
 `load_map_boundaries` fetches the places around the map as well, and lists
 under `"focus"` the local authorities that hold a map's neighbourhoods. A map

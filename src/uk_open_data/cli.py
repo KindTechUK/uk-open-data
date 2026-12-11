@@ -60,6 +60,11 @@ MAP_NOT_DRAWN = (
     "fetched from the ONS Open Geography Portal. The report is complete "
     "without it. Check the connection and try again."
 )
+MAP_REFUSED = (
+    "The map was not drawn, because the ONS Open Geography Portal turned the "
+    "request for the outlines of its areas away, or could not be reached "
+    "safely. The report is complete without it. Asking again will not help."
+)
 # Said before the outlines are asked for, so a wait is not a blank screen.
 MAP_BEING_FETCHED = (
     "Fetching the outlines for the map from the ONS Open Geography Portal. "
@@ -85,8 +90,8 @@ CONNECTOR = "connector"
 class _MapNotDrawnError(Exception):
     """An analysis ran, but the outlines for its map could not be fetched."""
 
-    def __init__(self, report: str) -> None:
-        super().__init__(MAP_NOT_DRAWN)
+    def __init__(self, report: str, why: str) -> None:
+        super().__init__(why)
         self.report = report
 
 
@@ -104,7 +109,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         text = args.handler(args)
     except _MapNotDrawnError as error:
         _emit(error.report, getattr(args, "output", None))
-        sys.stderr.write(MAP_NOT_DRAWN + "\n")
+        sys.stderr.write(f"{error}\n")
         return EXIT_MAP_NOT_DRAWN
     except AnalysisInputError as error:
         return _fail("\n".join([*error.problems, *_how_to_set(error)]))
@@ -117,7 +122,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except requests.RequestException as error:
         problem = _source_problem(error)
         # Fetching again, to keep the figures, would get the same answer.
-        advice = None if _http.gone(error) else getattr(args, "network_advice", None)
+        advice = None if _http.lasting(error) else getattr(args, "network_advice", None)
         return _fail(f"{problem} {advice}" if advice else problem)
     except (OSError, ValueError) as error:
         return _fail(str(error))
@@ -287,19 +292,21 @@ def _handle_run(args: argparse.Namespace) -> str:
         for name, value in (_split_pair(pair, "--option") for pair in args.option)
     }
     result = run_analysis(args.analysis_id, rows, columns=columns, options=options)
-    drawn = args.map is None or _write_map(result, args.map_layer, args.map)
+    not_drawn = None
+    if args.map is not None:
+        not_drawn = _write_map(result, args.map_layer, args.map)
     record_run(result.analysis_id, result.input_mode, "cli")
     if args.json:
         text = _to_json(result.to_dict(include_detail=not args.summary))
     else:
         text = _report_text(info, result)
-    if not drawn:
-        raise _MapNotDrawnError(text)
+    if not_drawn is not None:
+        raise _MapNotDrawnError(text, not_drawn)
     return text
 
 
-def _write_map(result: AnalysisResult, layer: str | None, path: Path) -> bool:
-    """Draw a result's map into a file, and say whether it was drawn.
+def _write_map(result: AnalysisResult, layer: str | None, path: Path) -> str | None:
+    """Draw a result's map into a file, or say why it was not drawn.
 
     The service that holds the outlines logs its own errors, which carry its
     web address. They are kept off the screen here, and the caller says what
@@ -307,6 +314,9 @@ def _write_map(result: AnalysisResult, layer: str | None, path: Path) -> bool:
 
     Fetching can be slow, so the command says first that it is fetching. That
     goes to standard error, which leaves the report as it is.
+
+    Returns:
+        None when the map was drawn, or the sentence that says why not.
 
     Raises:
         ValueError: If the result has no map, or its map has no layer called
@@ -325,19 +335,19 @@ def _write_map(result: AnalysisResult, layer: str | None, path: Path) -> bool:
     outlines_log.addHandler(quiet)
     try:
         boundaries = load_map_boundaries(result)
-    except requests.RequestException:
-        return False
+    except requests.RequestException as error:
+        return MAP_REFUSED if _http.lasting(error) else MAP_NOT_DRAWN
     finally:
         outlines_log.removeHandler(quiet)
     if not boundaries["features"]:
-        return False
+        return MAP_NOT_DRAWN
     try:
         svg = render_map(result, layer=layer, boundaries=boundaries)
     except ValueError:
         # No outline that came matches an area in the result.
-        return False
+        return MAP_NOT_DRAWN
     path.write_text(svg + "\n", encoding="utf-8")
-    return True
+    return None
 
 
 def _handle_postcodes_download(args: argparse.Namespace) -> str:
@@ -468,16 +478,26 @@ def _source_problem(error: requests.RequestException) -> str:
     site = urlsplit(address).hostname if address else None
     where = f" ({site})" if site else ""
     if response is None:
+        if _http.lasting(error):
+            return (
+                "A data source this command needs could not be reached safely"
+                f"{where}, because of a certificate. Asking again will not help "
+                "until the connection's settings change."
+            )
         return (
             f"A data source this command needs could not be reached{where}. Check "
             "the connection and try again."
         )
-    if _http.gone(error):
+    if _http.lasting(error):
+        answered, moved = (
+            ("answered that it does not hold what was asked for", "moved")
+            if _http.gone(error)
+            else ("turned the request away", "changed")
+        )
         return (
-            "A data source this command needs answered that it does not hold "
-            f"what was asked for{where}, status {response.status_code}. Asking "
-            "again will not help: check any table named in the options. If none "
-            "was, the source may have moved."
+            f"A data source this command needs {answered}{where}, status "
+            f"{response.status_code}. Asking again will not help: check any "
+            f"table named in the options. If none was, the source may have {moved}."
         )
     return (
         f"A data source this command needs answered with an error{where}, "

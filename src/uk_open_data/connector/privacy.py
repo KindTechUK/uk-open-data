@@ -52,14 +52,41 @@ def ensure_totals_only(
     return payload
 
 
-def log_failed_source(logger: logging.Logger, error: Exception) -> None:
-    """Log on ``logger`` that a data source failed, by error kind and any status.
+def source_failure(
+    logger: logging.Logger, error: Exception, source: str = "A data source"
+) -> str:
+    """Log that a data source failed, and say whether asking again could help.
 
-    The error's own text can hold the address asked for, so it is never logged.
+    The log line gives the error's kind and any status. The error's own text
+    can hold the address asked for, so it is never logged.
+
+    Args:
+        logger: Where to log.
+        error: The source's failure.
+        source: What the sentence calls the source, such as "A data source
+            this analysis needs".
+
+    Returns:
+        A sentence for the person, which says to try again only when that
+        could help.
     """
     status = _http.status(error)
     answered = f", status {status}" if status else ""
     logger.warning("A data source failed: %s%s", type(error).__name__, answered)
+    # A source that does not hold the figures would refuse them again too, so
+    # it is told apart first.
+    if _http.gone(error):
+        return (
+            f"{source} answered that it does not hold the figures asked for. "
+            "Asking again will not help: the source may have moved."
+        )
+    if _http.lasting(error):
+        return (
+            f"{source} turned the request away, or could not be reached safely. "
+            "Asking again will not help: this is a fault on the server or the "
+            "source, not in what you asked."
+        )
+    return f"{source} could not be reached just now. Try again in a minute."
 
 
 def looks_like_postcode(value: object) -> bool:

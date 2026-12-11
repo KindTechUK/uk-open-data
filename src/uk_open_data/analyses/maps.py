@@ -24,7 +24,7 @@ from typing import Any
 
 import requests
 
-from uk_open_data import _caches
+from uk_open_data import _caches, _http
 from uk_open_data._mapping import geo_code_field
 from uk_open_data.analyses._model import AnalysisResult, MapLayer, MapSpec, Source
 from uk_open_data.analyses.sources import OUTLINES_MONTH
@@ -216,18 +216,25 @@ def load_map_boundaries(result: AnalysisResult, fine: bool = True) -> dict[str, 
 
     Raises:
         ValueError: If the result has no map.
+        requests.RequestException: If no outline of the areas came, and the
+            service refused every request, as it would again.
     """
     spec = _map_of(result)
     table = result.table(spec.table)
     codes = [str(row[spec.code_column]) for row in table.rows]
     few = len(codes) <= _FINE_UP_TO.get(spec.geography_type, 0)
     detail = _DETAIL_M[spec.geography_type] if fine and few else None
-    features = _outlines(spec.geography_type, spec.geography_year, codes, detail)
+    year = spec.geography_year
+    features, failed = _outlines(spec.geography_type, year, codes, detail)
     if detail is not None:
         # A rough outline is better than a hole in the map, or no map.
         left = _without_outline(features, codes)
-        features += _outlines(spec.geography_type, spec.geography_year, left, None)
+        rough, rough_failed = _outlines(spec.geography_type, year, left, None)
+        features += rough
+        failed += rough_failed
         detail = None if len(left) == len(codes) else detail
+    if not features and _refused(failed):
+        raise failed[0]
     focus = _focus(result, spec)
     around, fine_around = _surroundings(features, set(codes), focus, detail is not None)
     return {
@@ -242,16 +249,27 @@ def load_map_boundaries(result: AnalysisResult, fine: bool = True) -> dict[str, 
 
 def _outlines(
     geography_type: str, year: int, codes: list[str], detail: int | None
-) -> list[dict[str, Any]]:
+) -> tuple[list[dict[str, Any]], list[requests.RequestException]]:
     """Fetch outlines by code, and ask once more for any that did not come.
 
     The service is asked for a batch of codes at a time, and a batch it could
     not fetch gives nothing.
+
+    Returns:
+        The outlines that came, and the error of each request that failed.
     """
     field = geo_code_field(geography_type, year)
-    features = _batches(geography_type, year, field, codes, detail)
+    features, failed = _batches(geography_type, year, field, codes, detail)
+    if _refused(failed):
+        return features, failed
     left = _without_outline(features, codes)
-    return features + _batches(geography_type, year, field, left, detail)
+    more, failed_again = _batches(geography_type, year, field, left, detail)
+    return features + more, failed + failed_again
+
+
+def _refused(failed: list[requests.RequestException]) -> bool:
+    """Whether requests failed, each as it would again, so asking is no use."""
+    return bool(failed) and all(_http.lasting(error) for error in failed)
 
 
 def _without_outline(features: list[dict[str, Any]], codes: list[str]) -> list[str]:
@@ -262,15 +280,19 @@ def _without_outline(features: list[dict[str, Any]], codes: list[str]) -> list[s
 
 def _batches(
     geography_type: str, year: int, field: str, codes: list[str], detail: int | None
-) -> list[dict[str, Any]]:
+) -> tuple[list[dict[str, Any]], list[requests.RequestException]]:
     """Ask the boundary service for outlines, a batch of codes at a time.
 
     With a detail in metres the full outlines are asked for, with anything
     finer than that left out. Without one, the 200 metre outlines are.
+
+    Returns:
+        The outlines that came, and the error of each batch that did not.
     """
     size = BOUNDARY_BATCH_SIZE if detail is None else _FINE_BATCH[geography_type]
     layer = BOUNDARY_TYPE if detail is None else _FINE_TYPE[geography_type]
     features: list[dict[str, Any]] = []
+    failed: list[requests.RequestException] = []
     for start in range(0, len(codes), size):
         filters: dict[str, Any] = {field: codes[start : start + size]}
         try:
@@ -283,11 +305,12 @@ def _batches(
                 simplify_m=detail,
                 **filters,
             )
-        except requests.RequestException:
+        except requests.RequestException as error:
             # A batch that does not come is asked for again, or drawn coarser.
+            failed.append(error)
             continue
         features.extend(geojson.get("features", []))
-    return features
+    return features, failed
 
 
 def _focus(result: AnalysisResult, spec: MapSpec) -> list[str]:
@@ -356,7 +379,8 @@ def _surroundings(
 
 def _fine_authorities(codes: list[str]) -> dict[str, dict[str, Any]]:
     """Fetch the fine outlines of some local authorities, by code."""
-    fetched = _outlines(AROUND_TYPE, CODES_YEAR, codes, _DETAIL_M[AROUND_TYPE])
+    # One that does not come keeps its 200 metre outline.
+    fetched, _ = _outlines(AROUND_TYPE, CODES_YEAR, codes, _DETAIL_M[AROUND_TYPE])
     return {
         _property(feature.get("properties") or {}, "CD"): feature for feature in fetched
     }
@@ -475,6 +499,8 @@ def render_map(
     Raises:
         ValueError: If the result has no map, the layer id is unknown, or no
             boundary matches an area in the result.
+        requests.RequestException: If the outlines are fetched and the service
+            refused every request for them, as it would again.
     """
     spec = _map_of(result)
     chosen = _layer_of(spec, layer)

@@ -861,3 +861,55 @@ def test_a_source_that_does_not_hold_the_figures_is_not_asked_again(
         ),
     }
     assert "example.invalid" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        fakes.refused(403),
+        fakes.refused(400),
+        requests.exceptions.SSLError("https://example.invalid"),
+    ],
+)
+def test_a_failure_that_will_happen_again_is_not_asked_again(
+    error: Exception, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A source that turns the request away does so next time too (#249)."""
+
+    def refuse(*args: object, **kwargs: object) -> None:
+        raise error
+
+    monkeypatch.setattr(who_we_miss, "load_ons", refuse)
+
+    answer = run_analysis_on_counts("who-we-miss", GROUP_COUNTS, options=CATCHMENT)
+
+    assert answer == {
+        "status": "unavailable",
+        "message": (
+            "A data source this analysis needs turned the request away, or could "
+            "not be reached safely. Asking again will not help: this is a fault "
+            "on the server or the source, not in what you asked."
+        ),
+    }
+    assert "example.invalid" not in caplog.text
+
+
+def test_a_proxy_that_cannot_be_reached_may_be_asked_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A proxy that fails may only be down for a moment."""
+
+    def refuse(*args: object, **kwargs: object) -> None:
+        raise requests.exceptions.ProxyError("https://example.invalid")
+
+    monkeypatch.setattr(who_we_miss, "load_ons", refuse)
+
+    answer = run_analysis_on_counts("who-we-miss", GROUP_COUNTS, options=CATCHMENT)
+
+    assert answer == {
+        "status": "unavailable",
+        "message": (
+            "A data source this analysis needs could not be reached just now. "
+            "Try again in a minute."
+        ),
+    }

@@ -267,6 +267,7 @@ def test_an_unreachable_source_is_reported_without_its_address(counts_file, caps
     with mock.patch("uk_open_data.cli.run_analysis", side_effect=error):
         assert main(_run_args(counts_file)) == EXIT_INPUT_ERROR
     err = capsys.readouterr().err
+    # A proxy that cannot be reached may be down for a moment only.
     assert err.startswith(
         "A data source this command needs could not be reached (api.postcodes.io)."
     )
@@ -329,6 +330,54 @@ def test_a_source_that_does_not_hold_what_was_asked_for_is_not_asked_again(
         "check any table named in the options. If none was, the source may "
         "have moved.\n"
     )
+
+
+def _turned_away() -> requests.HTTPError:
+    """Nomis refusing a request, as status 403."""
+    address = "https://www.nomisweb.co.uk/api/v01/dataset/NM_1_1.data.csv?secret=1"
+    response = requests.Response()
+    response.status_code = 403
+    response.url = address
+    response.request = requests.Request("GET", address).prepare()
+    return requests.HTTPError(
+        f"403 Client Error: Forbidden for url: {address}", response=response
+    )
+
+
+def _refused_safely() -> requests.exceptions.SSLError:
+    """Nomis's certificate refused on the way."""
+    address = "https://www.nomisweb.co.uk/api/v01/dataset/NM_1_1.data.csv?secret=1"
+    return requests.exceptions.SSLError(
+        f"certificate verify failed for {address}",
+        request=requests.Request("GET", address).prepare(),
+    )
+
+
+@pytest.mark.parametrize(
+    ("error", "said"),
+    [
+        (
+            _turned_away(),
+            "A data source this command needs turned the request away "
+            "(www.nomisweb.co.uk), status 403. Asking again will not help: check "
+            "any table named in the options. If none was, the source may have "
+            "changed.\n",
+        ),
+        (
+            _refused_safely(),
+            "A data source this command needs could not be reached safely "
+            "(www.nomisweb.co.uk), because of a certificate. Asking again will "
+            "not help until the connection's settings change.\n",
+        ),
+    ],
+)
+def test_a_source_that_turns_the_request_away_is_not_asked_again(
+    error, said, counts_file, capsys
+):
+    """Nothing says to try again, or to keep the figures while online (#249)."""
+    with mock.patch("uk_open_data.cli.run_analysis", side_effect=error):
+        assert main(_run_args(counts_file)) == EXIT_INPUT_ERROR
+    assert capsys.readouterr().err == said
 
 
 def test_missing_file_is_reported(capsys):
@@ -425,6 +474,26 @@ def test_map_error_from_the_service_is_not_shown(index, counts_file, tmp_path, c
     assert shown.err == f"{MAP_BEING_FETCHED}\n{MAP_NOT_DRAWN}\n"
     assert "arcgis" not in shown.err
     assert "E01000001" not in shown.err
+
+
+def test_a_map_whose_service_has_gone_says_asking_again_will_not_help(
+    index, counts_file, tmp_path, capsys
+):
+    """The service answers 200 with its error inside, as for a lost service."""
+
+    picture = tmp_path / "map.svg"
+    with mock.patch("uk_open_data._http.requests.get", fakes.token_required):
+        status = main(_run_args(counts_file, "--map", str(picture)))
+    shown = capsys.readouterr()
+    assert status == EXIT_MAP_NOT_DRAWN
+    assert "most deprived" in shown.out
+    assert shown.err == (
+        f"{MAP_BEING_FETCHED}\nThe map was not drawn, because the ONS Open "
+        "Geography Portal turned the request for the outlines of its areas "
+        "away, or could not be reached safely. The report is complete without "
+        "it. Asking again will not help.\n"
+    )
+    assert not picture.exists()
 
 
 def test_the_command_says_first_that_the_map_is_being_fetched(

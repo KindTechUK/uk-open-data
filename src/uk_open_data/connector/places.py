@@ -25,7 +25,7 @@ from typing import Any
 import narwhals.stable.v2 as nw
 import requests
 
-from uk_open_data import _caches, _http
+from uk_open_data import _caches
 from uk_open_data._nations import nations_label
 from uk_open_data.analyses._answers import names
 from uk_open_data.analyses._deprivation import (
@@ -44,18 +44,17 @@ from uk_open_data.analyses._steps import (
     places_by_key,
     wider_areas,
 )
-from uk_open_data.analyses.sources import POSTCODES_IO, ons_postcode_lookup
+from uk_open_data.analyses.sources import POSTCODES_IO, installed_postcode_lookup
 from uk_open_data.areas import current_code, local_authorities, retired
 from uk_open_data.connector.privacy import (
     ensure_totals_only,
-    log_failed_source,
     looks_like_postcode,
+    source_failure,
 )
 from uk_open_data.postcodes import (
     PostcodeTableError,
     district_to_local_authorities,
     lookup_outcodes,
-    postcode_table_info,
     postcode_table_path,
 )
 
@@ -79,10 +78,9 @@ PART_OF_A_NAME = (
     "one of them or a wider area, such as a county. This describes one local "
     "authority at a time. Ask which one is meant, then call again with its code."
 )
-UNAVAILABLE = "A data source could not be reached just now. Try again in a minute."
-NOT_HELD = (
-    "A data source answered that it does not hold the figures asked for. Asking "
-    "again will not help: the source may have moved."
+NO_POSTCODE_TABLE = (
+    "The postcode table kept on this server could not be read. This is a fault "
+    "on the server, not in what you asked."
 )
 
 NO_DOMAINS = (
@@ -165,8 +163,10 @@ def describe_place(place: str) -> dict[str, Any]:
         such as Berkshire; ``matches`` lists them), ``not_found``,
         ``not_covered`` (outside England and Wales), ``not_accepted`` (a full
         postcode or a street address, which is never looked up or repeated) or
-        ``unavailable`` (a data source could not be reached, or does not hold
-        the figures). When found it carries ``place``, ``figures``, ``tables``,
+        ``unavailable`` (a data source could not be reached, turned the request
+        away or does not hold the figures, or a table kept on the server could
+        not be read: the message says whether asking again could help). When
+        found it carries ``place``, ``figures``, ``tables``,
         ``caveats``, ``warnings``, ``sources`` and ``privacy``, in the same
         shapes an analysis result uses.
     """
@@ -188,9 +188,11 @@ def describe_place(place: str) -> dict[str, Any]:
             "The deprivation figures kept on this server could not be read. This "
             "is a fault on the server, not in what you asked.",
         )
-    except (requests.RequestException, PostcodeTableError) as error:
-        log_failed_source(logger, error)
-        return _status("unavailable", NOT_HELD if _http.gone(error) else UNAVAILABLE)
+    except PostcodeTableError:
+        logger.warning("The postcode table kept on this server could not be read.")
+        return _status("unavailable", NO_POSTCODE_TABLE)
+    except requests.RequestException as error:
+        return _status("unavailable", source_failure(logger, error))
 
 
 @_caches.register
@@ -768,8 +770,7 @@ def _record_lookup(answer: dict[str, Any], what: str) -> dict[str, Any]:
     if "privacy" not in answer:
         return answer
     if postcode_table_path() is not None:
-        info = postcode_table_info()
-        source = ons_postcode_lookup(str(info["edition"]), tuple(info["attribution"]))
+        source = installed_postcode_lookup()
         answer["privacy"]["notes"].append(
             f"{what} was looked up on this machine. It was not sent anywhere and "
             "is not repeated in this answer."

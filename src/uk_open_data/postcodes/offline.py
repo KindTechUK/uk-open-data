@@ -27,7 +27,7 @@ import re
 import struct
 import zipfile
 from collections.abc import Iterable, Iterator
-from datetime import date
+from datetime import date, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -51,10 +51,10 @@ TABLE_FILE_NAME = "postcodes.ktpc"
 PUBLISHED_TABLE: dict[str, str] | None = {
     "url": (
         "https://github.com/KindTechUK/uk-open-data/releases/download/"
-        "postcodes-may-2026/postcodes-may-2026.gz"
+        "postcodes-november-2026/postcodes-november-2026.gz"
     ),
-    "sha256": "d835877940dd657ec34d5db79afcbe0fc725274da8c7adfb3a424ce662ec52d7",
-    "edition": "May 2026",
+    "sha256": "df9fe63e8b7ec9c5ddeefba1793ad81286324904621961fed3bfa2b3aeaac2b7",
+    "edition": "November 2026",
 }
 
 # The statements the ONS licence asks every user of its postcode data to show.
@@ -64,7 +64,15 @@ ATTRIBUTION = (
     "Contains OS data © Crown copyright and database right {year}",
     "Contains Royal Mail data © Royal Mail copyright and database right {year}",
 )
-SOURCE_NAME = "Postcode to OA (2021) to LSOA to MSOA to LAD Best Fit Lookup in the UK"
+# ONS's title for the lookup, and the one it had before it was renamed.
+SOURCE_NAME = (
+    "Postcode to 2021 Census Output Area to Lower Layer Super Output Area to "
+    "Middle Layer Super Output Area to Local Authority District Lookup in the UK"
+)
+_EARLIER_SOURCE_NAME = (
+    "Postcode to OA (2021) to LSOA to MSOA to LAD Best Fit Lookup in the UK"
+)
+_RENAMED = date(2026, 11, 1)  # The first edition published as SOURCE_NAME.
 SOURCE_URL = "https://geoportal.statistics.gov.uk"
 
 _MAGIC = b"KTPC1\n"
@@ -172,11 +180,16 @@ def district_to_local_authorities(district: str) -> list[str]:
 def postcode_table_info() -> dict[str, Any]:
     """Describe the installed table: edition, source, credits and size.
 
+    The source is the title ONS published the table's edition under. The
+    published November 2026 table was built before that title was known, so its
+    own header gives the earlier one.
+
     Raises:
         PostcodeTableError: If no postcode table is installed.
     """
     table = _open_table()
-    return {key: value for key, value in table.header.items() if key != "areas"}
+    info = {key: value for key, value in table.header.items() if key != "areas"}
+    return {**info, "source": _source_name(str(info["edition"]))}
 
 
 class _Table:
@@ -437,7 +450,7 @@ def build_postcode_table(source: Path, output: Path, edition: str) -> dict[str, 
     year = date.today().year
     header = {
         "edition": edition,
-        "source": SOURCE_NAME,
+        "source": _source_name(edition),
         "source_url": SOURCE_URL,
         "publisher": "Office for National Statistics",
         "licence": "Open Government Licence v3.0",
@@ -462,6 +475,15 @@ def build_postcode_table(source: Path, output: Path, edition: str) -> dict[str, 
     }
 
 
+def _source_name(edition: str) -> str:
+    """Return the title ONS published an edition of the lookup under."""
+    try:
+        published = datetime.strptime(edition, "%B %Y").date()
+    except ValueError:
+        return SOURCE_NAME
+    return _EARLIER_SOURCE_NAME if published < _RENAMED else SOURCE_NAME
+
+
 def _source_rows(source: Path) -> Iterator[dict[str, str]]:
     """Yield the rows of the ONS lookup with lower-case column names."""
     with _open_source(source) as handle:
@@ -471,8 +493,8 @@ def _source_rows(source: Path) -> Iterator[dict[str, str]]:
         if missing:
             msg = (
                 f"The source has no column called {', '.join(missing)}. It "
-                "should be the ONS postcode to OA (2021) to LSOA to MSOA to LAD "
-                "best-fit lookup."
+                f"should be the ONS lookup called '{SOURCE_NAME}', with its "
+                "edition in brackets before 'Lookup'."
             )
             raise PostcodeTableError(msg)
         positions = {name: names.index(name) for name in _SOURCE_FIELDS}

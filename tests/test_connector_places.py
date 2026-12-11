@@ -509,6 +509,29 @@ def test_a_source_that_does_not_hold_the_figures_is_not_asked_again(
     )
 
 
+@pytest.mark.parametrize(
+    "error", [fakes.refused(403), requests.exceptions.SSLError("certificate refused")]
+)
+def test_a_failure_that_will_happen_again_is_not_asked_again(
+    error: Exception, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A source that turns the request away does so next time too (#249)."""
+
+    def refuse(*args: object, **kwargs: object) -> object:
+        raise error
+
+    monkeypatch.setattr(_deprivation, "load_imd", refuse)
+
+    answer = describe_place("Lewisham")
+
+    assert answer["status"] == "unavailable"
+    assert answer["message"] == (
+        "A data source turned the request away, or could not be reached safely. "
+        "Asking again will not help: this is a fault on the server or the "
+        "source, not in what you asked."
+    )
+
+
 def test_empty_place() -> None:
     assert describe_place("   ")["status"] == "not_found"
 
@@ -582,4 +605,9 @@ def test_damaged_postcode_table_is_reported_plainly(
     answer = describe_place("ZZ99")
 
     assert answer["status"] == "unavailable"
+    # Asking again would read the same table (#249).
+    assert answer["message"] == (
+        "The postcode table kept on this server could not be read. This is a "
+        "fault on the server, not in what you asked."
+    )
     assert "ZZ99" not in json.dumps(answer).upper()
