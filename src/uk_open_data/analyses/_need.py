@@ -103,9 +103,6 @@ NEED_BANDS = (
     "Fourth fifth",
     "Highest fifth",
 )
-# The id of a need that names a Nomis table the person chose. Only such a
-# table's failures are theirs to change.
-CUSTOM = "custom"
 # Filters a custom need cannot set: the analysis chooses the places and the
 # columns, and reads every row, so no need is counted in part.
 RESERVED_FILTERS = (
@@ -778,7 +775,7 @@ def _custom_measure(wanted: Mapping[str, Any]) -> Measure:
     if problems:
         raise AnalysisInputError(problems, option="need")
     return nomis_measure(
-        measure_id=CUSTOM,
+        measure_id="custom",
         label=str(label).strip(),
         dataset=str(dataset).strip(),
         filters=dict(filters),
@@ -1138,7 +1135,8 @@ def _kept_or_fetched(
     try:
         figures = _in_nations(measure.fetch(), measure)
     except (TypeError, ValueError, KeyError, requests.HTTPError) as error:
-        named = measure.id == CUSTOM
+        # A need that is not built in names a table the person chose.
+        named = measure.id not in MEASURES
         if isinstance(error, requests.HTTPError) and not (named and _http.gone(error)):
             # A failed answer is let out, as for every source, and the message
             # says whether asking again could help. Only a table the person

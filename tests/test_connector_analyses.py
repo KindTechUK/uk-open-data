@@ -913,7 +913,7 @@ def _gone_from_nomis(*args: object, **kwargs: object) -> None:
     ("analysis_id", "counts", "need"),
     [
         ("need-reach", COUNCIL_COUNTS, "unemployed"),
-        # The census residents, which are also set against every need.
+        # The census residents, as a need of their own.
         ("provision-gap", VOLUMES, "residents"),
     ],
 )
@@ -935,6 +935,28 @@ def test_a_built_in_needs_source_that_has_gone_is_not_blamed_on_the_need(
             "figures asked for. Asking again will not help: the source may have "
             "moved."
         ),
+    }
+
+
+def test_a_built_in_needs_table_that_has_changed_is_not_blamed_on_the_need(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def changed(*args: object, **kwargs: object) -> None:
+        raise ValueError("The table has no column for local authorities.")
+
+    monkeypatch.setattr(_need, "load_ons", changed)
+
+    answer = run_analysis_on_counts(
+        "need-reach", COUNCIL_COUNTS, options={"need": "unemployed"}
+    )
+
+    assert answer == {
+        "status": "input_problem",
+        "problems": [
+            "The need figures could not be loaded from Nomis. Nomis may have "
+            "moved or changed the table. Its tables are listed at "
+            "https://www.nomisweb.co.uk/."
+        ],
     }
 
 
