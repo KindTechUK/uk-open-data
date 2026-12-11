@@ -572,13 +572,22 @@ class TestAProblemRepeatsNothingSent:
         assert answer["option"] == "need"
         assert SENT.casefold() not in json.dumps(answer).casefold()
 
+    # Not there, or refused for its filters: the table is the person's (#250).
+    @pytest.mark.parametrize(
+        "error",
+        [
+            ValueError(f"NOMIS dataset 'NM_{SENT}_1' does not exist."),
+            fakes.refused(404),
+            fakes.refused(400),
+        ],
+    )
     def test_a_need_table_that_cannot_be_loaded(
-        self, monkeypatch: pytest.MonkeyPatch
+        self, error: Exception, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         dataset = f"NM_{SENT}_1"
 
         def missing(*args: object, **kwargs: object) -> None:
-            raise ValueError(f"NOMIS dataset '{dataset}' does not exist.")
+            raise error
 
         monkeypatch.setattr(_need, "load_ons", missing)
         need = {"dataset": dataset, "label": "People"}
@@ -809,15 +818,26 @@ def test_find_analysis_names_the_fifth_analysis_as_one_that_needs_rows() -> None
     assert answer["needs_rows"]["analyses"] == ["access-distance"]
 
 
-@pytest.mark.parametrize(
-    ("module", "analysis_id", "counts", "options"),
-    [
-        # The need figures are fetched in the shared need module.
-        (_need, "need-reach", COUNCIL_COUNTS, None),
-        (who_we_miss, "who-we-miss", GROUP_COUNTS, CATCHMENT),
-        (_need, "provision-gap", VOLUMES, RESIDENTS),
-    ],
-)
+# The analyses that fetch from a source, where each fetches, and what each is
+# given. The need figures are fetched in the shared need module, and both needs
+# are built in: need-reach's default, and the census residents.
+FETCHING = [
+    (_need, "need-reach", COUNCIL_COUNTS, None),
+    (who_we_miss, "who-we-miss", GROUP_COUNTS, CATCHMENT),
+    (_need, "provision-gap", VOLUMES, RESIDENTS),
+]
+# The answer when a source turns the request away.
+TURNED_AWAY = {
+    "status": "unavailable",
+    "message": (
+        "A data source this analysis needs turned the request away, or could "
+        "not be reached safely. Asking again will not help: this is a fault "
+        "on the server or the source, not in what you asked."
+    ),
+}
+
+
+@pytest.mark.parametrize(("module", "analysis_id", "counts", "options"), FETCHING)
 def test_says_when_a_data_source_cannot_be_reached(
     module: object,
     analysis_id: str,
@@ -838,19 +858,26 @@ def test_says_when_a_data_source_cannot_be_reached(
     assert "secret" not in json.dumps(answer) + caplog.text
 
 
+@pytest.mark.parametrize(("module", "analysis_id", "counts", "options"), FETCHING)
 def test_a_source_that_does_not_hold_the_figures_is_not_asked_again(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    module: object,
+    analysis_id: str,
+    counts: list[dict],
+    options: dict | None,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """A 404 is the same next time, so waiting a minute will not help (#226)."""
+    """A 404 is the same next time, so waiting a minute will not help (#226).
+
+    A built-in need's source is not the person's to change either (#250).
+    """
 
     def not_there(*args: object, **kwargs: object) -> None:
-        response = requests.Response()
-        response.status_code = 404
-        raise requests.HTTPError("404 for https://example.invalid", response=response)
+        raise fakes.refused(404)
 
-    monkeypatch.setattr(who_we_miss, "load_ons", not_there)
+    monkeypatch.setattr(module, "load_ons", not_there)
 
-    answer = run_analysis_on_counts("who-we-miss", GROUP_COUNTS, options=CATCHMENT)
+    answer = run_analysis_on_counts(analysis_id, counts, options=options)
 
     assert answer == {
         "status": "unavailable",
@@ -883,14 +910,7 @@ def test_a_failure_that_will_happen_again_is_not_asked_again(
 
     answer = run_analysis_on_counts("who-we-miss", GROUP_COUNTS, options=CATCHMENT)
 
-    assert answer == {
-        "status": "unavailable",
-        "message": (
-            "A data source this analysis needs turned the request away, or could "
-            "not be reached safely. Asking again will not help: this is a fault "
-            "on the server or the source, not in what you asked."
-        ),
-    }
+    assert answer == TURNED_AWAY
     assert "example.invalid" not in caplog.text
 
 
@@ -913,3 +933,43 @@ def test_a_proxy_that_cannot_be_reached_may_be_asked_again(
             "Try again in a minute."
         ),
     }
+
+
+def test_a_built_in_needs_table_that_has_changed_is_not_blamed_on_the_need(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def changed(*args: object, **kwargs: object) -> None:
+        raise ValueError("The table has no column for local authorities.")
+
+    monkeypatch.setattr(_need, "load_ons", changed)
+
+    answer = run_analysis_on_counts(
+        "need-reach", COUNCIL_COUNTS, options={"need": "unemployed"}
+    )
+
+    assert answer == {
+        "status": "input_problem",
+        "problems": [
+            "The need figures could not be loaded from Nomis. Nomis may have "
+            "moved or changed the table. Its tables are listed at "
+            "https://www.nomisweb.co.uk/."
+        ],
+    }
+
+
+def test_a_named_table_that_nomis_turns_away_is_not_blamed_on_the_need(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Nomis may turn away whoever asks, which no other table would mend (#250)."""
+
+    def turned_away(*args: object, **kwargs: object) -> None:
+        raise fakes.refused(403)
+
+    monkeypatch.setattr(_need, "load_ons", turned_away)
+    need = {"dataset": "NM_1_1", "label": "People"}
+
+    answer = run_analysis_on_counts(
+        "need-reach", COUNCIL_COUNTS, options={"need": need}
+    )
+
+    assert answer == TURNED_AWAY

@@ -235,6 +235,8 @@ def test_a_renamed_vaccine_says_ukhsa_changed(monkeypatch: pytest.MonkeyPatch) -
     with pytest.raises(AnalysisInputError) as caught:
         run_analysis("need-reach", COUNCIL_COUNTS, options={"need": NEEDS[0]})
 
+    # The person chose a built-in need, not its table (#250).
+    assert caught.value.option is None
     assert str(caught.value) == (
         "The need figures could not be loaded from UKHSA. UKHSA's statistics "
         "may have moved or changed. They are listed at https://www.gov.uk/"

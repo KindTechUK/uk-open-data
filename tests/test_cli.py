@@ -327,8 +327,7 @@ def test_a_source_that_does_not_hold_what_was_asked_for_is_not_asked_again(
     assert capsys.readouterr().err == (
         "A data source this command needs answered that it does not hold what "
         "was asked for (www.gov.uk), status 404. Asking again will not help: "
-        "check any table named in the options. If none was, the source may "
-        "have moved.\n"
+        "the source may have moved.\n"
     )
 
 
@@ -359,9 +358,8 @@ def _refused_safely() -> requests.exceptions.SSLError:
         (
             _turned_away(),
             "A data source this command needs turned the request away "
-            "(www.nomisweb.co.uk), status 403. Asking again will not help: check "
-            "any table named in the options. If none was, the source may have "
-            "changed.\n",
+            "(www.nomisweb.co.uk), status 403. Asking again will not help: the "
+            "source may have changed.\n",
         ),
         (
             _refused_safely(),
