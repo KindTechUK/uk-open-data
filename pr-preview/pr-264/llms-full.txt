@@ -1279,11 +1279,11 @@ filters it does not take, is different: it is the person's to change, so the
 analysis raises an `AnalysisInputError` about `need` that says what to check.
 A built-in need's source that refuses the request is let out like any other,
 since no option the person set would mend it, and so is a named table that
-Nomis turns away for another reason, such as refusing whoever asks. When a built-in need's figures
-come but cannot be read, as when a publisher changes a table's layout or Nomis
-no longer has a table, the analysis raises an `AnalysisInputError` about no
-option, which says where the figures are published. An analysis needs no
-network when the public
+Nomis turns away for another reason, such as refusing whoever asks. When a
+built-in need's figures come but cannot be read, as when a publisher changes a
+table's layout or Nomis no longer has a table, the analysis raises an
+`AnalysisInputError` about no option, which says where the figures are
+published. An analysis needs no network when the public
 figures it uses are kept on your machine:
 [`download_datasets()`](datasets.md#keeping-the-datasets-on-this-machine) keeps
 them all.
