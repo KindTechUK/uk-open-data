@@ -1,9 +1,9 @@
 """Who we are missing: who do we reach less than their share of the people here?
 
-Takes the group each person a charity helped belongs to (ethnic group or sex),
-counts people by group, and sets their shares against the shares of residents
-of the charity's area in the 2021 Census. It is the method of the Sobus case
-study as a function.
+Takes the group each person a charity helped belongs to (ethnic group, sex or
+disability), counts people by group, and sets their shares against the shares of
+residents of the charity's area in the 2021 Census. It is the method of the
+Sobus case study as a function.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import date
 from functools import lru_cache
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -79,6 +80,7 @@ from uk_open_data.analyses._steps import (
     use_postcode_table,
 )
 from uk_open_data.analyses.sources import (
+    CENSUS_DISABILITY,
     CENSUS_ETHNIC_GROUP,
     CENSUS_SEX,
     KEPT_COPY_USED,
@@ -118,6 +120,29 @@ NOT_KNOWN = frozenset(
         "recorded",
     }
 )
+# Words that say a person is disabled. "Limited" is the census's word, as in
+# "Day-to-day activities limited a lot". A label that names a condition without
+# saying it disables, such as "Deaf" or "Mental health condition", is not
+# matched: the census counts people whose condition does not limit them as not
+# disabled, and the charity says where such a label belongs in `groups`.
+DISABLED_WORDS = frozenset(
+    {
+        "disabled",
+        "disability",
+        "disabilities",
+        "limited",
+        "impairment",
+        "impairments",
+        "impaired",
+    }
+)
+# Words that turn a word for disability round when they come before it, as in
+# "Not disabled", "No disability" or "I don't have a disability".
+NEGATIONS = frozenset({"no", "non", "not", "without", "never", "don", "doesn", "isn"})
+# "No known disability": the code HESA and UCAS use for a person not disabled.
+NO_KNOWN = ("no", "known")
+# The census's answer for a condition that does not limit day-to-day activities.
+NOT_AT_ALL = ("not", "at", "all")
 
 
 @dataclass(frozen=True)
@@ -139,6 +164,10 @@ class _Characteristic:
     dimension: str
     groups: tuple[_Group, ...]
     caveat: str
+    # More words that mark a label as "not known" for this characteristic only.
+    not_known: frozenset[str] = frozenset()
+    # What a person must confirm about this characteristic in particular.
+    checks: tuple[Check, ...] = ()
 
     @property
     def keys(self) -> tuple[str, ...]:
@@ -182,14 +211,59 @@ SEX = _Characteristic(
         "describes differently cannot be set against it and are left out."
     ),
 )
-CHARACTERISTICS = {item.id: item for item in (ETHNIC_GROUP, SEX)}
+# The census counts people as disabled under the Equality Act 2010 when a
+# long-term condition limits their day-to-day activities a little or a lot.
+# "Yes" is read as an answer to "Are you disabled?", and a check asks whether
+# the charity's form asked that.
+DISABILITY = _Characteristic(
+    id="disability",
+    label="Disability",
+    dataset=CENSUS_DISABILITY,
+    dimension="c2021_disability_5",
+    groups=(
+        _Group("Disabled", "Disabled under the Equality Act", DISABLED_WORDS | {"yes"}),
+        _Group(
+            "Not disabled", "Not disabled under the Equality Act", _words("no none")
+        ),
+    ),
+    # The caveat and the check avoid the labels charities' forms use, such as
+    # "A little" or "Mental health condition": the connector withholds a
+    # result that repeats one.
+    caveat=(
+        "The census counts people as disabled, as the Equality Act 2010 "
+        "defines it, when a condition that lasts a year or more limits what "
+        "they can do day to day. People with a condition that does not limit "
+        "them are counted as not disabled."
+    ),
+    # As in "Not known", "Unsure", "Do not wish to disclose", "No answer" or
+    # "No data", which would otherwise be read as an answer.
+    not_known=_words(
+        "known know sure unsure disclose disclosed rather answer answered "
+        "response applicable given provided asked information data"
+    ),
+    checks=(
+        Check(
+            id="disability_question",
+            question="Did a yes on your form mean the person is disabled?",
+            why=(
+                "A yes is counted as disabled. The census counts people as "
+                "disabled only when a condition limits what they can do day to "
+                "day. If your form asked a wider question, about any condition "
+                "people have, a yes takes in people the census counts as not "
+                "disabled, and your people look more often disabled than "
+                f"residents. Set where your answers belong in {said('groups')}."
+            ),
+        ),
+    ),
+)
+CHARACTERISTICS = {item.id: item for item in (ETHNIC_GROUP, SEX, DISABILITY)}
 
 INFO = AnalysisInfo(
     id=ANALYSIS_ID,
     title="Who we are missing",
     question="Who do we reach less than their share of the people who live here?",
     summary=(
-        "Counts the people you helped by ethnic group or by sex and sets "
+        "Counts the people you helped by ethnic group, sex or disability and sets "
         "their shares against the shares of residents of your area in the "
         "2021 Census. It shows which groups you reach less than you would "
         "expect."
@@ -203,11 +277,13 @@ INFO = AnalysisInfo(
                 "their ethnic group."
             ),
             example="Black Caribbean",
-            # A label can be the same as a census group name, and the result
-            # names those groups. It repeats no other label.
+            # A label can be the same as a census group name, or the name of a
+            # characteristic such as "Disability", and the result names those.
+            # It repeats no other label.
             reported=True,
-            reported_values=tuple(
-                key for item in CHARACTERISTICS.values() for key in item.keys
+            reported_values=(
+                *(key for item in CHARACTERISTICS.values() for key in item.keys),
+                *(item.label for item in CHARACTERISTICS.values()),
             ),
         ),
         Role(
@@ -653,7 +729,7 @@ def residents_path(characteristic: str = ETHNIC_GROUP.id) -> Path | None:
     """Return where census figures are kept on this machine, or None.
 
     Args:
-        characteristic: ``ethnic_group`` or ``sex``.
+        characteristic: The id of one of ``CHARACTERISTICS``, such as ``sex``.
     """
     path = kept_file(RESIDENTS_FOLDER, characteristic)
     return path if characteristic in CHARACTERISTICS and path.is_file() else None
@@ -671,7 +747,7 @@ def keep_residents(
     (see :func:`uk_open_data.postcodes.offline.data_dir`).
 
     Args:
-        characteristic: ``ethnic_group`` or ``sex``.
+        characteristic: The id of one of ``CHARACTERISTICS``, such as ``sex``.
         residents: Local authority code, name, and residents by group, one per
             local authority. The groups are named as the analysis names them, for
             example ``{"Asian": 100, "Black": 80, ...}``.
@@ -707,7 +783,7 @@ def download_residents(characteristic: str = ETHNIC_GROUP.id) -> Path:
     Run this once when a server is built. Only public figures are fetched.
 
     Args:
-        characteristic: ``ethnic_group`` or ``sex``.
+        characteristic: The id of one of ``CHARACTERISTICS``, such as ``sex``.
 
     Returns:
         The path of the file written.
@@ -768,9 +844,14 @@ def _match(label: str, characteristic: _Characteristic) -> str | None:
     Mixed. A label that names none is Other when it says "other", and is not
     matched when it does not.
     """
-    words = frozenset(re.findall(r"[a-z]+", label))
-    if not words or words & NOT_KNOWN:
+    found = re.findall(r"[a-z]+", label)
+    words = frozenset(found)
+    if characteristic is DISABILITY and NO_KNOWN in pairwise(found):
+        return "Not disabled"
+    if not words or words & (NOT_KNOWN | characteristic.not_known):
         return None
+    if characteristic is DISABILITY and _says_not_disabled(found):
+        return "Not disabled"
     named = [group.key for group in characteristic.groups if words & group.words]
     if len(named) == 1:
         return named[0]
@@ -779,6 +860,23 @@ def _match(label: str, characteristic: _Characteristic) -> str | None:
     if named:
         return "Mixed"
     return "Other" if "other" in words else None
+
+
+def _says_not_disabled(found: list[str]) -> bool:
+    """Whether a label says a person is not disabled, though it may name disability.
+
+    A word such as "not" before a word for disability does, as in "Not
+    disabled", "I don't have a disability" or "Not limited". So does a label
+    that ends in "no" or "none", as in "Disability: No", and "Not at all", the
+    census's answer for a condition that does not limit a person's day-to-day
+    activities. "Disabled without support" does not.
+    """
+    at = next((i for i, word in enumerate(found) if word in DISABLED_WORDS), None)
+    return (
+        (at is not None and not NEGATIONS.isdisjoint(found[:at]))
+        or found[-1:] in (["no"], ["none"])
+        or NOT_AT_ALL in zip(found, found[1:], found[2:], strict=False)
+    )
 
 
 @dataclass(frozen=True)
@@ -1321,6 +1419,7 @@ def _checks(
                 f"set any label in {said('groups')}."
             ),
         ),
+        *characteristic.checks,
         Check(
             id="self_described",
             question="Did people describe themselves?",

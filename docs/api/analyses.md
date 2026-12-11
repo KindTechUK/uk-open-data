@@ -954,8 +954,8 @@ It accepts three shapes of data:
 | `group_counts` | `group`, `count` | Already totalled by group |
 | `people` | `group` | One row per person, with their group and no location |
 
-The `group` column holds each person's ethnic group, or their sex, in your own
-words. The analysis matches each label to a group the 2021 Census publishes,
+The `group` column holds each person's ethnic group, their sex, or whether
+they are disabled, in your own words. The analysis matches each label to a group the 2021 Census publishes,
 counts your people by group, and sets each group's share of your people
 against its share of the residents of **the area you serve**. A group is
 **under-represented** when its share of your people is below four fifths of
@@ -967,6 +967,7 @@ Choose what the column holds with the `characteristic` option:
 | --- | --- | --- |
 | `"ethnic_group"` (default) | Asian, Black, Mixed, White, Other | TS021 |
 | `"sex"` | Female, Male | TS008 |
+| `"disability"` | Disabled, Not disabled | TS038 |
 
 Labels are matched by their wording. "Black Caribbean" is Black, "White and
 Black Caribbean" is Mixed, "Any other ethnic group" is Other, and "Not stated"
@@ -986,9 +987,25 @@ result = run_analysis(
 result.table("by_group").to_frame()
 ```
 
+The census counts a person as disabled under the Equality Act 2010 when a
+long-term physical or mental health condition limits their day-to-day
+activities a little or a lot. Its answers match: "Yes, a lot" and "Yes, a
+little" are Disabled, and "Not at all" and "No" are Not disabled.
+
+- **Labels that say disabled, disability, impairment or limited** match, such as "Disabled", "Learning disability" or "Visually impaired".
+- **A "no" before that word** makes the label Not disabled, as in "Not disabled", "No known disability" or "I don't have a disability".
+- **A label that ends in "No"** is Not disabled too, as in "Disability: No".
+- **A condition named on its own** matches nothing, such as "Deaf" or "Mental health condition", because the census counts people whose condition does not limit them as not disabled. Set where such labels belong with `groups`, as for single letters such as "Y" and "N".
+
+A plain "Yes" is read as an answer to "Are you disabled?". If your form asked
+whether people have "a disability or a long-term health condition", a yes also
+takes in people the census counts as not disabled, so set where your answers
+belong with `groups`. The result asks about this in its checks.
+
 The result names the census groups. It never repeats one of your own labels.
-The `group` role lists the census group names as its `reported_values`,
-because a label of yours can be the same as one of them.
+The `group` role lists the census group names, and the names of the
+characteristics such as "Disability", as its `reported_values`, because a
+label of yours can be the same as one of them.
 
 With postcodes the analysis works out the area you serve as the first analysis does: the
 local authorities that each hold at least 5% of the people it could place.
