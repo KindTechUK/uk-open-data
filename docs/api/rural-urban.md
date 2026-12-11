@@ -32,7 +32,10 @@ polars, whichever you have.
 | `ruc_name` | Its class, as ONS names it |
 | `urban_rural` | "Urban" or "Rural" |
 
-The six classes, from the most urban to the most rural:
+The six classes, in ONS's order: urban, larger rural, then smaller rural, each
+nearer to a major town or city before further from one. The order is not a
+scale: a larger rural place further from a city is not less rural than a
+smaller one nearer.
 
 | `ruc_code` | `ruc_name` | `urban_rural` | Neighbourhoods |
 |---|---|---|---|

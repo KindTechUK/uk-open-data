@@ -35,7 +35,7 @@ RURAL_URBAN_SERVICE = f"{ARCGIS_BASE_URL}/LSOA21_RUC21_EW_LU/FeatureServer"
 RURAL_URBAN_PAGE = (
     "https://geoportal.statistics.gov.uk/datasets/9dbf7613cbb147b8bb8627ddb3568cff"
 )
-# The six classes, from the most urban to the most rural, by ONS's code: the
+# The six classes, in ONS's order, by ONS's code: the
 # name ONS gives each, and whether it is urban or rural.
 CLASSES = {
     "UN1": ("Urban: Nearer to a major town or city", "Urban"),
@@ -45,6 +45,15 @@ CLASSES = {
     "RSN1": ("Smaller rural: Nearer to a major town or city", "Rural"),
     "RSF1": ("Smaller rural: Further from a major town or city", "Rural"),
 }
+# The columns the loader returns, and the table's field each comes from.
+FIELDS = {
+    "geography_code": "LSOA21CD",
+    "geography_name": "LSOA21NM",
+    "ruc_code": "RUC21CD",
+    "ruc_name": "RUC21NM",
+    "urban_rural": "Urban_rural_flag",
+}
+COLUMNS = tuple(FIELDS)
 RURAL_URBAN_FOLDER = "rural-urban"
 RURAL_URBAN_FILE_FORMAT = "kindtech-rural-urban-1"
 KEPT_NAME = "rural-urban-2021"
@@ -157,20 +166,26 @@ def _row(properties: dict[str, Any]) -> dict[str, Any]:
     """One neighbourhood's row, from the table's fields.
 
     Raises:
-        ValueError: If its class is not one of the six, as ONS names them.
+        ValueError: If it has no code, or its class is not one of the six, as
+            ONS names them.
     """
-    code = properties.get("RUC21CD")
-    named = (properties.get("RUC21NM"), properties.get("Urban_rural_flag"))
-    if CLASSES.get(code) != named:
-        found = ", ".join(repr(value) for value in (code, *named))
-        raise ValueError(_changed(f"it has a class this does not know: {found}"))
-    return {
-        "geography_code": str(properties.get("LSOA21CD")),
-        "geography_name": str(properties.get("LSOA21NM")),
-        "ruc_code": code,
-        "ruc_name": named[0],
-        "urban_rural": named[1],
-    }
+    row = {column: properties.get(field) for column, field in FIELDS.items()}
+    problem = _problem(row)
+    if problem is not None:
+        raise ValueError(_changed(problem))
+    return row
+
+
+def _problem(row: dict[str, Any]) -> str | None:
+    """What is wrong with a neighbourhood's row, or None when nothing is."""
+    code = row["geography_code"]
+    if not isinstance(code, str) or not code:
+        return "a neighbourhood has no code"
+    named = (row["ruc_name"], row["urban_rural"])
+    if CLASSES.get(row["ruc_code"]) != named:
+        found = ", ".join(repr(value) for value in (row["ruc_code"], *named))
+        return f"it has a class this does not know: {found}"
+    return None
 
 
 def _changed(what: str) -> str:
@@ -191,8 +206,8 @@ def _read_kept(key: str) -> Any:
         ValueError: If the kept file does not hold the classes.
     """
     kept = read_kept(RURAL_URBAN_FOLDER, KEPT_NAME, RURAL_URBAN_FILE_FORMAT)
-    columns = (kept or {}).get("columns")
-    if not isinstance(columns, dict) or "ruc_code" not in columns:
+    columns = _kept_columns((kept or {}).get("columns"))
+    if columns is None:
         msg = (
             f"{KEPT_NAME}.json does not hold the rural-urban classes. Fetch them "
             "again with uk_open_data.rural_urban.download_rural_urban()."
@@ -200,3 +215,24 @@ def _read_kept(key: str) -> Any:
         raise ValueError(msg)
     _NOTES[key] = str((kept or {}).get("note") or "")
     return get_native_namespace().DataFrame(columns)
+
+
+def _kept_columns(columns: Any) -> dict[str, list[Any]] | None:
+    """The kept copy's columns, or None when they do not hold the classes.
+
+    Each row is checked as a fetched one is, so a copy changed by hand, or
+    kept by a version that read the table differently, is not used.
+    """
+    if not isinstance(columns, dict) or not all(
+        isinstance(columns.get(column), list) for column in COLUMNS
+    ):
+        return None
+    if len({len(columns[column]) for column in COLUMNS}) != 1:
+        return None
+    rows = [
+        dict(zip(COLUMNS, values, strict=True))
+        for values in zip(*(columns[column] for column in COLUMNS), strict=True)
+    ]
+    if not rows or any(_problem(row) is not None for row in rows):
+        return None
+    return {column: columns[column] for column in COLUMNS}

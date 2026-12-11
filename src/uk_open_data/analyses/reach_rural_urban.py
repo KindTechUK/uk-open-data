@@ -91,7 +91,7 @@ KEY_FIGURES = (
     "people_in_catchment",
     "people_located",
 )
-# The six classes, from the most urban to the most rural: each class's band
+# The six classes, in ONS's order: each class's band
 # is its place in this order, from 1.
 BANDS = {code: band for band, code in enumerate(CLASSES, start=1)}
 NAMES = tuple(name for name, _ in CLASSES.values())
@@ -105,6 +105,12 @@ COLUMN = "rural_urban_class"
 # them.
 LIVE_IN = "rural neighbourhoods"
 AMONG = "those ONS classes as rural"
+# The order the classes are shown in. It is ONS's order, not a scale: a larger
+# rural place further from a city is not less rural than a smaller one nearer.
+IN_ONS_ORDER = (
+    "The classes are in ONS's order: urban, larger rural, then smaller rural, "
+    "each nearer to a major town or city before further from one."
+)
 # What the classification is, as an area outside it is told.
 COVERED = "rural-urban classes"
 
@@ -341,11 +347,9 @@ def _class_table(
         Step(
             title="Counted people and residents by rural-urban class",
             detail=(
-                "The classes run from urban neighbourhoods nearer to a major "
-                "town or city to smaller rural ones further from one. For each "
-                "class, the people you reached in the area you serve were set "
-                "against everyone who lives in its neighbourhoods of that class "
-                "(mid-2022 population)."
+                f"{IN_ONS_ORDER} For each class, the people you reached in "
+                "the area you serve were set against everyone who lives in its "
+                "neighbourhoods of that class (mid-2022 population)."
             ),
             rows_in=total,
             rows_out=total,
@@ -369,7 +373,7 @@ def _class_chart() -> Chart:
         "Your people and residents of the area, by rural-urban class",
         "by_class",
         COLUMN,
-        "The classes run from the most urban to the most rural.",
+        IN_ONS_ORDER,
     )
 
 
@@ -382,7 +386,7 @@ def _map_spec(threshold: int) -> MapSpec:
             label="Rural-urban class",
             value_column=COLUMN,
             kind="ordinal",
-            note="From the most urban to the most rural, as ONS classes them.",
+            note=IN_ONS_ORDER,
             categories=NAMES,
             emphasis="high",
         ),

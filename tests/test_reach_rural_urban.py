@@ -329,13 +329,37 @@ def test_classes_kept_on_this_machine_are_cited_as_kept(
     ]
 
 
+def _kept_columns(**changed: list[Any]) -> str:
+    """A kept copy of the invented classes, with some columns changed."""
+    columns = {**table_columns(fakes.rural_urban_frame()), **changed}
+    return json.dumps(
+        {
+            "format": rural_urban_api.RURAL_URBAN_FILE_FORMAT,
+            "note": "invented for a test.",
+            "columns": {name: v for name, v in columns.items() if v is not None},
+        }
+    )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        pytest.param("{not json", id="not JSON"),
+        pytest.param(
+            _kept_columns(ruc_code=["XX1"] * len(fakes.RURAL_URBAN)),
+            id="a class ONS does not have",
+        ),
+        pytest.param(_kept_columns(geography_code=None), id="no codes"),
+        pytest.param(_kept_columns(ruc_code=["UN1"]), id="a short column"),
+    ],
+)
 def test_classes_kept_on_this_machine_that_cannot_be_read_are_an_input_error(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, text: str
 ) -> None:
     _read_kept_classes(monkeypatch)
     path = kept_file(rural_urban_api.RURAL_URBAN_FOLDER, rural_urban_api.KEPT_NAME)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("{not json", encoding="utf-8")
+    path.write_text(text, encoding="utf-8")
 
     with pytest.raises(AnalysisInputError) as caught:
         _run(LEWISHAM)

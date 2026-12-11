@@ -9,6 +9,7 @@ import pytest
 import requests
 
 from uk_open_data.analyses import clear_caches
+from uk_open_data.geo import api as geo_api
 from uk_open_data.rural_urban import (
     download_rural_urban,
     kept_rural_urban_note,
@@ -80,19 +81,28 @@ def _answer(body: dict) -> mock.MagicMock:
 
 
 def _serve(
-    monkeypatch: pytest.MonkeyPatch, *pages: list[dict[str, Any]]
+    monkeypatch: pytest.MonkeyPatch, *pages: list[dict[str, Any]], table: int = 0
 ) -> mock.MagicMock:
     """Answer as the table does: it lists itself, then gives its rows by page.
 
     A page says the table has more rows when another page follows it.
+
+    Args:
+        table: The id the service lists the table under.
     """
     starts = [sum(len(page) for page in pages[:n]) for n in range(len(pages))]
 
     def get(url: str, params: dict[str, Any], **_: Any) -> mock.MagicMock:
         if url == SERVICE:
             # A table is listed as a table, not a layer.
-            return _answer({"layers": [], "tables": [{"id": 0}]})
-        assert url == f"{SERVICE}/0/query"
+            return _answer({"layers": [], "tables": [{"id": table}]})
+        if url != f"{SERVICE}/{table}/query":
+            return mock.MagicMock(
+                status_code=400,
+                json=mock.MagicMock(
+                    return_value={"error": {"code": 400, "message": "Invalid URL"}}
+                ),
+            )
         index = starts.index(params.get("resultOffset", 0))
         body: dict[str, Any] = {"type": "FeatureCollection", "features": pages[index]}
         if index < len(pages) - 1:
@@ -105,8 +115,9 @@ def _serve(
 
 
 @pytest.fixture(autouse=True)
-def read_afresh() -> Iterator[None]:
-    """Forget the classes read by another test."""
+def read_afresh(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Forget the classes, and the table's id, read by another test."""
+    monkeypatch.setattr(geo_api, "_LAYERS", {})
     clear_caches()
     yield
     clear_caches()
@@ -180,6 +191,21 @@ def test_each_neighbourhood_has_its_class_from_every_page(
             id="an urban class flagged rural",
         ),
         pytest.param([[]], id="no neighbourhoods"),
+        pytest.param(
+            [
+                [
+                    {
+                        **FIRST_PAGE[0],
+                        "properties": {
+                            key: value
+                            for key, value in FIRST_PAGE[0]["properties"].items()
+                            if key != "LSOA21CD"
+                        },
+                    }
+                ]
+            ],
+            id="no neighbourhood code",
+        ),
     ],
 )
 def test_a_changed_table_says_which_source_changed(
@@ -191,19 +217,33 @@ def test_a_changed_table_says_which_source_changed(
         load_rural_urban()
 
 
+def test_the_table_is_asked_for_at_the_id_the_service_lists_it_under(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _serve(monkeypatch, FIRST_PAGE, SECOND_PAGE, table=2)
+
+    classes = nw.from_native(load_rural_urban(), eager_only=True)
+
+    assert len(classes) == 4
+
+
 def test_the_classes_are_held_until_caches_are_cleared(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     served = _serve(monkeypatch, FIRST_PAGE, SECOND_PAGE)
-    load_rural_urban()
-    asked = served.call_count
+
+    def pages_asked() -> int:
+        return sum(call.args[0].endswith("/query") for call in served.call_args_list)
 
     load_rural_urban()
-    assert served.call_count == asked
+    assert pages_asked() == 2
+
+    load_rural_urban()
+    assert pages_asked() == 2
 
     clear_caches()
     load_rural_urban()
-    assert served.call_count == 2 * asked
+    assert pages_asked() == 4
 
 
 def test_a_kept_copy_is_read_without_the_network(

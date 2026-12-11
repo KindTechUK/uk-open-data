@@ -658,8 +658,9 @@ neighbourhood (LSOA) of England and Wales in one of six classes. It works like
 [reach against connectivity](#reach-against-connectivity), with the six
 classes in place of connectivity fifths.
 
-**The six classes**, from the most urban to the most rural: urban, larger
-rural and smaller rural, each nearer to or further from a major town or city.
+**The six classes**, in ONS's order: urban, larger rural, then smaller rural,
+each nearer to a major town or city before further from one. The order is not
+a scale, so the map's darker shades are later in ONS's list, not more rural.
 ONS flags the four larger and smaller rural classes as rural, and the result
 puts that split first: the share of your people in rural neighbourhoods
 against the share of residents, and your reach in them against your reach in
@@ -698,7 +699,7 @@ against the share of residents of the area you serve.
 
 | Table | Rows |
 | --- | --- |
-| `by_class` | One per class, named as ONS names it, in order from the most urban: people, share of people, residents, share of residents, people per 1,000 |
+| `by_class` | One per class, named as ONS names it, in ONS's order: people, share of people, residents, share of residents, people per 1,000 |
 | `by_local_authority` | One per local authority; authorities outside the area you serve with few people share one unnamed row |
 | `by_neighbourhood` | One per neighbourhood in the area you serve: class, residents, and people in bands. This feeds the map |
 
