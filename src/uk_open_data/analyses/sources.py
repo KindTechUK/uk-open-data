@@ -15,6 +15,7 @@ from uk_open_data.areas.api import (
     SOURCE_EDITION,
     SOURCE_PAGE,
 )
+from uk_open_data.asylum.api import DATA_TABLES_PAGE as ASYLUM_PAGE
 from uk_open_data.connectivity.api import CONNECTIVITY_PAGE
 from uk_open_data.crime.api import DATASET_PAGE as CRIME_PAGE
 from uk_open_data.education.api import API_DOCS
@@ -275,6 +276,19 @@ DWP_CHILDREN_LOW_INCOME = Source(
         "Children under 16 in relative low income families, before and after "
         "housing costs, in each council."
     ),
+)
+
+HOME_OFFICE_ASYLUM_SUPPORT = Source(
+    id="home-office-asylum-support",
+    name=(
+        "Immigration system statistics: asylum seekers in receipt of support "
+        "by local authority (table Asy_D11)"
+    ),
+    publisher="Home Office",
+    url=ASYLUM_PAGE,
+    licence=OGL,
+    edition="Quarterly. A result names the date it used",
+    used_for="People seeking asylum on Home Office support in each council.",
 )
 
 UKHSA_CHILDHOOD_VACCINATIONS = Source(
