@@ -494,10 +494,12 @@ def _source_problem(error: requests.RequestException) -> str:
             if _http.gone(error)
             else ("turned the request away", "changed")
         )
+        # A table the person named that is not there, or whose filters are
+        # refused, is reported as theirs to change before it gets here.
         return (
             f"A data source this command needs {answered}{where}, status "
-            f"{response.status_code}. Asking again will not help: check any "
-            f"table named in the options. If none was, the source may have {moved}."
+            f"{response.status_code}. Asking again will not help: the source "
+            f"may have {moved}."
         )
     return (
         f"A data source this command needs answered with an error{where}, "
