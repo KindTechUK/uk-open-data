@@ -1,7 +1,7 @@
 """Who we are missing: who do we reach less than their share of the people here?
 
-Takes the group each person a charity helped belongs to (ethnic group, sex or
-disability), counts people by group, and sets their shares against the shares of
+Takes the group each person a charity helped belongs to (ethnic group, sex,
+disability or age), counts people by group, and sets their shares against the shares of
 residents of the charity's area in the 2021 Census. It is the method of the
 Sobus case study as a function.
 """
@@ -80,6 +80,7 @@ from uk_open_data.analyses._steps import (
     use_postcode_table,
 )
 from uk_open_data.analyses.sources import (
+    CENSUS_AGE,
     CENSUS_DISABILITY,
     CENSUS_ETHNIC_GROUP,
     CENSUS_SEX,
@@ -143,6 +144,24 @@ NEGATIONS = frozenset({"no", "non", "not", "without", "never", "don", "doesn", "
 NO_KNOWN = ("no", "known")
 # The census's answer for a condition that does not limit day-to-day activities.
 NOT_AT_ALL = ("not", "at", "all")
+# The census counts residents by single year of age, up to 100 and over.
+OLDEST = 100
+# A whole label that gives an age: a band such as "18-24", "25 to 34", "65+",
+# "65 and over", "Over 65" or "Under 18", or a person's exact age such as "34",
+# each with "aged" or "years" around it or not. A label with any other words
+# is not an age, so it says nothing more about a person than its band does.
+AGE_BAND = re.compile(
+    r"(?i)\s*(?:aged?\s*)?"
+    r"(?:(?P<low>\d{1,3})\s*(?:-|–|to)\s*(?P<high>\d{1,3})"
+    r"|(?P<start>\d{1,3})\s*(?:\+|plus|(?:and|or)\s*(?:over|older|above))"
+    r"|over\s*(?P<over>\d{1,3})"
+    r"|under\s*(?P<under>\d{1,3})"
+    r"|(?P<exact>\d{1,3}))"
+    r"\s*(?:years?|yrs?)?(?:\s*old)?\s*"
+)
+# The bands exact ages go in when no label gives a band: the census's broad
+# bands, with its youngest and its oldest joined.
+BROAD_BANDS = ((0, 15), (16, 24), (25, 34), (35, 49), (50, 64), (65, 74), (75, OLDEST))
 
 
 @dataclass(frozen=True)
@@ -168,6 +187,8 @@ class _Characteristic:
     not_known: frozenset[str] = frozenset()
     # What a person must confirm about this characteristic in particular.
     checks: tuple[Check, ...] = ()
+    # The categories to fetch, in Nomis's own form, when not all of them.
+    categories: str | None = None
 
     @property
     def keys(self) -> tuple[str, ...]:
@@ -256,15 +277,46 @@ DISABILITY = _Characteristic(
         ),
     ),
 )
-CHARACTERISTICS = {item.id: item for item in (ETHNIC_GROUP, SEX, DISABILITY)}
+
+
+def _census_age(age: int) -> str:
+    """The name Census 2021 table TS007 gives a single year of age."""
+    if age == 0:
+        return "Aged under 1 year"
+    if age == 1:
+        return "Aged 1 year"
+    if age == OLDEST:
+        return f"Aged {OLDEST} years and over"
+    return f"Aged {age} years"
+
+
+# Census 2021 table TS007 counts residents by single year of age. Codes 1 to
+# 101 are those years; the others are totals of bands, which are not fetched.
+# A charity's own bands are compared, read from its labels: see _age_groups.
+AGE = _Characteristic(
+    id="age",
+    label="Age",
+    dataset=CENSUS_AGE,
+    dimension="c2021_age_102",
+    groups=tuple(
+        _Group(str(age), _census_age(age), frozenset()) for age in range(OLDEST + 1)
+    ),
+    caveat=(
+        "The census counts each resident's age on 21 March 2021, so the people "
+        "of your area are older now. Your people's ages are as you recorded "
+        "them. Only the ages your groups cover are compared."
+    ),
+    categories="1...101",
+)
+CHARACTERISTICS = {item.id: item for item in (ETHNIC_GROUP, SEX, DISABILITY, AGE)}
 
 INFO = AnalysisInfo(
     id=ANALYSIS_ID,
     title="Who we are missing",
     question="Who do we reach less than their share of the people who live here?",
     summary=(
-        "Counts the people you helped by ethnic group, sex or disability and sets "
-        "their shares against the shares of residents of your area in the "
+        "Counts the people you helped by ethnic group, sex, disability or age, "
+        "and sets their shares against the shares of residents of your area in the "
         "2021 Census. It shows which groups you reach less than you would "
         "expect."
     ),
@@ -277,14 +329,20 @@ INFO = AnalysisInfo(
                 "their ethnic group."
             ),
             example="Black Caribbean",
-            # A label can be the same as a census group name, or the name of a
-            # characteristic such as "Disability", and the result names those.
-            # It repeats no other label.
+            # A label can be the same as a census group name, the name of a
+            # characteristic such as "Disability", or an age band such as
+            # "18-24", and the result can name those. It repeats no other label.
             reported=True,
             reported_values=(
-                *(key for item in CHARACTERISTICS.values() for key in item.keys),
+                *(
+                    key
+                    for item in CHARACTERISTICS.values()
+                    if item is not AGE
+                    for key in item.keys
+                ),
                 *(item.label for item in CHARACTERISTICS.values()),
             ),
+            reported_pattern=AGE_BAND.pattern,
         ),
         Role(
             name="postcode",
@@ -453,9 +511,11 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
         _note_catchment(placed.found, sum(weights), catchment, privacy, trail)
     _note_groups(groups, privacy, trail)
     people, not_matched = groups.people, groups.not_matched
-    lived = _residents_of(catchment, residents)
+    lived = _residents_of(catchment, residents, groups.compared)
+    if characteristic is AGE:
+        _note_ages(groups.compared, trail)
     hide = cells_to_hide(people, threshold)
-    rows = _group_rows(characteristic, people, lived, hide, cut)
+    rows = _group_rows(groups.compared, people, lived, hide, cut)
     figures = _figures(
         supplied, sum(weights), people, not_matched, lived, rows, privacy
     )
@@ -496,9 +556,9 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
         working=tuple(trail.working),
         choices=(
             *trail.choices,
-            *_choices(characteristic, catchment, cut, threshold),
+            *_choices(characteristic, groups.compared, catchment, cut, threshold),
         ),
-        checks=_checks(mode, characteristic, catchment),
+        checks=_checks(mode, characteristic, groups.compared, catchment),
         caveats=(*CAVEATS, characteristic.caveat),
         warnings=tuple(trail.warnings),
         sources=tuple(trail.sources),
@@ -541,32 +601,50 @@ def _by_hand(
 ) -> dict[str, str]:
     """Read the labels a person matched to census groups themselves.
 
+    For age, each label is given an age or a band of ages, such as "18+".
+
     Returns:
-        Label, tidied, to census group name.
+        Label, tidied, to census group name, or to the ages given.
     """
     given = options.get("groups")
     if given is None:
         return {}
     known = {key.casefold(): key for key in characteristic.keys}
+    if characteristic is AGE:
+        allowed = "an age or a band of ages, such as 18-24, 65+ or Under 18"
+        wrong_entries = "do not give an age or a band of ages"
+    else:
+        allowed = f"one of: {', '.join(characteristic.keys)}"
+        wrong_entries = (
+            f"do not name a census group. The groups are: "
+            f"{', '.join(characteristic.keys)}"
+        )
     if not isinstance(given, Mapping) or not all(
         isinstance(label, str) and isinstance(group, str)
         for label, group in given.items()
     ):
-        msg = (
-            f"{said('groups')} must map each of your labels to one of: "
-            f"{', '.join(characteristic.keys)}."
-        )
+        msg = f"{said('groups')} must map each of your labels to {allowed}."
         raise AnalysisInputError(msg, option="groups")
-    wrong = sum(1 for group in given.values() if group.strip().casefold() not in known)
-    if wrong:
-        msg = (
-            f"{wrong} entries in {said('groups')} do not name a census "
-            f"group. The groups are: {', '.join(characteristic.keys)}."
-        )
-        raise AnalysisInputError(msg, option="groups")
-    return {
-        _tidy(label): known[group.strip().casefold()] for label, group in given.items()
+    named = {
+        _tidy(label): _named_group(group, characteristic, known)
+        for label, group in given.items()
     }
+    wrong = sum(
+        1 for group in given.values() if not _named_group(group, characteristic, known)
+    )
+    if wrong:
+        msg = f"{wrong} entries in {said('groups')} {wrong_entries}."
+        raise AnalysisInputError(msg, option="groups")
+    return {label: group for label, group in named.items() if group}
+
+
+def _named_group(
+    group: str, characteristic: _Characteristic, known: dict[str, str]
+) -> str:
+    """The census group a person named, or the ages they gave, or "" for neither."""
+    if characteristic is AGE:
+        return group.strip() if _read_ages(group) else ""
+    return known.get(group.strip().casefold(), "")
 
 
 # --- residents -------------------------------------------------------------
@@ -652,13 +730,14 @@ def _fetch_residents(characteristic_id: str) -> _Residents:
     characteristic = CHARACTERISTICS[characteristic_id]
     name_column = f"{characteristic.dimension}_name"
     wanted = ("geography_code", "geography_name", name_column, "obs_value")
-    loaded = load_ons(
-        characteristic.dataset,
-        geography_type="LAD",
-        time="latest",
-        measures=COUNT_MEASURE,
-        select=list(wanted),
-    )
+    query: dict[str, Any] = {
+        "time": "latest",
+        "measures": COUNT_MEASURE,
+        "select": list(wanted),
+    }
+    if characteristic.categories:
+        query[characteristic.dimension] = characteristic.categories
+    loaded = load_ons(characteristic.dataset, geography_type="LAD", **query)
     frame = nw.from_native(loaded, eager_only=True)
     if any(name not in frame.columns for name in wanted):
         msg = "The table has no count of each group for each local authority."
@@ -880,9 +959,31 @@ def _says_not_disabled(found: list[str]) -> bool:
 
 
 @dataclass(frozen=True)
-class _Groups:
-    """People counted by census group, and the people matched to none."""
+class _Compared:
+    """A group the run compares: its name and the census groups it is made of.
 
+    For ethnic group, sex and disability, each is one census group. For age,
+    each is one of the charity's own bands, made of single years of age.
+    """
+
+    name: str
+    positions: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class _Ages:
+    """The ages a label gives: a band, or one person's exact age."""
+
+    youngest: int
+    oldest: int
+    exact: bool = False
+
+
+@dataclass(frozen=True)
+class _Groups:
+    """People counted by the groups compared, and the people matched to none."""
+
+    compared: tuple[_Compared, ...]
     people: list[int]
     not_matched: int
     blank: int
@@ -902,9 +1003,13 @@ def _count_groups(
     by_hand: dict[str, str],
     threshold: int,
 ) -> _Groups:
-    """Count people by census group, in census order.
+    """Count people by the groups compared, in census order or by age.
 
     Nothing is written yet: see :func:`_note_groups`.
+
+    Raises:
+        AnalysisInputError: If too few people are matched to a group, or two
+            age bands overlap.
     """
     per_label: Counter[str] = Counter()
     blank = 0
@@ -915,12 +1020,20 @@ def _count_groups(
             blank += weight
         else:
             per_label[_tidy(label)] += weight
+    if characteristic is AGE:
+        compared, group_of = _age_groups(per_label, by_hand)
+    else:
+        compared = tuple(
+            _Compared(key, (i,)) for i, key in enumerate(characteristic.keys)
+        )
+        group_of = {
+            label: by_hand.get(label) or _match(label, characteristic)
+            for label in per_label
+        }
     counts: Counter[str] = Counter()
     not_matched = blank
-    set_by_hand = 0
     for label, people in per_label.items():
-        group = by_hand.get(label) or _match(label, characteristic)
-        set_by_hand += label in by_hand
+        group = group_of[label]
         if group is None:
             not_matched += people
         else:
@@ -928,8 +1041,93 @@ def _count_groups(
     if sum(counts.values()) < threshold:
         msg = _too_few_matched(not_matched, threshold)
         raise AnalysisInputError(msg, role="group")
-    people = [counts[key] for key in characteristic.keys]
-    return _Groups(people, not_matched, blank, len(per_label), set_by_hand)
+    set_by_hand = sum(1 for label in per_label if label in by_hand)
+    people = [counts[group.name] for group in compared]
+    return _Groups(compared, people, not_matched, blank, len(per_label), set_by_hand)
+
+
+def _age_groups(
+    labels: Iterable[str], by_hand: dict[str, str]
+) -> tuple[tuple[_Compared, ...], dict[str, str | None]]:
+    """The bands a charity's labels give, and the band each label goes in.
+
+    An exact age goes in the band that holds it, or in the census's broad
+    bands when no label gives a band. A label that gives no age goes in none.
+
+    Raises:
+        AnalysisInputError: If two bands overlap.
+    """
+    ages = {label: _read_ages(by_hand.get(label, label)) for label in labels}
+    bands = sorted(
+        {
+            (read.youngest, read.oldest)
+            for read in ages.values()
+            if read and not read.exact
+        }
+    ) or list(BROAD_BANDS)
+    for earlier, later in pairwise(bands):
+        if later[0] <= earlier[1]:
+            msg = (
+                f"Two of your age groups overlap: {_ages_text(*earlier)} and "
+                f"{_ages_text(*later)}. Each age must be in one group. Use "
+                f"{said('groups')} to put a label in another group."
+            )
+            raise AnalysisInputError(msg, role="group")
+    compared = tuple(
+        _Compared(
+            f"Aged {_ages_text(youngest, oldest)}", tuple(range(youngest, oldest + 1))
+        )
+        for youngest, oldest in bands
+    )
+    return compared, {label: _band_of(read, compared) for label, read in ages.items()}
+
+
+def _band_of(ages: _Ages | None, compared: tuple[_Compared, ...]) -> str | None:
+    """The name of the band a label's ages go in, or None."""
+    if ages is None:
+        return None
+    for group in compared:
+        youngest, oldest = group.positions[0], group.positions[-1]
+        if ages.exact and youngest <= ages.youngest <= oldest:
+            return group.name
+        if (youngest, oldest) == (ages.youngest, ages.oldest):
+            return group.name
+    return None
+
+
+def _read_ages(label: str) -> _Ages | None:
+    """Read a whole label as the ages it gives, or None when it gives none.
+
+    "Under 18" is 0 to 17. "65+", "65 and over" and "Over 65" are 65 and over,
+    as forms mean by "over 65". Ages above 100 are 100 and over, as the census
+    counts them. A bare number, such as "34", is one person's exact age.
+    """
+    read = AGE_BAND.fullmatch(label)
+    if read is None:
+        return None
+    if read["exact"]:
+        age = min(int(read["exact"]), OLDEST)
+        return _Ages(age, age, exact=True)
+    if read["under"]:
+        youngest, oldest = 0, int(read["under"]) - 1
+    elif read["low"]:
+        youngest, oldest = int(read["low"]), int(read["high"])
+    else:
+        youngest, oldest = int(read["start"] or read["over"]), OLDEST
+    if not 0 <= youngest <= oldest:
+        return None
+    return _Ages(min(youngest, OLDEST), min(oldest, OLDEST))
+
+
+def _ages_text(youngest: int, oldest: int) -> str:
+    """Write a band of ages as the result names it, such as "18 to 24"."""
+    if oldest >= OLDEST:
+        return f"{youngest} and over"
+    if youngest == 0:
+        return f"under {oldest + 1}"
+    if youngest == oldest:
+        return str(youngest)
+    return f"{youngest} to {oldest}"
 
 
 def _note_groups(groups: _Groups, privacy: LeftOut, trail: Trail) -> None:
@@ -1102,31 +1300,76 @@ def _note_catchment(
         )
 
 
-def _residents_of(catchment: _Catchment, residents: _Residents) -> list[float]:
-    """Total the catchment's residents by group."""
+def _residents_of(
+    catchment: _Catchment, residents: _Residents, compared: tuple[_Compared, ...]
+) -> list[float]:
+    """Total the catchment's residents in each group compared."""
     if not catchment.codes:
         msg = (
             f"The census figures list no local authority in {catchment.label}. "
             f"Check {said('catchment')}."
         )
         raise AnalysisInputError(msg, option="catchment")
-    by_group = zip(*(residents.counts[code] for code in catchment.codes), strict=True)
-    return [sum(column) for column in by_group]
+    by_census_group = [
+        sum(column)
+        for column in zip(
+            *(residents.counts[code] for code in catchment.codes), strict=True
+        )
+    ]
+    return [
+        sum(by_census_group[position] for position in group.positions)
+        for group in compared
+    ]
+
+
+def _note_ages(compared: tuple[_Compared, ...], trail: Trail) -> None:
+    """Write which ages were compared, and which residents were left out."""
+    covered = {position for group in compared for position in group.positions}
+    gaps = [
+        _ages_text(run[0], run[-1])
+        for run in _runs(age for age in range(OLDEST + 1) if age not in covered)
+    ]
+    left_out = (
+        f"Residents aged {names(gaps)} are left out, as none of your groups "
+        "covers them."
+        if gaps
+        else "Your groups cover every age, so every resident is compared."
+    )
+    trail.working.append(
+        Step(
+            title="Compared these ages",
+            detail=(
+                f"Your labels give {len(compared)} age groups. Each is set "
+                f"against the residents of the same ages. {left_out}"
+            ),
+        )
+    )
+
+
+def _runs(ages: Iterable[int]) -> list[list[int]]:
+    """Split ages, youngest first, into runs of ages that follow on."""
+    runs: list[list[int]] = []
+    for age in ages:
+        if runs and runs[-1][-1] == age - 1:
+            runs[-1].append(age)
+        else:
+            runs.append([age])
+    return runs
 
 
 # --- the table and figures -------------------------------------------------
 
 
 def _group_rows(
-    characteristic: _Characteristic,
+    compared: tuple[_Compared, ...],
     people: list[int],
     lived: list[float],
     hide: list[bool],
     cut: float,
 ) -> list[dict[str, Any]]:
-    """Build one row per census group."""
+    """Build one row per group compared."""
     rows = []
-    for i, key in enumerate(characteristic.keys):
+    for i, key in enumerate(group.name for group in compared):
         share = percent(people[i], sum(people))
         share_of_residents = percent(lived[i], sum(lived))
         ratio = None
@@ -1335,6 +1578,7 @@ def _groups_with_nobody(under: list[dict[str, Any]]) -> str:
 
 def _choices(
     characteristic: _Characteristic,
+    compared: tuple[_Compared, ...],
     catchment: _Catchment,
     cut: float,
     threshold: int,
@@ -1351,9 +1595,13 @@ def _choices(
         Choice(
             id="groups",
             label="Groups compared",
-            value=list(characteristic.keys),
+            value=[group.name for group in compared],
             reason=(
-                "These are the groups the 2021 Census publishes for every "
+                "These are the age groups your labels give, or the census's "
+                "broad bands when your labels give exact ages only. The 2021 "
+                "Census counts residents of every age in every local authority."
+                if characteristic is AGE
+                else "These are the groups the 2021 Census publishes for every "
                 "local authority. Your labels were matched to them by their "
                 f"wording, unless {said('groups')} set them."
             ),
@@ -1387,7 +1635,10 @@ def _choices(
 
 
 def _checks(
-    mode: str, characteristic: _Characteristic, catchment: _Catchment
+    mode: str,
+    characteristic: _Characteristic,
+    compared: tuple[_Compared, ...],
+    catchment: _Catchment,
 ) -> tuple[Check, ...]:
     """List what a person must confirm before using the figures."""
     if mode == "group_counts":
@@ -1411,7 +1662,7 @@ def _checks(
             id="labels_matched",
             question=(
                 "Were your labels matched to the right groups: "
-                f"{', '.join(characteristic.keys)}?"
+                f"{', '.join(group.name for group in compared)}?"
             ),
             why=(
                 "Labels were matched by their wording, which can be wrong for "
@@ -1455,7 +1706,8 @@ def _privacy(threshold: int, trail: Trail) -> Privacy:
             "A count is hidden when it is small and is about a group.",
             SECOND_COUNT_NOTE,
             LEFT_OUT_NOTE,
-            "The result names census groups, never the labels in your data.",
+            "The result names census groups, or age bands in its own words, "
+            "never the labels in your data.",
             "People matched to no group are left out of the shares, so their "
             "number is hidden when it is small, like any few people left out.",
             "The census figures are public counts and are shown in full.",

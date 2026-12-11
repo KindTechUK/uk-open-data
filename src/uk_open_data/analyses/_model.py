@@ -69,6 +69,11 @@ class Role:
     other value in the column. When no values are listed, every value of a
     reported column is a public name, and the caller leaves the column out.
 
+    ``reported_pattern`` is a regular expression for more values the result
+    may repeat, such as age bands like "18-24", which cannot all be listed. A
+    value that matches it in full is a public name as a listed one is. The
+    pattern carries its own flags, such as ``(?i)``.
+
     ``amount`` is True when the column holds a number the analysis adds up, such
     as a count of people or a volume. A total of it appears in the result, so
     where one row is the only one for its place or group, that row's number
@@ -82,6 +87,7 @@ class Role:
     example: str = ""
     reported: bool = False
     reported_values: tuple[str, ...] = ()
+    reported_pattern: str = ""
     amount: bool = False
 
 

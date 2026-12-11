@@ -189,6 +189,7 @@ def test_characteristics_can_be_picked_from_a_list(capsys):
         ("ethnic_group", "Ethnic group"),
         ("sex", "Sex"),
         ("disability", "Disability"),
+        ("age", "Age"),
     ]
     assert main(["analysis", "describe", ANALYSIS_ID]) == EXIT_OK
     assert '    "sex": Sex' in capsys.readouterr().out
@@ -209,6 +210,7 @@ def test_only_the_census_names_are_public_in_the_group_column():
         "Ethnic group",
         "Sex",
         "Disability",
+        "Age",
     )
     assert group.reported_values == expected
     assert info.to_dict()["roles"][0]["reported_values"] == list(expected)
@@ -887,7 +889,7 @@ def test_grouping_by_disability_asks_what_a_yes_meant(nomis):
     assert "disability_question" not in [c.id for c in _run(CLIENTS).checks]
 
 
-@pytest.mark.parametrize("characteristic", ["age", "", None, 3])
+@pytest.mark.parametrize("characteristic", ["religion", "", None, 3])
 def test_unknown_characteristic_is_rejected(nomis, characteristic):
     with pytest.raises(AnalysisInputError, match="'What people are grouped by'"):
         _run(
@@ -1248,13 +1250,13 @@ def test_kept_figures_for_other_groups_are_not_read_as_these(nomis):
 
 
 def test_keeping_figures_needs_a_known_characteristic_and_every_group():
-    with pytest.raises(ValueError, match="No characteristic called 'age'"):
-        keep_residents("age", KEPT, note="invented for a test.")
+    with pytest.raises(ValueError, match="No characteristic called 'religion'"):
+        keep_residents("religion", KEPT, note="invented for a test.")
     short = [("E09000023", "Lewisham", {"Asian": 1, "Black": 2})]
     with pytest.raises(ValueError, match="needs a count for"):
         keep_residents("ethnic_group", short, note="invented for a test.")
-    with pytest.raises(ValueError, match="No characteristic called 'age'"):
-        download_residents("age")
+    with pytest.raises(ValueError, match="No characteristic called 'religion'"):
+        download_residents("religion")
 
 
 # --- the command line ------------------------------------------------------

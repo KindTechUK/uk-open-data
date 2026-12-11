@@ -205,6 +205,7 @@ PROBES: dict[str, Callable[[], Any]] = {
     ],
     "nomis-nm_2041_1": lambda: _kept(download_residents("ethnic_group"), "residents"),
     "nomis-nm_2056_1": lambda: _kept(download_residents("disability"), "residents"),
+    "nomis-nm_2027_1": lambda: _kept(download_residents("age"), "residents"),
     "postcodes-io": lambda: lookup_postcodes([PUBLIC_POSTCODE]),
     "ons-postcode-lookup": _postcode_table,
     "ons-local-authority-centres": lambda: _kept(download_centres(), "centres"),

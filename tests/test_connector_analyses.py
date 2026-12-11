@@ -270,9 +270,24 @@ class TestReportedRoles:
         assert answer["status"] == "ok"
         assert answer["result"]["warnings"] == [f"{group} looks unusual"]
 
+    @pytest.mark.parametrize("group", ["18-24", " 65 - 74 "])
+    def test_a_value_the_role_pattern_matches_may_come_back(self, group: str) -> None:
+        answer = run_analysis_on_counts(
+            "reach-by-group", [{"group": group, "count": 12}]
+        )
+
+        assert answer["status"] == "ok"
+        assert answer["result"]["warnings"] == [f"{group} looks unusual"]
+
     @pytest.mark.parametrize(
         "label",
-        ["Black Caribbean", "White British", "Zebedee Quillfeather", "ZZ99 9KC"],
+        [
+            "Black Caribbean",
+            "White British",
+            "Zebedee Quillfeather",
+            "ZZ99 9KC",
+            "Zebedee 18-24",
+        ],
     )
     def test_a_value_the_role_does_not_list_is_withheld(self, label: str) -> None:
         rows = [{"group": label, "count": 12}]

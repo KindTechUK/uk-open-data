@@ -954,8 +954,8 @@ It accepts three shapes of data:
 | `group_counts` | `group`, `count` | Already totalled by group |
 | `people` | `group` | One row per person, with their group and no location |
 
-The `group` column holds each person's ethnic group, their sex, or whether
-they are disabled, in your own words. The analysis matches each label to a group the 2021 Census publishes,
+The `group` column holds each person's ethnic group, their sex, whether
+they are disabled, or their age, in your own words. The analysis matches each label to a group the 2021 Census publishes,
 counts your people by group, and sets each group's share of your people
 against its share of the residents of **the area you serve**. A group is
 **under-represented** when its share of your people is below four fifths of
@@ -968,6 +968,7 @@ Choose what the column holds with the `characteristic` option:
 | `"ethnic_group"` (default) | Asian, Black, Mixed, White, Other | TS021 |
 | `"sex"` | Female, Male | TS008 |
 | `"disability"` | Disabled, Not disabled | TS038 |
+| `"age"` | Your own age bands, such as Aged 18 to 24 | TS007, by single year of age |
 
 Labels are matched by their wording. "Black Caribbean" is Black, "White and
 Black Caribbean" is Mixed, "Any other ethnic group" is Other, and "Not stated"
@@ -1002,10 +1003,23 @@ whether people have "a disability or a long-term health condition", a yes also
 takes in people the census counts as not disabled, so set where your answers
 belong with `groups`. The result asks about this in its checks.
 
-The result names the census groups. It never repeats one of your own labels.
-The `group` role lists the census group names, and the names of the
-characteristics such as "Disability", as its `reported_values`, because a
-label of yours can be the same as one of them.
+For age, the groups are your own bands, read from your labels, so any form
+compares like for like. The residents of the same ages are added up from the
+census's count of each single year of age.
+
+- **A label is read as a band** when it is only a range of ages: "18-24", "25 to 34", "Aged 35-44 years", "65+", "65 and over", "Over 65" or "Under 18". "Over 65" is read as 65 and over, as forms mean it.
+- **A bare number is a person's exact age**, such as "34". It goes in your band that holds it. When no label gives a band, exact ages go in the census's broad bands: under 16, 16 to 24, 25 to 34, 35 to 49, 50 to 64, 65 to 74, and 75 and over.
+- **Only the ages your bands cover are compared.** If your bands start at 18, residents under 18 are left out, and the working says which ages were left out.
+- **Bands that overlap**, such as "18-24" and "20-29", stop the run, because an age can be in one group only.
+- **A label that is not an age**, such as "Adult", matches nothing. Say which band it belongs to with `groups`, as in `{"Adult": "18+"}`.
+
+The result names the census groups, or your age bands in its own words, such
+as "Aged 18 to 24". It never repeats one of your own labels. The `group` role
+lists the census group names, and the names of the characteristics such as
+"Disability", as its `reported_values`, because a label of yours can be the
+same as one of them. Its `reported_pattern` matches a label that is only an
+age band, which a result may repeat too, because such a label says nothing
+more about a person than the band does.
 
 With postcodes the analysis works out the area you serve as the first analysis does: the
 local authorities that each hold at least 5% of the people it could place.

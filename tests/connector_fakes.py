@@ -425,6 +425,8 @@ GROUPS = {
             "example": "Black Caribbean",
             "reported": True,
             "reported_values": ["Asian", "Black", "Mixed", "White", "Other"],
+            # A label that is only a range, such as an age band, is public too.
+            "reported_pattern": r"(?i)\s*\d+\s*-\s*\d+\s*",
         },
         {
             "name": "count",
