@@ -72,3 +72,69 @@ check fetches the latest quarter to make sure it still reads.
 | Credit | Source: Ministry of Housing, Communities and Local Government, statutory homelessness detailed local authority-level tables, April to June 2026. Contains public sector information licensed under the Open Government Licence v3.0. |
 
 `list_datasets()` lists it as `mhclg-homelessness`.
+
+## Wales: `load_homelessness_wales(year)`
+
+Wales has its own homelessness law, the Housing (Wales) Act 2014, and the
+Welsh Government publishes its own figures on
+[StatsWales](https://stats.gov.wales/en-GB/e856209f-09d4-4e98-824c-19c101813f67):
+the households that councils in Wales helped under each duty, by financial
+year.
+
+```python
+from uk_open_data.homelessness import load_homelessness_wales
+
+councils = load_homelessness_wales("latest")
+councils[["geography_name", "relief_households"]]
+```
+
+`year` has no default, so your code says which figures it reads:
+
+| `year` | What it reads |
+|---|---|
+| `"latest"` | The latest financial year, such as 2025-26 |
+| A year, such as `"2024-25"` | That financial year, written as StatsWales writes it |
+| `"all"` | Every year since 2015-16 |
+
+A year the table doesn't hold raises a `ValueError` that names the years it
+runs from and to.
+
+It returns one row per council in Wales and year, 22 councils a year:
+
+| Column | What it holds |
+|---|---|
+| `geography_code` | The council's code, matched by ONS from the name StatsWales gives, as StatsWales gives no code |
+| `geography_name` | The council's name |
+| `year` | The financial year, such as "2025-26" |
+| `prevention_households` | Households threatened with homelessness whose prevention duty (section 66) ended in the year |
+| `prevention_successful` | Those whose homelessness was prevented |
+| `relief_households` | Homeless households whose relief duty (section 73) ended in the year |
+| `relief_successful` | Those whose homelessness was relieved |
+| `main_duty_households` | Households unintentionally homeless and in priority need whose main housing duty (section 75) ended in the year |
+| `main_duty_discharged` | Those for whom the duty was positively discharged |
+
+Each count is of households whose duty **ended** in the year, whatever the
+outcome. A household whose homelessness could not be prevented goes on to the
+relief duty, so it can be counted under both. StatsWales rounds each count to
+the nearest 3 and holds back any below 3, so such a count is missing (null),
+never zero.
+
+Wales's duties are not England's, which come from the Homelessness Reduction
+Act 2017, so these figures are not set beside MHCLG's. The
+[analyses](analyses.md#need-against-reach) take two needs for Wales alone:
+`owed_a_prevention_duty_wales` and `owed_a_relief_duty_wales`.
+
+The loader reads the whole table, every year at once, from the StatsWales API
+as CSV, and keeps the rows of each council's number of households. Rows for
+Wales and its regions, rates per 10,000 households and percentages are left
+out. The figures are fetched once and held for the rest of the session.
+`clear_wales_cache()` forgets them.
+
+| | |
+|---|---|
+| Publisher | Welsh Government, through StatsWales |
+| Coverage | Wales, yearly from 2015-16 |
+| Licence | [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/) |
+| Credit | Source: Welsh Government, households for which assistance has been provided by outcome, StatsWales. Contains public sector information licensed under the Open Government Licence v3.0. |
+
+`list_datasets()` lists it as `welsh-government-homelessness`.

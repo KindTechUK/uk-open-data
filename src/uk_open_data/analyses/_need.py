@@ -64,6 +64,7 @@ from uk_open_data.analyses.sources import (
     ONS_LOCAL_AUTHORITY_LOOKUPS,
     ONS_POLICE_RECORDED_CRIME,
     UKHSA_CHILDHOOD_VACCINATIONS,
+    WELSH_GOVERNMENT_HOMELESSNESS,
     kept_copy,
     nomis_table,
 )
@@ -79,6 +80,7 @@ from uk_open_data.areas import (
 from uk_open_data.crime import api as crime
 from uk_open_data.fuel_poverty import api as fuel_poverty
 from uk_open_data.homelessness import api as homelessness
+from uk_open_data.homelessness import wales as homelessness_wales
 from uk_open_data.low_income import api as low_income
 from uk_open_data.ons import load_ons
 from uk_open_data.vaccinations import api as vaccinations
@@ -516,6 +518,47 @@ def _offences(measure_id: str, label: str, column: str) -> Measure:
     )
 
 
+_WELSH_DUTIES = (
+    "Wales's duties come from the Housing (Wales) Act 2014 and England's from "
+    "the Homelessness Reduction Act 2017, so the two nations count differently, "
+    "and these figures cover Wales alone. StatsWales rounds each count to the "
+    "nearest 3 and holds back any below 3, so such a council is left out."
+)
+
+
+def _welsh_duty(measure_id: str, label: str, column: str, counted: str) -> Measure:
+    """Describe the households Welsh councils helped under one duty as a need.
+
+    Args:
+        measure_id: The name the need option takes.
+        label: What is counted, in a few words.
+        column: The column of
+            :func:`uk_open_data.homelessness.load_homelessness_wales` it reads.
+        counted: Which households are counted, as the caveat's first sentence.
+    """
+    return council_measure(
+        measure_id=measure_id,
+        label=label,
+        source=WELSH_GOVERNMENT_HOMELESSNESS,
+        load=lambda: homelessness_wales.load_homelessness_wales(
+            homelessness_wales.LATEST
+        ),
+        column=column,
+        period="year",
+        origin="Welsh Government",
+        nations=("W",),
+        reason=(
+            "Councils in Wales report the households they help under each "
+            "duty to the Welsh Government every year."
+        ),
+        caveat=f"{counted} {_WELSH_DUTIES} {_AGAINST_HOUSEHOLDS}",
+        advice=(
+            "StatsWales's table may have moved or changed. It is at "
+            f"{homelessness_wales.DATASET_PAGE}."
+        ),
+    )
+
+
 MEASURES = {
     measure.id: measure
     for measure in (
@@ -644,6 +687,23 @@ MEASURES = {
             "violence_against_the_person",
             "Violence against the person recorded by the police",
             "violence_against_the_person",
+        ),
+        _welsh_duty(
+            "owed_a_prevention_duty_wales",
+            "Households in Wales helped under the homelessness prevention duty",
+            "prevention_households",
+            "The figures count households, not people: those threatened with "
+            "homelessness whose prevention duty (section 66) ended in one "
+            "financial year, whatever the outcome.",
+        ),
+        _welsh_duty(
+            "owed_a_relief_duty_wales",
+            "Households in Wales helped under the homelessness relief duty",
+            "relief_households",
+            "The figures count households, not people: homeless households "
+            "whose relief duty (section 73) ended in one financial year, "
+            "whatever the outcome. A household whose homelessness could not "
+            "be prevented is counted here and under the prevention duty.",
         ),
     )
 }
@@ -1400,6 +1460,7 @@ def clear_need_cache() -> None:
     low_income.clear_cache()
     vaccinations.clear_cache()
     crime.clear_cache()
+    homelessness_wales.clear_cache()
 
 
 def _built_in(need: str) -> Measure:

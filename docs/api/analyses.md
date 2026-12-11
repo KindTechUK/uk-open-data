@@ -694,6 +694,8 @@ Choose the need with the `need` option:
 | `"residents"` | Everyone who lives there, of every age, Census 2021. Use it when what you offer is for anyone |
 | `"owed_a_homelessness_duty"` | Households a council assessed as owed a homelessness prevention or relief duty in the latest quarter, England only, from MHCLG |
 | `"in_temporary_accommodation"` | Households in temporary accommodation on the last day of the latest quarter, England only, from MHCLG. A household placed in another council's area is counted by the council that placed it |
+| `"owed_a_prevention_duty_wales"` | Households in Wales threatened with homelessness whose prevention duty (section 66 of the Housing (Wales) Act 2014) ended in the latest financial year, Wales only, from the Welsh Government. Wales counts its duties differently from England, so this is not set beside `owed_a_homelessness_duty` |
+| `"owed_a_relief_duty_wales"` | Homeless households in Wales whose relief duty (section 73) ended in the latest financial year, Wales only, from the Welsh Government. A household whose homelessness could not be prevented is counted here as well as under prevention |
 | `"households_in_fuel_poverty"` | Households in fuel poverty in one year, England only, from DESNZ. Modelled estimates, published as Official Statistics in Development |
 | `"children_in_low_income_families"` | Children under 16 in relative low income families, before housing costs, in the latest financial year, England and Wales, from DWP. This is DWP's headline measure |
 | `"children_in_low_income_families_after_housing_costs"` | The same children, with income counted after housing costs, so more children count where housing costs more, from DWP |

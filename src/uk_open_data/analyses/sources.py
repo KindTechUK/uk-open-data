@@ -20,6 +20,7 @@ from uk_open_data.crime.api import DATASET_PAGE as CRIME_PAGE
 from uk_open_data.education.api import API_DOCS
 from uk_open_data.fuel_poverty.api import RELEASE_PAGE as FUEL_POVERTY_PAGE
 from uk_open_data.homelessness.api import LIVE_TABLES_PAGE
+from uk_open_data.homelessness.wales import DATASET_PAGE as WALES_HOMELESSNESS_PAGE
 from uk_open_data.imd.api import (
     COMPOSITE_IMD_URL,
     ENGLAND_IMD_2019_URL,
@@ -249,6 +250,22 @@ MHCLG_HOMELESSNESS = Source(
     used_for=(
         "Households owed a homelessness duty, and households in temporary "
         "accommodation, in each council."
+    ),
+)
+
+WELSH_GOVERNMENT_HOMELESSNESS = Source(
+    id="welsh-government-homelessness",
+    name=(
+        "Households for which assistance has been provided by outcome "
+        "(Housing (Wales) Act 2014)"
+    ),
+    publisher="Welsh Government, through StatsWales",
+    url=WALES_HOMELESSNESS_PAGE,
+    licence=OGL,
+    edition="Yearly, by financial year. A result names the year it used",
+    used_for=(
+        "Households helped under the homelessness prevention and relief "
+        "duties, in each council in Wales."
     ),
 )
 

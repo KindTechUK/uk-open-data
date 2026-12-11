@@ -151,6 +151,8 @@ def test_needs_can_be_picked_from_a_list():
         "children_without_mmr2_by_5",
         "recorded_crime",
         "violence_against_the_person",
+        "owed_a_prevention_duty_wales",
+        "owed_a_relief_duty_wales",
     ]
 
 
@@ -220,8 +222,10 @@ def test_need_must_be_chosen(nomis):
         "in low income families, before housing costs; Children under 16 in "
         "low income families, after housing costs; Children without a first "
         "dose of MMR vaccine by age 2; Children without a second dose of MMR "
-        "vaccine by age 5; Crimes recorded by the police, excluding fraud; or "
-        "Violence against the person recorded by the police. The places listed "
+        "vaccine by age 5; Crimes recorded by the police, excluding fraud; "
+        "Violence against the person recorded by the police; Households in "
+        "Wales helped under the homelessness prevention duty; or Households in "
+        "Wales helped under the homelessness relief duty. The places listed "
         "depend on who your provision is for, so the analysis does not choose "
         "for you."
     )

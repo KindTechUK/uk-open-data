@@ -646,6 +646,26 @@ each page as JSON at the page's address followed by `/data`.
 
 ---
 
+## StatsWales homelessness
+
+The Welsh Government publishes
+[households for which assistance has been provided by outcome](https://stats.gov.wales/en-GB/e856209f-09d4-4e98-824c-19c101813f67)
+on the new StatsWales platform, the one the WIMD 2025 loader reads. Its API
+gives the whole dataset as one CSV at
+`https://api.stats.gov.wales/v2/e856209f-09d4-4e98-824c-19c101813f67/data?lang=en-gb&format=csv`,
+starting with a byte-order mark. `…/filters` lists each dimension's values.
+
+| Item | Value |
+|---|---|
+| Columns | `Data values`, `Data description`, `Period`, `Area`, `Outcomes`, `Notes` |
+| Measures | `Data description` is "Number", "Rate per 10,000 households" or "Percentage (%)". The loader keeps "Number" |
+| Years | `Period`, financial years from "2015-16" to "2025-26" |
+| Areas | `Area` names Wales, its three regions and its 22 councils, with no ONS code. The filters give StatsWales's own numbers, such as 512 for the Isle of Anglesey. The loader matches each council's name to ONS's; all 22 are the same |
+| Outcomes | Six: for each of sections 66 (prevention), 73 (relief) and 75 (main duty), all households whose duty ended, starting "Eligible", and those it ended well for, starting "Successful prevention", "Successfully relieved" or "Positively discharged". The loader reads the section from "(Section 66)" |
+| Disclosure | Counts are rounded to the nearest 3, on their own, and those below 3 are left blank, so a council's counts need not add up to Wales's |
+
+---
+
 ## Dataset Aliases
 
 Instead of remembering NOMIS dataset IDs like `NM_2002_1`, you can use

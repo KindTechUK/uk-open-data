@@ -31,6 +31,7 @@ from uk_open_data.crime import api as crime_api
 from uk_open_data.education import list_publications, load_education
 from uk_open_data.fuel_poverty import api as fuel_poverty_api
 from uk_open_data.homelessness import api as homelessness_api
+from uk_open_data.homelessness import wales as homelessness_wales
 from uk_open_data.imd import api as imd_api
 from uk_open_data.imd import download_imd, load_imd
 from uk_open_data.low_income import api as low_income_api
@@ -94,6 +95,22 @@ def _homelessness() -> list[int | None]:
     """How many councils have each count, with None for a count none of them has."""
     councils = nw.from_native(homelessness_api.load_homelessness(), eager_only=True)
     return [councils[column].count() or None for column in homelessness_api.COUNTS]
+
+
+def _homelessness_wales() -> list[Any]:
+    """How many councils have each count in the latest year, and the year.
+
+    Both needs' figures are kept too, so a column renamed is caught.
+    """
+    latest = nw.from_native(
+        homelessness_wales.load_homelessness_wales("latest"), eager_only=True
+    )
+    return [
+        latest["year"][0],
+        *(latest[column].count() or None for column in homelessness_wales.COLUMNS),
+        *_kept(download_need_figures("owed_a_prevention_duty_wales"), "figures"),
+        *_kept(download_need_figures("owed_a_relief_duty_wales"), "figures"),
+    ]
 
 
 def _fuel_poverty() -> list[int | None]:
@@ -216,6 +233,7 @@ PROBES: dict[str, Callable[[], Any]] = {
     "nimdm-2017": lambda: load_imd(nation="Northern Ireland"),
     "dft-connectivity-2025": _connectivity,
     "mhclg-homelessness": _homelessness,
+    "welsh-government-homelessness": _homelessness_wales,
     "ons-code-history": _council_codes,
     "ons-local-authority-lookups": _area_lookups,
     "desnz-fuel-poverty": _fuel_poverty,
