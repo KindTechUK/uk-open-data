@@ -1135,23 +1135,21 @@ def _kept_or_fetched(
     try:
         figures = _in_nations(measure.fetch(), measure)
     except (TypeError, ValueError, KeyError, requests.HTTPError) as error:
-        # A need that is not built in names a table the person chose.
-        named = measure.id not in MEASURES
-        if isinstance(error, requests.HTTPError) and not (
-            named and _http.lasting(error)
+        # A failed answer is let out, as for every source, and the message
+        # says whether asking again could help. Only a table the person named,
+        # one that is not built in, is theirs to change when it is refused, as
+        # one not there or with filters Nomis does not take.
+        built_in = measure.id in MEASURES
+        if isinstance(error, requests.HTTPError) and (
+            built_in or not _http.lasting(error)
         ):
-            # A failed answer is let out, as for every source, and the message
-            # says whether asking again could help. Only a table the person
-            # named that is refused, as one not there or with filters Nomis
-            # does not take, is theirs to change.
             raise
         # The error's own text can name the table a person gave, so it is
-        # left out and the message says what to check instead. A table that
-        # has changed is the person's to change only if they named it.
+        # left out and the message says what to check instead.
         msg = f"The need figures could not be loaded from {measure.origin}."
         if measure.advice:
             msg = f"{msg} {measure.advice}"
-        raise AnalysisInputError(msg, option="need" if named else None) from error
+        raise AnalysisInputError(msg, option=None if built_in else "need") from error
     cited = _with_edition(source, figures, measure)
     return figures, cited, f"Fetched from {measure.origin}."
 

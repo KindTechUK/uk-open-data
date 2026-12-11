@@ -572,12 +572,16 @@ class TestAProblemRepeatsNothingSent:
         assert answer["option"] == "need"
         assert SENT.casefold() not in json.dumps(answer).casefold()
 
+    # Not there, or refused for its filters: the table is the person's (#250).
+    @pytest.mark.parametrize("status", [None, 404, 400])
     def test_a_need_table_that_cannot_be_loaded(
-        self, monkeypatch: pytest.MonkeyPatch
+        self, status: int | None, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         dataset = f"NM_{SENT}_1"
 
         def missing(*args: object, **kwargs: object) -> None:
+            if status is not None:
+                raise _refused(status)
             raise ValueError(f"NOMIS dataset '{dataset}' does not exist.")
 
         monkeypatch.setattr(_need, "load_ons", missing)
@@ -904,9 +908,7 @@ def test_a_failure_that_will_happen_again_is_not_asked_again(
 
 def _gone_from_nomis(*args: object, **kwargs: object) -> None:
     """Nomis answering that a table is not there."""
-    response = requests.Response()
-    response.status_code = 404
-    raise requests.HTTPError("404 for https://example.invalid", response=response)
+    raise _refused(404)
 
 
 @pytest.mark.parametrize(
@@ -958,23 +960,3 @@ def test_a_built_in_needs_table_that_has_changed_is_not_blamed_on_the_need(
             "https://www.nomisweb.co.uk/."
         ],
     }
-
-
-@pytest.mark.parametrize("status", [404, 400])
-def test_a_table_the_person_named_that_is_refused_is_theirs_to_change(
-    status: int, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Nomis refusing the table, or its filters, is the person's to change."""
-
-    def refused(*args: object, **kwargs: object) -> None:
-        raise _refused(status)
-
-    monkeypatch.setattr(_need, "load_ons", refused)
-    need = {"dataset": "NM_1_1", "label": "People"}
-
-    answer = run_analysis_on_counts(
-        "need-reach", COUNCIL_COUNTS, options={"need": need}
-    )
-
-    assert answer["status"] == "input_problem"
-    assert answer["option"] == "need"
