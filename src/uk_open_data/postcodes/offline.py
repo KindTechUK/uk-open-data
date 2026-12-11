@@ -64,7 +64,7 @@ ATTRIBUTION = (
     "Contains OS data © Crown copyright and database right {year}",
     "Contains Royal Mail data © Royal Mail copyright and database right {year}",
 )
-# ONS's title for the lookup since its November 2026 edition.
+# ONS's title for the lookup, and the one it had before it was renamed.
 SOURCE_NAME = (
     "Postcode to 2021 Census Output Area to Lower Layer Super Output Area to "
     "Middle Layer Super Output Area to Local Authority District Lookup in the UK"
@@ -72,7 +72,7 @@ SOURCE_NAME = (
 _EARLIER_SOURCE_NAME = (
     "Postcode to OA (2021) to LSOA to MSOA to LAD Best Fit Lookup in the UK"
 )
-_RENAMED = date(2026, 11, 1)
+_RENAMED = date(2026, 11, 1)  # The first edition published as SOURCE_NAME.
 SOURCE_URL = "https://geoportal.statistics.gov.uk"
 
 _MAGIC = b"KTPC1\n"

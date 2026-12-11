@@ -31,7 +31,7 @@ from uk_open_data.analyses._privacy import DEFAULT_SUPPRESS_BELOW, LeftOut, is_s
 from uk_open_data.analyses.sources import (
     ONS_CODE_HISTORY,
     POSTCODES_IO,
-    ons_postcode_lookup,
+    installed_postcode_lookup,
 )
 from uk_open_data.areas import (
     CODES_YEAR,
@@ -42,7 +42,6 @@ from uk_open_data.areas import (
 from uk_open_data.postcodes import (
     PostcodeTableError,
     lookup_postcodes,
-    postcode_table_info,
     postcode_table_path,
     postcodes_to_geography,
     postcodes_to_local_authority,
@@ -830,13 +829,10 @@ def _look_up_on_this_machine(
             codes = postcodes_to_local_authority(postcodes)
         else:
             codes = postcodes_to_lsoa(postcodes)
-        info = postcode_table_info()
+        source = installed_postcode_lookup()
     except PostcodeTableError as error:
         raise AnalysisInputError(str(error)) from error
-    edition = str(info["edition"])
-    source = ons_postcode_lookup(
-        edition, tuple(info["attribution"]), str(info["source"])
-    )
+    edition = source.edition
     trail.sources.append(replace(source, used_for=_used_for(level)))
     trail.choices.append(
         Choice(

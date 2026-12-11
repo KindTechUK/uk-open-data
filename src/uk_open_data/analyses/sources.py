@@ -35,7 +35,11 @@ from uk_open_data.low_income.api import COLLECTION_PAGE
 from uk_open_data.ons._catalog import find_tables
 from uk_open_data.ons.api import NOMIS_BASE_URL
 from uk_open_data.postcodes.api import POSTCODES_BASE_URL
-from uk_open_data.postcodes.offline import SOURCE_NAME, SOURCE_URL
+from uk_open_data.postcodes.offline import (
+    SOURCE_NAME,
+    SOURCE_URL,
+    postcode_table_info,
+)
 from uk_open_data.vaccinations.api import (
     COLLECTION_PAGE as VACCINATIONS_PAGE,
 )
@@ -117,20 +121,24 @@ POSTCODES_IO = Source(
 )
 
 
-def ons_postcode_lookup(
-    edition: str, attribution: tuple[str, ...], name: str = SOURCE_NAME
-) -> Source:
-    """Describe the ONS postcode lookup behind the table on this machine.
+def installed_postcode_lookup() -> Source:
+    """Describe the ONS postcode lookup the table on this machine was built from.
 
-    Args:
-        edition: The lookup's edition, such as ``"November 2026"``.
-        attribution: The credit lines its licence asks for.
-        name: The lookup's title. ONS has renamed it, so a table built from an
-            older edition gives the title it was published under.
+    ONS has renamed the lookup, so the title is the one the table recorded.
+
+    Raises:
+        PostcodeTableError: If no postcode table is installed.
     """
+    info = postcode_table_info()
+    lookup = ons_postcode_lookup(str(info["edition"]), tuple(info["attribution"]))
+    return replace(lookup, name=str(info["source"]))
+
+
+def ons_postcode_lookup(edition: str, attribution: tuple[str, ...]) -> Source:
+    """Describe the ONS postcode lookup behind the table on this machine."""
     return Source(
         id="ons-postcode-lookup",
-        name=name,
+        name=SOURCE_NAME,
         publisher="Office for National Statistics",
         url=SOURCE_URL,
         licence=OGL,
