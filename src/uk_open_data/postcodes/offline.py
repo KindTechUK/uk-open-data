@@ -51,10 +51,10 @@ TABLE_FILE_NAME = "postcodes.ktpc"
 PUBLISHED_TABLE: dict[str, str] | None = {
     "url": (
         "https://github.com/KindTechUK/uk-open-data/releases/download/"
-        "postcodes-may-2026/postcodes-may-2026.gz"
+        "postcodes-november-2026/postcodes-november-2026.gz"
     ),
-    "sha256": "d835877940dd657ec34d5db79afcbe0fc725274da8c7adfb3a424ce662ec52d7",
-    "edition": "May 2026",
+    "sha256": "df9fe63e8b7ec9c5ddeefba1793ad81286324904621961fed3bfa2b3aeaac2b7",
+    "edition": "November 2026",
 }
 
 # The statements the ONS licence asks every user of its postcode data to show.
@@ -64,7 +64,12 @@ ATTRIBUTION = (
     "Contains OS data © Crown copyright and database right {year}",
     "Contains Royal Mail data © Royal Mail copyright and database right {year}",
 )
-SOURCE_NAME = "Postcode to OA (2021) to LSOA to MSOA to LAD Best Fit Lookup in the UK"
+# ONS's title for the lookup since its November 2026 edition. Earlier editions
+# were called "Postcode to OA (2021) to LSOA to MSOA to LAD Best Fit Lookup".
+SOURCE_NAME = (
+    "Postcode to 2021 Census Output Area to Lower Layer Super Output Area to "
+    "Middle Layer Super Output Area to Local Authority District Lookup in the UK"
+)
 SOURCE_URL = "https://geoportal.statistics.gov.uk"
 
 _MAGIC = b"KTPC1\n"
