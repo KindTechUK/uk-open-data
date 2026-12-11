@@ -36,7 +36,7 @@ from uk_open_data.analyses._deprivation import (
     todays_council,
 )
 from uk_open_data.analyses._steps import name_key, place_key, places_by_key
-from uk_open_data.analyses.sources import POSTCODES_IO, ons_postcode_lookup
+from uk_open_data.analyses.sources import POSTCODES_IO, installed_postcode_lookup
 from uk_open_data.areas import (
     current_code,
     local_authorities,
@@ -52,7 +52,6 @@ from uk_open_data.postcodes import (
     PostcodeTableError,
     district_to_local_authorities,
     lookup_outcodes,
-    postcode_table_info,
     postcode_table_path,
 )
 
@@ -762,8 +761,7 @@ def _record_lookup(answer: dict[str, Any], what: str) -> dict[str, Any]:
     if "privacy" not in answer:
         return answer
     if postcode_table_path() is not None:
-        info = postcode_table_info()
-        source = ons_postcode_lookup(str(info["edition"]), tuple(info["attribution"]))
+        source = installed_postcode_lookup()
         answer["privacy"]["notes"].append(
             f"{what} was looked up on this machine. It was not sent anywhere and "
             "is not repeated in this answer."

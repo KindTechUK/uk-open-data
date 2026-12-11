@@ -35,15 +35,14 @@ from uk_open_data.analyses.sources import (
     NEIGHBOURHOOD_CENTRES,
     NEIGHBOURHOOD_YEAR,
     OUTLINES_MONTH,
+    installed_postcode_lookup,
     kept_copy,
-    ons_postcode_lookup,
 )
 from uk_open_data.areas import CODES_YEAR, todays_codes
 from uk_open_data.geo import load_geodata
 from uk_open_data.geo._catalog import find_services, get_service_url
 from uk_open_data.postcodes import (
     PostcodeTableError,
-    postcode_table_info,
     postcodes_to_lsoa,
 )
 
@@ -168,7 +167,7 @@ def locate_in_neighbourhoods(values: list[Any], trail: Trail) -> list[Position |
     distinct = sorted(set(usable))
     try:
         neighbourhoods = postcodes_to_lsoa(distinct)
-        info = postcode_table_info()
+        table = installed_postcode_lookup()
     except PostcodeTableError as error:
         raise AnalysisInputError(str(error)) from error
     centres, note = _kept_neighbourhood_centres()
@@ -176,8 +175,7 @@ def locate_in_neighbourhoods(values: list[Any], trail: Trail) -> list[Position |
         postcode: centres.get(code) if code else None
         for postcode, code in zip(distinct, neighbourhoods, strict=True)
     }
-    edition = str(info["edition"])
-    table = ons_postcode_lookup(edition, tuple(info["attribution"]))
+    edition = table.edition
     trail.sources.append(
         replace(table, used_for="Finding the neighbourhood each site is in.")
     )
