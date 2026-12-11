@@ -71,7 +71,7 @@ ADDRESS = (
     "was not looked up or sent anywhere. Give the name of the council area, or "
     "the first half of the postcode, such as SE13."
 )
-UNREACHED = "A data source could not be reached just now. Try again in a minute."
+UNAVAILABLE = "A data source could not be reached just now. Try again in a minute."
 NOT_HELD = (
     "A data source answered that it does not hold the figures asked for. Asking "
     "again will not help: the source may have moved."
@@ -214,8 +214,8 @@ def describe_place(place: str) -> dict[str, Any]:
             "is a fault on the server, not in what you asked.",
         )
     except (requests.RequestException, PostcodeTableError) as error:
-        log_failed_source(error)
-        return _status("unavailable", NOT_HELD if _http.gone(error) else UNREACHED)
+        log_failed_source(logger, error)
+        return _status("unavailable", NOT_HELD if _http.gone(error) else UNAVAILABLE)
 
 
 @_caches.register

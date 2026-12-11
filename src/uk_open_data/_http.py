@@ -77,7 +77,12 @@ def gone(error: Exception) -> bool:
     Asking again will not help, unlike when a source is busy or down. An error
     that carries no answer from a source, such as a refused connection, is not.
     """
-    return getattr(getattr(error, "response", None), "status_code", None) in GONE
+    return status(error) in GONE
+
+
+def status(error: Exception) -> int | None:
+    """The status a source answered with, or ``None`` if it gave no answer."""
+    return getattr(getattr(error, "response", None), "status_code", None)
 
 
 def _ask(

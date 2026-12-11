@@ -11,11 +11,12 @@ import re
 from collections.abc import Iterable, Iterator
 from typing import Any
 
+from uk_open_data import _http
+
 # Shorter values match by accident (a count of "12" inside a year), so they are
 # not treated as identifying.
 MIN_ROW_VALUE_LENGTH = 4
 _POSTCODE = re.compile(r"^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$")
-logger = logging.getLogger(__name__)
 
 
 class PrivacyError(RuntimeError):
@@ -51,12 +52,12 @@ def ensure_totals_only(
     return payload
 
 
-def log_failed_source(error: Exception) -> None:
-    """Log that a data source failed, by the kind of error and any status.
+def log_failed_source(logger: logging.Logger, error: Exception) -> None:
+    """Log on ``logger`` that a data source failed, by error kind and any status.
 
     The error's own text can hold the address asked for, so it is never logged.
     """
-    status = getattr(getattr(error, "response", None), "status_code", None)
+    status = _http.status(error)
     answered = f", status {status}" if status else ""
     logger.warning("A data source failed: %s%s", type(error).__name__, answered)
 

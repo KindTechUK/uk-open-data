@@ -240,7 +240,7 @@ def run_and_keep_result(
         problem = _input_problem(error.problems, error.option, error.role)
         return ensure_totals_only(problem, guarded), None, []
     except requests.RequestException as error:
-        log_failed_source(error)
+        log_failed_source(logger, error)
         message = NOT_HELD if _http.gone(error) else UNAVAILABLE
         return {"status": "unavailable", "message": message}, None, []
     payload = result.to_dict(include_detail=False)
