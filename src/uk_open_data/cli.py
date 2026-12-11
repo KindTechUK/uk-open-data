@@ -495,11 +495,12 @@ def _source_problem(error: requests.RequestException) -> str:
             if gone
             else "turned the request away"
         )
+        # A table the person named that is refused is reported as theirs to
+        # change, so this is a source the command chose.
         return (
             f"A data source this command needs {answered}{where}, status "
-            f"{response.status_code}. Asking again will not help: check any "
-            "table named in the options. If none was, the source may have "
-            f"{'moved' if gone else 'changed'}."
+            f"{response.status_code}. Asking again will not help: the source "
+            f"may have {'moved' if gone else 'changed'}."
         )
     return (
         f"A data source this command needs answered with an error{where}, "

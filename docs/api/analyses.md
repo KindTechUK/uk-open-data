@@ -158,13 +158,15 @@ rather than the text. The command line names the site alone, and says
 whether the source could not be reached, answered with an error, turned the
 request away, or answered that it does not hold what was asked for. Only the
 first two may change if you ask again.
-A Nomis table named in `need` that answers that it is not there is
-different: it is the person's to change, so the analysis raises an
-`AnalysisInputError` about `need`. A built-in need's source that has moved is
-let out like any other, since no option the person set would mend it. A
-source of need figures whose table has changed raises an `AnalysisInputError`
-that says where the figures are published, about `need` only when the person
-named the table. An analysis needs no network when the public
+A Nomis table named in `need` that Nomis refuses, because it is not there or
+does not take its filters, is different: it is the person's to change, so the
+analysis raises an `AnalysisInputError` about `need` that says what to check.
+A built-in need's source that refuses the request is let out like any other,
+since no option the person set would mend it. When a built-in need's figures
+come but cannot be read, as when a publisher changes a table's layout or Nomis
+no longer has a table, the analysis raises an `AnalysisInputError` about no
+option, which says where the figures are published. An analysis needs no
+network when the public
 figures it uses are kept on your machine:
 [`download_datasets()`](datasets.md#keeping-the-datasets-on-this-machine) keeps
 them all.

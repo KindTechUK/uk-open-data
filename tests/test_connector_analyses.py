@@ -960,10 +960,16 @@ def test_a_built_in_needs_table_that_has_changed_is_not_blamed_on_the_need(
     }
 
 
-def test_a_table_the_person_named_that_has_gone_is_theirs_to_change(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("status", [404, 400])
+def test_a_table_the_person_named_that_is_refused_is_theirs_to_change(
+    status: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(_need, "load_ons", _gone_from_nomis)
+    """Nomis refusing the table, or its filters, is the person's to change."""
+
+    def refused(*args: object, **kwargs: object) -> None:
+        raise _refused(status)
+
+    monkeypatch.setattr(_need, "load_ons", refused)
     need = {"dataset": "NM_1_1", "label": "People"}
 
     answer = run_analysis_on_counts(

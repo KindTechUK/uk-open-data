@@ -1137,10 +1137,13 @@ def _kept_or_fetched(
     except (TypeError, ValueError, KeyError, requests.HTTPError) as error:
         # A need that is not built in names a table the person chose.
         named = measure.id not in MEASURES
-        if isinstance(error, requests.HTTPError) and not (named and _http.gone(error)):
+        if isinstance(error, requests.HTTPError) and not (
+            named and _http.lasting(error)
+        ):
             # A failed answer is let out, as for every source, and the message
             # says whether asking again could help. Only a table the person
-            # named that is not there is theirs to change.
+            # named that is refused, as one not there or with filters Nomis
+            # does not take, is theirs to change.
             raise
         # The error's own text can name the table a person gave, so it is
         # left out and the message says what to check instead. A table that
