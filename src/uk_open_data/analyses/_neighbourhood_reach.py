@@ -10,9 +10,12 @@ What differs is the measure and the words for it, which each analysis passes in.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Collection, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, replace
+from pathlib import Path
 from typing import Any
+
+import narwhals as nw
 
 from uk_open_data._nations import nation_of, nations_label
 from uk_open_data.analyses._answers import (
@@ -120,6 +123,18 @@ CATCHMENT_MIN_SHARE = Option(
         "located."
     ),
     default=0.05,
+)
+# The area served, for a measure that covers England and Wales together.
+CATCHMENT_IN_ENGLAND_AND_WALES = Option(
+    name="catchment",
+    label=LABELS["catchment"],
+    description=(
+        "The area you serve: a list of local authority names or codes in "
+        "England and Wales, or 'England', 'Wales' or 'England and "
+        "Wales'. Left empty, the analysis uses the local authorities "
+        "where most of your people live."
+    ),
+    default=None,
 )
 
 
@@ -300,6 +315,122 @@ def named_area(wanted: Any, covered: str) -> tuple[list[str], tuple[str, ...] | 
         return [], None
     entries = catchment_entries(wanted, "'England', 'Wales' or 'England and Wales'")
     return entries, whole_area(entries, ENGLAND_AND_WALES, covered)
+
+
+def read_measure(
+    load: Callable[[], Any],
+    kept_note: Callable[[], str | None],
+    kept_path: Callable[[], Path | None],
+    what: str,
+    download: str,
+) -> tuple[nw.DataFrame, str | None]:
+    """Load a measure of every neighbourhood, from a kept copy when there is one.
+
+    Args:
+        load: The measure's loader.
+        kept_note: Gives the note its kept copy was kept with, or None.
+        kept_path: Gives where its kept copy is, or None when there is none.
+        what: The measure, such as "connectivity scores".
+        download: The call that keeps it again, such as
+            "uk_open_data.connectivity.download_connectivity()".
+
+    Returns:
+        The measure, and the note of the copy kept on this machine, or None
+        when it was downloaded.
+
+    Raises:
+        AnalysisInputError: If the copy kept on this machine cannot be read.
+    """
+    kept = kept_path() is not None
+    try:
+        return nw.from_native(load(), eager_only=True), kept_note()
+    except ValueError as error:
+        if not kept:
+            raise
+        msg = (
+            f"The {what} kept on this machine could not be read. Fetch them "
+            f"again with {download}."
+        )
+        raise AnalysisInputError(msg) from error
+
+
+def keep_located(
+    counts: dict[str, int],
+    areas: dict[str, Area],
+    threshold: int,
+    input_mode: str,
+    one: str,
+    what: str,
+) -> dict[str, int]:
+    """Keep the people placed in a measured neighbourhood of England or Wales.
+
+    Nothing is written yet: see :func:`note_located`.
+
+    Args:
+        one: What a measured neighbourhood has, such as "connectivity score".
+        what: The measure, such as "connectivity scores".
+    """
+    located = {code: n for code, n in counts.items() if code in areas and n > 0}
+    if sum(located.values()) < threshold:
+        codes = (
+            " A neighbourhood must be given by its 2021 code, which starts with "
+            "E01 or W01."
+            if input_mode == "neighbourhood_counts"
+            else ""
+        )
+        raise AnalysisInputError(
+            f"Fewer than {threshold} people could be placed in a neighbourhood "
+            f"in England or Wales that has a {one}, which is too few to give "
+            f"figures that do not point at individuals. The {what} do not "
+            f"cover Scotland or Northern Ireland.{codes}"
+        )
+    return located
+
+
+def note_located(
+    counts: dict[str, int],
+    located: dict[str, int],
+    privacy: LeftOut,
+    trail: Trail,
+    one: str,
+    what: str,
+    measured: str,
+) -> None:
+    """Write how many people were placed in a measured neighbourhood.
+
+    Args:
+        one: What a measured neighbourhood has, such as "connectivity score".
+        what: The measure, such as "connectivity scores".
+        measured: A sentence on the neighbourhoods the measure covers, such
+            as how many there are.
+    """
+    n_located = sum(located.values())
+    total = sum(counts.values())
+    outside = sentence_case(privacy.count(total - n_located))
+    detail = (
+        f"{outside} people live outside England and Wales or in a "
+        f"neighbourhood with no {one}."
+    )
+    if privacy.total(n_located) is not None:
+        detail = (
+            f"{n_located} people live in a neighbourhood with a {one}. "
+            f"{outside} live outside England and Wales or in a neighbourhood "
+            f"with no {one}."
+        )
+    trail.working.append(
+        Step(
+            title=f"Joined neighbourhoods to their {what}",
+            detail=f"{detail} {measured}",
+            rows_in=privacy.total(total),
+            rows_out=privacy.total(n_located),
+        )
+    )
+    if total - n_located:
+        trail.warnings.append(
+            f"{outside} people were placed outside England and Wales, or in a "
+            f"neighbourhood with no {one} (for example a 2011 code). They are "
+            "left out."
+        )
 
 
 def nations_to_read(counts: Mapping[str, int], entries: list[str]) -> tuple[str, ...]:

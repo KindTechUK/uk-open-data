@@ -1,6 +1,5 @@
 """Tests for the ONS Rural Urban Classification loader."""
 
-from collections.abc import Iterator
 from typing import Any
 from unittest import mock
 
@@ -22,7 +21,7 @@ SERVICE = (
 )
 
 
-def _feature(code: str, name: str, ruc: str, ruc_name: str, flag: str) -> dict:
+def _feature(code: str | None, name: str, ruc: str, ruc_name: str, flag: str) -> dict:
     """One neighbourhood as the table's GeoJSON answer gives it."""
     return {
         "type": "Feature",
@@ -115,12 +114,9 @@ def _serve(
 
 
 @pytest.fixture(autouse=True)
-def read_afresh(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """Forget the classes, and the table's id, read by another test."""
+def table_id_asked_afresh(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Forget the table's id, which the geo module holds for the whole process."""
     monkeypatch.setattr(geo_api, "_LAYERS", {})
-    clear_caches()
-    yield
-    clear_caches()
 
 
 def test_each_neighbourhood_has_its_class_from_every_page(
@@ -194,14 +190,13 @@ def test_each_neighbourhood_has_its_class_from_every_page(
         pytest.param(
             [
                 [
-                    {
-                        **FIRST_PAGE[0],
-                        "properties": {
-                            key: value
-                            for key, value in FIRST_PAGE[0]["properties"].items()
-                            if key != "LSOA21CD"
-                        },
-                    }
+                    _feature(
+                        None,
+                        "A",
+                        "UN1",
+                        "Urban: Nearer to a major town or city",
+                        "Urban",
+                    )
                 ]
             ],
             id="no neighbourhood code",

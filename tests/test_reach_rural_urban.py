@@ -207,8 +207,7 @@ def test_people_in_an_unclassed_neighbourhood_are_left_out(
     assert _value(result, "share_rural") == 9.1
     assert (
         "12 people were placed outside England and Wales, or in a neighbourhood "
-        "code the classification does not list (for example a 2011 code). They "
-        "are left out."
+        "with no rural-urban class (for example a 2011 code). They are left out."
     ) in result.warnings
 
 

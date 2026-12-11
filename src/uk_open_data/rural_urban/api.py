@@ -205,15 +205,15 @@ def _read_kept(key: str) -> Any:
     Raises:
         ValueError: If the kept file does not hold the classes.
     """
-    kept = read_kept(RURAL_URBAN_FOLDER, KEPT_NAME, RURAL_URBAN_FILE_FORMAT)
-    columns = _kept_columns((kept or {}).get("columns"))
+    kept = read_kept(RURAL_URBAN_FOLDER, KEPT_NAME, RURAL_URBAN_FILE_FORMAT) or {}
+    columns = _kept_columns(kept.get("columns"))
     if columns is None:
         msg = (
             f"{KEPT_NAME}.json does not hold the rural-urban classes. Fetch them "
             "again with uk_open_data.rural_urban.download_rural_urban()."
         )
         raise ValueError(msg)
-    _NOTES[key] = str((kept or {}).get("note") or "")
+    _NOTES[key] = str(kept.get("note") or "")
     return get_native_namespace().DataFrame(columns)
 
 
@@ -227,12 +227,10 @@ def _kept_columns(columns: Any) -> dict[str, list[Any]] | None:
         isinstance(columns.get(column), list) for column in COLUMNS
     ):
         return None
-    if len({len(columns[column]) for column in COLUMNS}) != 1:
+    kept = {column: columns[column] for column in COLUMNS}
+    if len({len(values) for values in kept.values()}) != 1 or not kept[COLUMNS[0]]:
         return None
-    rows = [
-        dict(zip(COLUMNS, values, strict=True))
-        for values in zip(*(columns[column] for column in COLUMNS), strict=True)
-    ]
-    if not rows or any(_problem(row) is not None for row in rows):
+    rows = zip(*kept.values(), strict=True)
+    if any(_problem(dict(zip(COLUMNS, row, strict=True))) for row in rows):
         return None
-    return {column: columns[column] for column in COLUMNS}
+    return kept

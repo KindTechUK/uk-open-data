@@ -14,15 +14,11 @@ from dataclasses import replace
 from datetime import date
 from typing import Any
 
-import narwhals as nw
-
 import uk_open_data
 from uk_open_data.analyses._answers import (
     number,
-    sentence_case,
     shown_first,
 )
-from uk_open_data.analyses._deprivation import Area
 from uk_open_data.analyses._inputs import is_blank
 from uk_open_data.analyses._labels import LABELS, said
 from uk_open_data.analyses._model import (
@@ -44,6 +40,7 @@ from uk_open_data.analyses._model import (
 )
 from uk_open_data.analyses._need import tied_parts
 from uk_open_data.analyses._neighbourhood_reach import (
+    CATCHMENT_IN_ENGLAND_AND_WALES,
     CATCHMENT_MIN_SHARE,
     INPUT_MODES,
     ROLES,
@@ -58,6 +55,7 @@ from uk_open_data.analyses._neighbourhood_reach import (
     checks,
     hide_people_totals,
     keep_catchment,
+    keep_located,
     named_area,
     nations_to_read,
     neighbourhood_table,
@@ -65,12 +63,14 @@ from uk_open_data.analyses._neighbourhood_reach import (
     note_hidden,
     note_kept_copy,
     note_kept_index,
+    note_located,
     note_no_map,
     note_people,
     people_by_band,
     people_figures,
     reach_answer,
     reach_privacy,
+    read_measure,
     read_people,
     residents_by_band,
 )
@@ -121,8 +121,10 @@ DEFAULT_MODE = "public_transport"
 PURPOSES = (
     "work, education, healthcare, leisure and community places, shops and other homes"
 )
-# What the connectivity scores are, as an area outside them is told.
+# What the connectivity scores are, as an area outside them is told, and what
+# a neighbourhood they cover has.
 COVERED = "connectivity scores"
+SCORE = "connectivity score"
 
 INFO = AnalysisInfo(
     id=ANALYSIS_ID,
@@ -155,17 +157,7 @@ INFO = AnalysisInfo(
                 OptionChoice(mode, name) for mode, (name, _) in MODES.items()
             ),
         ),
-        Option(
-            name="catchment",
-            label=LABELS["catchment"],
-            description=(
-                "The area you serve: a list of local authority names or codes in "
-                "England and Wales, or 'England', 'Wales' or 'England and "
-                "Wales'. Left empty, the analysis uses the local authorities "
-                "where most of your people live."
-            ),
-            default=None,
-        ),
+        CATCHMENT_IN_ENGLAND_AND_WALES,
         CATCHMENT_MIN_SHARE,
     ),
     coverage=EVERYWHERE,
@@ -185,7 +177,9 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     least = sum(1 for fifth in fifths.values() if fifth == 1)
     nations = nations_to_read(given.counts, entries)
     areas, kept = areas_in(nations, fifths, trail)
-    located = _keep_scored(given.counts, areas, threshold, analysis_input.mode.name)
+    located = keep_located(
+        given.counts, areas, threshold, analysis_input.mode.name, SCORE, COVERED
+    )
     catchment = catchment_in_england_and_wales(
         located, areas, entries, whole, min_share, COVERED
     )
@@ -194,10 +188,19 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     # away a few people left out are known.
     privacy = hide_people_totals(given, located, in_catchment, threshold)
     note_people(given, trail, privacy)
-    note_kept_copy(kept_scores, trail, "connectivity scores")
+    note_kept_copy(kept_scores, trail, COVERED)
     for index, note in kept:
         note_kept_index(note, trail, index)
-    _note_scored(given.counts, located, privacy, trail, len(fifths), least)
+    note_located(
+        given.counts,
+        located,
+        privacy,
+        trail,
+        SCORE,
+        COVERED,
+        f"DfT scores {number(len(fifths))} neighbourhoods. Ranked by score, the "
+        f"least-connected fifth holds {number(least)} of them.",
+    )
     note_catchment(located, in_catchment, catchment, privacy, trail, ABOUT)
 
     people = people_by_band(in_catchment, fifths, len(FIFTHS))
@@ -287,19 +290,13 @@ def _load_scores(mode: str, trail: Trail) -> tuple[dict[str, float], str | None]
         The scores, and the note of the copy kept on this machine, or None
         when they were downloaded.
     """
-    kept = connectivity_path() is not None
-    try:
-        scores = nw.from_native(load_connectivity(), eager_only=True)
-        note = kept_connectivity_note()
-    except ValueError as error:
-        if not kept:
-            raise
-        msg = (
-            "The connectivity scores kept on this machine could not be read. "
-            "Fetch them again with "
-            "uk_open_data.connectivity.download_connectivity()."
-        )
-        raise AnalysisInputError(msg) from error
+    scores, note = read_measure(
+        load_connectivity,
+        kept_connectivity_note,
+        connectivity_path,
+        COVERED,
+        "uk_open_data.connectivity.download_connectivity()",
+    )
     source = replace(
         DFT_CONNECTIVITY_2025,
         used_for=(
@@ -327,77 +324,6 @@ def _fifths(scores: dict[str, float]) -> dict[str, int]:
     """
     parts = tied_parts(list(scores.values()), len(FIFTHS))
     return {code: 1 + part for code, part in zip(scores, parts, strict=True)}
-
-
-def _keep_scored(
-    counts: dict[str, int], areas: dict[str, Area], threshold: int, input_mode: str
-) -> dict[str, int]:
-    """Keep the people placed in a scored neighbourhood of England or Wales.
-
-    Nothing is written yet: see :func:`_note_scored`.
-    """
-    located = {code: n for code, n in counts.items() if code in areas and n > 0}
-    if sum(located.values()) < threshold:
-        codes = (
-            " A neighbourhood must be given by its 2021 code, which starts with "
-            "E01 or W01."
-            if input_mode == "neighbourhood_counts"
-            else ""
-        )
-        raise AnalysisInputError(
-            f"Fewer than {threshold} people could be placed in a neighbourhood "
-            "in England or Wales that has a connectivity score, which is too "
-            "few to give figures that do not point at individuals. The scores "
-            f"do not cover Scotland or Northern Ireland.{codes}"
-        )
-    return located
-
-
-def _note_scored(
-    counts: dict[str, int],
-    located: dict[str, int],
-    privacy: LeftOut,
-    trail: Trail,
-    scored: int,
-    least: int,
-) -> None:
-    """Write how many people were placed in a scored neighbourhood.
-
-    Args:
-        scored: How many neighbourhoods DfT scores.
-        least: How many of them are in the least-connected fifth.
-    """
-    n_located = sum(located.values())
-    total = sum(counts.values())
-    outside = sentence_case(privacy.count(total - n_located))
-    detail = (
-        f"{outside} people live outside England and Wales or in a "
-        "neighbourhood with no connectivity score."
-    )
-    if privacy.total(n_located) is not None:
-        detail = (
-            f"{n_located} people live in a neighbourhood with a connectivity "
-            f"score. {outside} live outside England and Wales or in a "
-            "neighbourhood with no score."
-        )
-    trail.working.append(
-        Step(
-            title="Joined neighbourhoods to their connectivity scores",
-            detail=(
-                f"{detail} DfT scores {number(scored)} neighbourhoods. "
-                f"Ranked by score, the least-connected fifth holds "
-                f"{number(least)} of them."
-            ),
-            rows_in=privacy.total(total),
-            rows_out=privacy.total(n_located),
-        )
-    )
-    if total - n_located:
-        trail.warnings.append(
-            f"{outside} people were placed outside England and Wales, or in a "
-            "neighbourhood with no connectivity score (for example a 2011 "
-            "code). They are left out."
-        )
 
 
 # --- tables, chart and map -------------------------------------------------

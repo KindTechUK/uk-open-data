@@ -12,28 +12,22 @@ from __future__ import annotations
 
 from datetime import date
 
-import narwhals as nw
-
 import uk_open_data
-from uk_open_data.analyses._answers import number, sentence_case, shown_first
-from uk_open_data.analyses._deprivation import Area
-from uk_open_data.analyses._labels import LABELS
+from uk_open_data.analyses._answers import number, shown_first
 from uk_open_data.analyses._model import (
     Analysis,
     AnalysisInfo,
     AnalysisInput,
-    AnalysisInputError,
     AnalysisResult,
-    Chart,
     Choice,
     Figure,
     MapLayer,
     MapSpec,
-    Option,
     Step,
     Table,
 )
 from uk_open_data.analyses._neighbourhood_reach import (
+    CATCHMENT_IN_ENGLAND_AND_WALES,
     CATCHMENT_MIN_SHARE,
     INPUT_MODES,
     ROLES,
@@ -48,6 +42,7 @@ from uk_open_data.analyses._neighbourhood_reach import (
     checks,
     hide_people_totals,
     keep_catchment,
+    keep_located,
     named_area,
     nations_to_read,
     neighbourhood_table,
@@ -55,12 +50,14 @@ from uk_open_data.analyses._neighbourhood_reach import (
     note_hidden,
     note_kept_copy,
     note_kept_index,
+    note_located,
     note_no_map,
     note_people,
     people_by_band,
     people_figures,
     reach_answer,
     reach_privacy,
+    read_measure,
     read_people,
     residents_by_band,
 )
@@ -111,8 +108,10 @@ IN_ONS_ORDER = (
     "The classes are in ONS's order: urban, larger rural, then smaller rural, "
     "each nearer to a major town or city before further from one."
 )
-# What the classification is, as an area outside it is told.
+# What the classification is, as an area outside it is told, and what a
+# neighbourhood it covers has.
 COVERED = "rural-urban classes"
+CLASS = "rural-urban class"
 
 INFO = AnalysisInfo(
     id=ANALYSIS_ID,
@@ -131,17 +130,7 @@ INFO = AnalysisInfo(
     options=(
         SUPPRESS_BELOW,
         POSTCODE_LOOKUP,
-        Option(
-            name="catchment",
-            label=LABELS["catchment"],
-            description=(
-                "The area you serve: a list of local authority names or codes in "
-                "England and Wales, or 'England', 'Wales' or 'England and "
-                "Wales'. Left empty, the analysis uses the local authorities "
-                "where most of your people live."
-            ),
-            default=None,
-        ),
+        CATCHMENT_IN_ENGLAND_AND_WALES,
         CATCHMENT_MIN_SHARE,
     ),
     coverage=EVERYWHERE,
@@ -158,7 +147,9 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     bands, kept_classes = _load_classes(trail)
     nations = nations_to_read(given.counts, entries)
     areas, kept = areas_in(nations, bands, trail)
-    located = _keep_classed(given.counts, areas, threshold, analysis_input.mode.name)
+    located = keep_located(
+        given.counts, areas, threshold, analysis_input.mode.name, CLASS, COVERED
+    )
     catchment = catchment_in_england_and_wales(
         located, areas, entries, whole, min_share, COVERED
     )
@@ -170,7 +161,17 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     note_kept_copy(kept_classes, trail, COVERED)
     for index, note in kept:
         note_kept_index(note, trail, index)
-    _note_classed(given.counts, located, privacy, trail, bands)
+    rural = sum(1 for band in bands.values() if band - 1 in RURAL)
+    note_located(
+        given.counts,
+        located,
+        privacy,
+        trail,
+        CLASS,
+        COVERED,
+        f"ONS classes {number(len(bands))} neighbourhoods, {number(rural)} of "
+        "them as rural.",
+    )
     note_catchment(located, in_catchment, catchment, privacy, trail, ABOUT)
 
     people = people_by_band(in_catchment, bands, len(BANDS))
@@ -219,7 +220,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
         warnings=tuple(trail.warnings),
         sources=tuple(trail.sources),
         privacy=reach_privacy(threshold, trail, ONE),
-        charts=(_class_chart(),),
+        charts=(CHART,),
         answer=reach_answer(
             figures,
             catchment.label if catchment.whole_country else None,
@@ -244,19 +245,13 @@ def _load_classes(trail: Trail) -> tuple[dict[str, int], str | None]:
         Each neighbourhood's band, by its code, and the note of the copy kept on
         this machine, or None when the classes were downloaded.
     """
-    kept = rural_urban_path() is not None
-    try:
-        classes = nw.from_native(load_rural_urban(), eager_only=True)
-        note = kept_rural_urban_note()
-    except ValueError as error:
-        if not kept:
-            raise
-        msg = (
-            "The rural-urban classes kept on this machine could not be read. "
-            "Fetch them again with "
-            "uk_open_data.rural_urban.download_rural_urban()."
-        )
-        raise AnalysisInputError(msg) from error
+    classes, note = read_measure(
+        load_rural_urban,
+        kept_rural_urban_note,
+        rural_urban_path,
+        COVERED,
+        "uk_open_data.rural_urban.download_rural_urban()",
+    )
     source = ONS_RURAL_URBAN_2021
     trail.sources.append(source if note is None else kept_copy(source, note))
     return {
@@ -267,71 +262,6 @@ def _load_classes(trail: Trail) -> tuple[dict[str, int], str | None]:
             strict=True,
         )
     }, note
-
-
-def _keep_classed(
-    counts: dict[str, int], areas: dict[str, Area], threshold: int, input_mode: str
-) -> dict[str, int]:
-    """Keep the people placed in a classed neighbourhood of England or Wales.
-
-    Nothing is written yet: see :func:`_note_classed`.
-    """
-    located = {code: n for code, n in counts.items() if code in areas and n > 0}
-    if sum(located.values()) < threshold:
-        codes = (
-            " A neighbourhood must be given by its 2021 code, which starts with "
-            "E01 or W01."
-            if input_mode == "neighbourhood_counts"
-            else ""
-        )
-        raise AnalysisInputError(
-            f"Fewer than {threshold} people could be placed in a neighbourhood "
-            "in England or Wales, which is too few to give figures that do not "
-            "point at individuals. The rural-urban classes do not cover Scotland "
-            f"or Northern Ireland.{codes}"
-        )
-    return located
-
-
-def _note_classed(
-    counts: dict[str, int],
-    located: dict[str, int],
-    privacy: LeftOut,
-    trail: Trail,
-    bands: dict[str, int],
-) -> None:
-    """Write how many people were placed in a classed neighbourhood."""
-    n_located = sum(located.values())
-    total = sum(counts.values())
-    outside = sentence_case(privacy.count(total - n_located))
-    detail = (
-        f"{outside} people live outside England and Wales or have a code the "
-        "classification does not list."
-    )
-    if privacy.total(n_located) is not None:
-        detail = (
-            f"{n_located} people live in a neighbourhood ONS classes. {outside} "
-            "live outside England and Wales or have a code the classification "
-            "does not list."
-        )
-    rural = sum(1 for band in bands.values() if band - 1 in RURAL)
-    trail.working.append(
-        Step(
-            title="Joined neighbourhoods to their rural-urban class",
-            detail=(
-                f"{detail} ONS classes {number(len(bands))} neighbourhoods, "
-                f"{number(rural)} of them as rural."
-            ),
-            rows_in=privacy.total(total),
-            rows_out=privacy.total(n_located),
-        )
-    )
-    if total - n_located:
-        trail.warnings.append(
-            f"{outside} people were placed outside England and Wales, or in a "
-            "neighbourhood code the classification does not list (for example "
-            "a 2011 code). They are left out."
-        )
 
 
 # --- tables, chart and map -------------------------------------------------
@@ -366,15 +296,13 @@ def _class_table(
     )
 
 
-def _class_chart() -> Chart:
-    """The chart of people and residents by class."""
-    return band_chart(
-        "people_by_class",
-        "Your people and residents of the area, by rural-urban class",
-        "by_class",
-        COLUMN,
-        IN_ONS_ORDER,
-    )
+CHART = band_chart(
+    "people_by_class",
+    "Your people and residents of the area, by rural-urban class",
+    "by_class",
+    COLUMN,
+    IN_ONS_ORDER,
+)
 
 
 def _map_spec(threshold: int) -> MapSpec:
