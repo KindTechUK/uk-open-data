@@ -350,7 +350,8 @@ def _layer_url(service_url: str) -> str:
     neighbourhoods at full extent hold only layer 3. A service is asked for
     its layers once and the answer is kept. When it cannot be asked, or
     lists no layer, layer 0 is tried and nothing is kept, so the next call
-    asks again.
+    asks again. A service that cannot be reached, or answers that it is down
+    or busy, is not tried at layer 0: its failure is raised.
     """
     if service_url not in _LAYERS:
         layer = _first_layer(service_url)
@@ -368,6 +369,11 @@ def _first_layer(service_url: str) -> int | None:
         # The service cannot be reached: asking for layer 0 would wait again.
         raise
     except (requests.exceptions.RequestException, ValueError) as error:
+        if _http.status(error) is not None and not _http.lasting(error):
+            # The service is down or busy. Layer 0 may not be its layer, and a
+            # refusal there would seem to last, though asking again could
+            # find the layer.
+            raise
         logger.warning("Could not list the layers of %s: %s", service_url, error)
         return None
     number = layers[0].get("id") if layers else None
