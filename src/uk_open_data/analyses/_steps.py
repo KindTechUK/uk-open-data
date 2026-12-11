@@ -68,7 +68,7 @@ _WHOLE_AREAS = {
 # official names.
 _NAME_NOISE = re.compile(
     r"\b(?:(?:london |royal |metropolitan |county )?borough(?: council)?(?: of)?"
-    r"|(?:city|county|district) council|council|city and county(?: of)?"
+    r"|(?:city|county|district) council|council|city and county(?: council)?(?: of)?"
     r"|(?:city|county) of(?! london\b)|city$|the)\b"
 )
 
