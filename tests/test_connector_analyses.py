@@ -900,3 +900,53 @@ def test_a_failure_that_will_happen_again_is_not_asked_again(
         ),
     }
     assert "example.invalid" not in caplog.text
+
+
+def _gone_from_nomis(*args: object, **kwargs: object) -> None:
+    """Nomis answering that a table is not there."""
+    response = requests.Response()
+    response.status_code = 404
+    raise requests.HTTPError("404 for https://example.invalid", response=response)
+
+
+@pytest.mark.parametrize(
+    ("analysis_id", "counts", "need"),
+    [
+        ("need-reach", COUNCIL_COUNTS, "unemployed"),
+        # The census residents, which are also set against every need.
+        ("provision-gap", VOLUMES, "residents"),
+    ],
+)
+def test_a_built_in_needs_source_that_has_gone_is_not_blamed_on_the_need(
+    analysis_id: str,
+    counts: list[dict],
+    need: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The person did not choose the table, so changing the need is no help (#250)."""
+    monkeypatch.setattr(_need, "load_ons", _gone_from_nomis)
+
+    answer = run_analysis_on_counts(analysis_id, counts, options={"need": need})
+
+    assert answer == {
+        "status": "unavailable",
+        "message": (
+            "A data source this analysis needs answered that it does not hold the "
+            "figures asked for. Asking again will not help: the source may have "
+            "moved."
+        ),
+    }
+
+
+def test_a_table_the_person_named_that_has_gone_is_theirs_to_change(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(_need, "load_ons", _gone_from_nomis)
+    need = {"dataset": "NM_1_1", "label": "People"}
+
+    answer = run_analysis_on_counts(
+        "need-reach", COUNCIL_COUNTS, options={"need": need}
+    )
+
+    assert answer["status"] == "input_problem"
+    assert answer["option"] == "need"

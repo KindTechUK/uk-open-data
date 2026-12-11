@@ -103,6 +103,9 @@ NEED_BANDS = (
     "Fourth fifth",
     "Highest fifth",
 )
+# The id of a need that names a Nomis table the person chose. Only such a
+# table's failures are theirs to change.
+CUSTOM = "custom"
 # Filters a custom need cannot set: the analysis chooses the places and the
 # columns, and reads every row, so no need is counted in part.
 RESERVED_FILTERS = (
@@ -232,12 +235,17 @@ def nomis_measure(
     reason: str,
     caveat: str,
     nations: tuple[str, ...] = ("E", "W"),
+    advice: str = (
+        "Nomis may have moved or changed the table. Its tables are listed at "
+        "https://www.nomisweb.co.uk/."
+    ),
 ) -> Measure:
     """Describe a count that Nomis publishes by local authority as a need.
 
     The filters are turned into a query only when the figures are fetched, so
     filters a person gave that cannot be sent are reported as their mistake.
     Nomis's answers are held in memory: :func:`clear_need_cache` forgets them.
+    ``advice`` says what to check when the figures cannot be loaded.
     """
     asked = dict(filters)
     return Measure(
@@ -249,10 +257,7 @@ def nomis_measure(
         nations=nations,
         reason=reason,
         caveat=caveat,
-        advice=(
-            f"Check that {said('need')} names a table Nomis publishes by local "
-            "authority, and that its filters are category names and codes."
-        ),
+        advice=advice,
     )
 
 
@@ -773,7 +778,7 @@ def _custom_measure(wanted: Mapping[str, Any]) -> Measure:
     if problems:
         raise AnalysisInputError(problems, option="need")
     return nomis_measure(
-        measure_id="custom",
+        measure_id=CUSTOM,
         label=str(label).strip(),
         dataset=str(dataset).strip(),
         filters=dict(filters),
@@ -781,6 +786,10 @@ def _custom_measure(wanted: Mapping[str, Any]) -> Measure:
         caveat=(
             "The need figures are the latest that Nomis holds for the table "
             "you chose. Check that their date suits your data."
+        ),
+        advice=(
+            f"Check that {said('need')} names a table Nomis publishes by local "
+            "authority, and that its filters are category names and codes."
         ),
     )
 
@@ -1129,18 +1138,19 @@ def _kept_or_fetched(
     try:
         figures = _in_nations(measure.fetch(), measure)
     except (TypeError, ValueError, KeyError, requests.HTTPError) as error:
-        if isinstance(error, requests.HTTPError) and not _http.gone(error):
-            # Any other failed answer is let out, as for every source, and the
-            # message says whether asking again could help. One that answers
-            # that the figures are not there is the same next time, like a
-            # table whose layout has changed, and the advice says what to check.
+        named = measure.id == CUSTOM
+        if isinstance(error, requests.HTTPError) and not (named and _http.gone(error)):
+            # A failed answer is let out, as for every source, and the message
+            # says whether asking again could help. Only a table the person
+            # named that is not there is theirs to change.
             raise
         # The error's own text can name the table a person gave, so it is
-        # left out and the message says what to check instead.
+        # left out and the message says what to check instead. A table that
+        # has changed is the person's to change only if they named it.
         msg = f"The need figures could not be loaded from {measure.origin}."
         if measure.advice:
             msg = f"{msg} {measure.advice}"
-        raise AnalysisInputError(msg, option="need") from error
+        raise AnalysisInputError(msg, option="need" if named else None) from error
     cited = _with_edition(source, figures, measure)
     return figures, cited, f"Fetched from {measure.origin}."
 
