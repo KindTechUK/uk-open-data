@@ -202,8 +202,9 @@ def handle_describe_place(
     full postcode is not accepted, a venue's included, because nothing tells
     it from a person's home: pass the first half, such as 'SE13', or the place
     name. A street address is not accepted either. If several places match,
-    the answer lists them so the person can choose. If the status is
-    'unavailable', say so, and try again later only if the message says to.
+    or the name is only part of a council's, the answer lists them so the
+    person can choose. If the status is 'unavailable', say so, and try again
+    later only if the message says to.
     """
     return describe_place(place)
 

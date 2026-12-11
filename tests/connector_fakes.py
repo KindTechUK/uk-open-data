@@ -57,9 +57,9 @@ _AREAS = [
     ("E01000008", "Bristol 001A", "E06000023", "Bristol, City of", 4, 4, 1900),
     ("E01000009", "Bristol 001B", "E06000023", "Bristol, City of", 5, 5, 2100),
     ("E01000010", "County Durham 001A", "E06000047", "County Durham", 9, 9, 1200),
-    # Here so "London" and "Gloucestershire" have a council whose name holds
-    # them. They have no residents, so the shares of England's residents are
-    # those of the ten above.
+    # Here so "London", "Gloucestershire" and "Berkshire" have a council whose
+    # name holds them. They have no residents, so the shares of England's
+    # residents are those of the ten above.
     ("E01000011", "City of London 001A", "E09000001", "City of London", 11, 10, 0),
     (
         "E01000012",
@@ -70,6 +70,7 @@ _AREAS = [
         10,
         0,
     ),
+    ("E01000013", "West Berkshire 001A", "E06000037", "West Berkshire", 13, 10, 0),
 ]
 # A neighbourhood with no residents in each other council of London and each
 # district of Gloucestershire, so naming either lists all of its councils, as

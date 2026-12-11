@@ -51,6 +51,20 @@ def test_reads_the_kept_copy_and_says_so() -> None:
     )
 
 
+def test_a_council_is_found_by_the_full_name_the_copy_gives() -> None:
+    """A kept copy may name a council unlike ONS, which lists no such name."""
+    index = fakes.england_frame()
+    index.loc[index["lad_code"] == "E06000023", "lad_name"] = (
+        "City and County of Bristol"
+    )
+    keep_imd(index, NOTE)
+
+    answer = describe_place("City and County of Bristol")
+
+    assert answer["status"] == "found"
+    assert answer["place"]["code"] == "E06000023"
+
+
 @pytest.mark.parametrize(
     ("place", "tables"), [("Lewisham", ["by_decile"]), ("E01000001", [])]
 )

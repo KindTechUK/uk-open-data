@@ -153,6 +153,26 @@ def test_a_county_lists_only_the_districts_the_index_holds() -> None:
     assert describe_place("Hampshire")["status"] == "not_found"
 
 
+def test_a_name_only_part_of_a_councils_asks_which_is_meant() -> None:
+    """No council is called Berkshire, so West Berkshire is offered, not described.
+
+    Berkshire is a ceremonial county of six councils, which ONS does not list.
+    """
+    answer = describe_place("Berkshire")
+
+    assert answer["status"] == "choose"
+    assert answer["matches"] == [
+        {"kind": "local_authority", "code": "E06000037", "name": "West Berkshire"}
+    ]
+    assert answer["message"] == (
+        "That is part of the name of each local authority listed, so it may "
+        "mean one of them or a wider area, such as a county. This describes one "
+        "local authority at a time. Ask which one is meant, then call again with "
+        "its code."
+    )
+    assert "figures" not in answer
+
+
 def test_unknown_name_is_not_found_and_not_repeated() -> None:
     answer = describe_place("Atlantis-on-Sea")
 
