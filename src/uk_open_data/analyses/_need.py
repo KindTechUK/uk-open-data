@@ -27,6 +27,7 @@ import narwhals as nw
 import requests
 
 from uk_open_data import _caches, _http
+from uk_open_data._frames import dicts_to_frame
 from uk_open_data._kept import kept_file, read_kept, write_kept
 from uk_open_data._nations import nations_label
 from uk_open_data.analyses._answers import (
@@ -37,6 +38,7 @@ from uk_open_data.analyses._answers import (
     HOUSEHOLDS_IN_NEED,
     IN_NEED,
     OFFENCES_RECORDED,
+    PEOPLE_SEEKING_ASYLUM,
     NeedWords,
     names,
 )
@@ -59,6 +61,7 @@ from uk_open_data.analyses.sources import (
     CENSUS_UNEMPLOYMENT,
     DESNZ_FUEL_POVERTY,
     DWP_CHILDREN_LOW_INCOME,
+    HOME_OFFICE_ASYLUM_SUPPORT,
     KEPT_COPY_USED,
     MHCLG_HOMELESSNESS,
     ONS_LOCAL_AUTHORITY_LOOKUPS,
@@ -71,11 +74,13 @@ from uk_open_data.areas import (
     AREA_KINDS,
     CouncilPart,
     bring_forward,
+    current_code,
     local_authorities,
     local_authority_lookup,
     retired,
     todays_codes,
 )
+from uk_open_data.asylum import api as asylum
 from uk_open_data.crime import api as crime
 from uk_open_data.fuel_poverty import api as fuel_poverty
 from uk_open_data.homelessness import api as homelessness
@@ -516,6 +521,60 @@ def _offences(measure_id: str, label: str, column: str) -> Measure:
     )
 
 
+_SEEKING_ASYLUM = (
+    "The figures count people seeking asylum, adults and children, who were "
+    "on Home Office support on the last day of one quarter: in its "
+    "accommodation, in a hotel, or living with friends or family on money to "
+    "live on. The Home Office decides where most of them live, so the figures "
+    "show where it houses people, and they change as it opens and closes "
+    "accommodation, hotels above all. People whose claim has been decided, "
+    "and people seeking asylum who are not on its support, are not counted. "
+    "A council the Home Office does not list had no one on its support that "
+    "day, and counts as none. "
+    "Setting the people you help, or what you provide, against them shows "
+    "where you do more or less between places, not a share of them."
+)
+
+
+def _supported_by_council() -> Any:
+    """Each council's people seeking asylum on Home Office support, latest date.
+
+    The Home Office counts them by type of support and of accommodation, so
+    each council's rows are added up, by its code. A council whose counts are
+    all held back has none to add up, and is missing. The Home Office lists
+    only the councils with someone on its support, so one it leaves out, by
+    any year's code, has none.
+    """
+    table = nw.from_native(asylum.load_asylum_support(asylum.LATEST), eager_only=True)
+    totals = (
+        table.filter(~nw.col("geography_code").is_null())
+        .group_by("geography_code")
+        .agg(
+            nw.col("geography_name").first(),
+            nw.col("people").sum(),
+            nw.col("people").count().alias("counted"),
+        )
+        .rows(named=True)
+    )
+    date = table["date"][0]
+    figures = [
+        {
+            "geography_code": row["geography_code"],
+            "geography_name": row["geography_name"],
+            "date": date,
+            "people": row["people"] if row["counted"] else None,
+        }
+        for row in totals
+    ]
+    reached = {current_code(row["geography_code"]) for row in totals}
+    none = [
+        {"geography_code": code, "geography_name": name, "date": date, "people": 0.0}
+        for code, name in local_authorities().items()
+        if code not in reached
+    ]
+    return dicts_to_frame([*figures, *none])
+
+
 MEASURES = {
     measure.id: measure
     for measure in (
@@ -644,6 +703,29 @@ MEASURES = {
             "violence_against_the_person",
             "Violence against the person recorded by the police",
             "violence_against_the_person",
+        ),
+        # The Home Office counts every nation's councils, with today's codes.
+        # The analyses compare England and Wales.
+        council_measure(
+            measure_id="people_seeking_asylum_supported",
+            label="People seeking asylum on Home Office support",
+            source=HOME_OFFICE_ASYLUM_SUPPORT,
+            load=_supported_by_council,
+            column="people",
+            period="date",
+            origin="Home Office",
+            nations=("E", "W"),
+            reason=(
+                "The Home Office counts everyone on its asylum support in each "
+                "council at the end of every quarter, from its own records."
+            ),
+            caveat=_SEEKING_ASYLUM,
+            advice=(
+                "The Home Office's tables may have moved or changed. They are "
+                f"listed at {asylum.DATA_TABLES_PAGE}."
+            ),
+            words=PEOPLE_SEEKING_ASYLUM,
+            edition="As at {}",
         ),
     )
 }
@@ -1400,6 +1482,7 @@ def clear_need_cache() -> None:
     low_income.clear_cache()
     vaccinations.clear_cache()
     crime.clear_cache()
+    asylum.clear_cache()
 
 
 def _built_in(need: str) -> Measure:

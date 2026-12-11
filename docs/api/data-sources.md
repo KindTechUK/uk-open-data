@@ -646,6 +646,27 @@ each page as JSON at the page's address followed by `/data`.
 
 ---
 
+## Home Office asylum support
+
+The Home Office publishes its
+[immigration system statistics data tables](https://www.gov.uk/government/statistical-data-sets/immigration-system-statistics-data-tables)
+every quarter, as some forty workbooks attached to one page, each at a new
+address each time. The gov.uk content API lists them:
+`https://www.gov.uk/api/content/government/statistical-data-sets/immigration-system-statistics-data-tables`
+returns JSON whose `details.attachments` give each file's `title` and `url`.
+
+| Item | Value |
+|---|---|
+| File read | The attachment whose title starts "Asylum seekers in receipt of Home Office support by local authority detailed datasets", such as "…, year ending September 2026". A workbook titled "Asylum seekers in receipt of Home Office support detailed datasets" gives the same support without councils |
+| Sheet read | `Data_Asy_D11`, every quarter since 2014 Q1 in one long table. The sheet `Asy_D11` beside it is a pivot table of the same rows |
+| Header | The row whose first cell is "Date (as at...)", below one line of title. The loader takes the mark "(as at...)" out |
+| Columns | `Date (as at...)`, `Support Type`, `UK Region / Nation`, `Local Authority`, `LAD Code`, `Accommodation Type` and `People` |
+| Rows | One per date, type of support, council and type of accommodation. A council with no one on support that day has no row. Section 4 support before 2018 has "N/A - Section 4 (pre-2018)" for its region, council and code |
+| Codes | Councils in all four nations (`E06`, `E07`, `E08`, `E09`, `W06`, `S12` and `N09`), with the codes of April 2025 in recent quarters, such as Sheffield's `E08000039` |
+| Small counts | Shown as they are, down to 1. Nothing is held back |
+
+---
+
 ## Dataset Aliases
 
 Instead of remembering NOMIS dataset IDs like `NM_2002_1`, you can use

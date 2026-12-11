@@ -128,6 +128,11 @@ CHILDREN_WITHOUT_MMR1 = _counted_in(
 CHILDREN_WITHOUT_MMR2 = _counted_in(
     "children without both MMR doses", "children", "child"
 )
+# A need counted in people, from the Home Office's asylum support figures.
+# They are "people seeking asylum", never "asylum seekers", in a result.
+PEOPLE_SEEKING_ASYLUM = _counted_in(
+    "people seeking asylum on Home Office support", "people", "person"
+)
 # A need counted in offences, from police recorded crime. Offences are not
 # people: one person can be the victim of many.
 OFFENCES_RECORDED = _counted_in(
