@@ -1843,7 +1843,12 @@ cannot be reused, and some are already planned.</p>
    memory, mark the function that forgets them with <code>@_caches.register</code>, from
    <code>uk_open_data._caches</code>, so <code>clear_caches()</code> forgets them too. Add a live check for it in <code>tests/test_live_sources.py</code>, and
    update the table on the <a href="../../api/datasets/">Datasets</a> page. Tests fail until
-   all three are done, and the page's test prints the whole table to paste.</li>
+   all three are done, and the page's test prints the whole table to paste.
+   If it is kept in several files, list it in
+   <code>test_each_dataset_kept_in_several_files_is_known</code>. If those files come
+   from one published file, such as two needs, first add a test that keeping
+   them fetches it once, as <code>test_keeping_both_needs_fetches_ukhsa_once</code> in
+   <code>tests/test_vaccination_needs.py</code> does.</li>
 <li>Run <a href="../#the-checks">the checks</a>, then open a pull request.</li>
 </ol>
 <h2 id="checklist">Checklist</h2>
@@ -1858,6 +1863,7 @@ cannot be reused, and some are already planned.</p>
 <span class="k">- [ ]</span> A docs page is listed in <span class="sb">`mkdocs.yml`</span>
 <span class="k">- [ ]</span> In <span class="sb">`DATASETS`</span>, with a live check and a row on the Datasets page
 <span class="k">- [ ]</span> If it can be kept, its entry has <span class="sb">`downloads`</span>
+<span class="k">- [ ]</span> If several files are kept from one published file, a test shows it is fetched once
 <span class="k">- [ ]</span> Anything its loader holds in memory is forgotten by <span class="sb">`clear_caches()`</span>
 <span class="k">- [ ]</span> Lint, format, types, tests and the docs build all pass
 <span class="k">- [ ]</span> Commits are signed off (<span class="sb">`git commit -s`</span>)
