@@ -234,6 +234,7 @@ def nomis_measure(
     reason: str,
     caveat: str,
     nations: tuple[str, ...] = ("E", "W"),
+    words: NeedWords = IN_NEED,
 ) -> Measure:
     """Describe a count that Nomis publishes by local authority as a need.
 
@@ -255,6 +256,7 @@ def nomis_measure(
             f"Check that {said('need')} names a table Nomis publishes by local "
             "authority, and that its filters are category names and codes."
         ),
+        words=words,
     )
 
 
@@ -351,17 +353,15 @@ def council_measure(
 
 
 # Census 2021 table TS008, sex. Sex 0 is everyone.
-RESIDENTS = replace(
-    nomis_measure(
-        measure_id="residents",
-        label="Residents of every age",
-        dataset=CENSUS_SEX,
-        filters={"c_sex": 0},
-        reason=_CENSUS_REASON,
-        caveat=(
-            "The residents are everyone counted on census day, 21 March 2021, "
-            "of every age. Not all of them need what you offer."
-        ),
+RESIDENTS = nomis_measure(
+    measure_id="residents",
+    label="Residents of every age",
+    dataset=CENSUS_SEX,
+    filters={"c_sex": 0},
+    reason=_CENSUS_REASON,
+    caveat=(
+        "The residents are everyone counted on census day, 21 March 2021, "
+        "of every age. Not all of them need what you offer."
     ),
     words=ALL_RESIDENTS,
 )
@@ -387,17 +387,15 @@ def _census_households(
         counted: Which households are counted, as the caveat says after its
             opening words.
     """
-    return replace(
-        nomis_measure(
-            measure_id=measure_id,
-            label=label,
-            dataset=dataset,
-            filters=filters,
-            reason=_CENSUS_REASON,
-            caveat=(
-                "The figures count households, not people, on census day, 21 "
-                f"March 2021: {counted}. {_AGAINST_HOUSEHOLDS}"
-            ),
+    return nomis_measure(
+        measure_id=measure_id,
+        label=label,
+        dataset=dataset,
+        filters=filters,
+        reason=_CENSUS_REASON,
+        caveat=(
+            "The figures count households, not people, on census day, 21 "
+            f"March 2021: {counted}. {_AGAINST_HOUSEHOLDS}"
         ),
         words=HOUSEHOLDS_IN_NEED,
     )
