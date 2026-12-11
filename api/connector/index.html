@@ -1928,8 +1928,9 @@ the answer gives today's code: <code>E08000019</code>, Sheffield's code until 31
 <p><code>status</code> is <code>found</code>, <code>choose</code> (several places match, or the name is only part
 of a council's, listed in <code>matches</code>), <code>not_found</code>, <code>not_covered</code> (outside
 England and Wales), <code>not_accepted</code> (a full postcode or a street address) or
-<code>unavailable</code> (a data source could not be reached, or does not hold the
-figures).</p>
+<code>unavailable</code> (a data source could not be reached, turned the request away, or
+does not hold the figures). Its message says whether asking again could help:
+only a source that could not be reached just now is worth asking again.</p>
 <p>A full postcode is not accepted, even a venue's, because nothing tells a
 venue's postcode from a person's home. It is not looked up, sent anywhere or
 repeated, and the message asks for the first half of the postcode or the name
@@ -1970,7 +1971,9 @@ gives the status <code>unavailable</code>.</p>
 not sent anywhere. Without a table it is sent to postcodes.io. Either way the
 answer says which happened under <code>privacy</code>. When you host the connector,
 install the table when the image is built (<code>uk-open-data postcodes download</code>),
-so a district stays on your server.</p>
+so a district stays on your server. A file there that is not a postcode table
+gives the status <code>unavailable</code>, and the message says it is a fault on the
+server.</p>
 <h3 id="run_analysis_on_counts"><code>run_analysis_on_counts</code></h3>
 <p><code>analysis_id</code> names the analysis. <code>counts</code> holds one object per area or group, keyed by
 the role names of an input mode the analysis marks as <code>aggregated</code>. <code>options</code>
@@ -2067,8 +2070,9 @@ that too. An assistant should ask the person for the area they serve when the
 question is about where they are missing.</p>
 <p><code>status</code> is <code>ok</code>, <code>would_hide_counts</code>, <code>input_problem</code> (<code>problems</code> lists what
 to fix, for example an option the analysis needs), <code>needs_rows</code>, <code>unknown_analysis</code> or
-<code>unavailable</code> (a data source the analysis needs could not be reached, or does
-not hold the figures).</p>
+<code>unavailable</code> (a data source the analysis needs could not be reached, turned
+the request away, or does not hold the figures; the message says whether asking
+again could help).</p>
 <p>A problem sentence is written for the person and names an option by the label
 they read, in quotes: "Change 'Area you serve' to include them." An assistant
 passes options by their code names, so when the analysis says which one a
@@ -2098,7 +2102,8 @@ draws nothing; only the server does.</p>
 drawn. What is sent is public area codes only: those of the areas on the map
 and of the local authorities near it, which are drawn pale around it. When
 the outlines cannot be fetched the figures come back as usual and the note
-says no map was drawn.</p>
+says no map was drawn. When the service turned the request away, as it does
+when the outlines have moved, the note says asking again will not draw it.</p>
 <p>The figures do not wait long for a picture. A map in a chat is drawn from the
 quick outlines, simplified to 200 metres, where the page and the command line
 ask for finer ones. Outlines usually come in a few seconds, but at times the
