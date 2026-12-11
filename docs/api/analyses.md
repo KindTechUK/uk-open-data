@@ -991,8 +991,11 @@ The census counts a person as disabled under the Equality Act 2010 when a
 long-term physical or mental health condition limits their day-to-day
 activities a little or a lot. Its answers match: "Yes, a lot" and "Yes, a
 little" are Disabled, and "Not at all" and "No" are Not disabled. So do
-"Disabled", "Not disabled" and "No disability". A plain "Yes" is read as an
-answer to "Are you disabled?". If your form asked whether people have "a
+"Disabled", "Not disabled", "No disability" and "Not limited", and kinds of
+impairment such as "Deaf" or "Physical impairment". A health condition on its
+own, such as "Mental health condition", matches nothing, because the census
+counts people whose condition does not limit them as not disabled. A plain
+"Yes" is read as an answer to "Are you disabled?". If your form asked whether people have "a
 disability or a long-term health condition", a yes also takes in people the
 census counts as not disabled, so set where your answers belong with `groups`.
 The result asks about this in its checks.

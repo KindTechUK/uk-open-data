@@ -14,6 +14,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import date
 from functools import lru_cache
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -117,12 +118,32 @@ NOT_KNOWN = frozenset(
         "missing",
         "stated",
         "recorded",
+        # As in "Not known", "Unsure", "Do not wish to disclose" or "No answer".
+        "known",
+        "know",
+        "sure",
+        "unsure",
+        "disclose",
+        "disclosed",
+        "rather",
+        "answer",
+        "answered",
+        "response",
+        "given",
+        "provided",
+        "asked",
+        "applicable",
+        "information",
+        "data",
     }
 )
-# Words that turn "disabled" round, as in "Not disabled" or "No disability".
-NEGATIONS = frozenset({"no", "non", "none", "not", "without"})
+# Words that turn a word for disability round when they come just before it,
+# as in "Not disabled", "No disability" or "Not limited".
+NEGATIONS = frozenset({"no", "non", "not", "without"})
+# Words that may stand between the two, as in "Without a disability".
+FILLERS = frozenset({"a", "an", "any"})
 # The census's answer for a condition that does not limit day-to-day activities.
-NOT_AT_ALL = frozenset({"not", "at", "all"})
+NOT_AT_ALL = " not at all "
 
 
 @dataclass(frozen=True)
@@ -197,18 +218,24 @@ DISABILITY = _Characteristic(
     dataset=CENSUS_DISABILITY,
     dimension="c2021_disability_5",
     groups=(
+        # "Limited" is the census's word: "Day-to-day activities limited a lot".
+        # A health condition alone is not matched, because the census counts
+        # people whose condition does not limit them as not disabled.
         _Group(
             "Disabled",
             "Disabled under the Equality Act",
-            _words("disabled disability disabilities yes"),
+            _words(
+                "disabled disability disabilities limited impairment "
+                "impairments impaired deaf blind wheelchair yes"
+            ),
         ),
         _Group(
             "Not disabled", "Not disabled under the Equality Act", _words("no none")
         ),
     ),
-    # The caveat and the check avoid words a charity may use as a label, such
-    # as "a little" or "health condition": the connector withholds a result
-    # that repeats one.
+    # The caveat and the check avoid the labels charities' forms use, such as
+    # "A little" or "Mental health condition": the connector withholds a
+    # result that repeats one.
     caveat=(
         "The census counts people as disabled, as the Equality Act 2010 "
         "defines it, when a condition that lasts a year or more limits what "
@@ -802,10 +829,11 @@ def _match(label: str, characteristic: _Characteristic) -> str | None:
     Mixed. A label that names none is Other when it says "other", and is not
     matched when it does not.
     """
-    words = frozenset(re.findall(r"[a-z]+", label))
+    found = re.findall(r"[a-z]+", label)
+    words = frozenset(found)
     if not words or words & NOT_KNOWN:
         return None
-    if characteristic is DISABILITY and _says_not_disabled(words):
+    if characteristic is DISABILITY and _says_not_disabled(found):
         return "Not disabled"
     named = [group.key for group in characteristic.groups if words & group.words]
     if len(named) == 1:
@@ -817,15 +845,19 @@ def _match(label: str, characteristic: _Characteristic) -> str | None:
     return "Other" if "other" in words else None
 
 
-def _says_not_disabled(words: frozenset[str]) -> bool:
+def _says_not_disabled(found: list[str]) -> bool:
     """Whether a label says a person is not disabled, though it may name disability.
 
-    "Not disabled" and "No disability" do, and so does "Not at all", the
-    census's answer for a condition that does not limit a person's day-to-day
-    activities.
+    A word such as "not" just before a word for disability does, as in "Not
+    disabled", "Without a disability" or "Not limited", and so does "Not at
+    all", the census's answer for a condition that does not limit a person's
+    day-to-day activities. "Disabled without support" does not.
     """
-    disabled = DISABILITY.groups[0].words
-    return bool(words & NEGATIONS and words & disabled) or words >= NOT_AT_ALL
+    kept = [word for word in found if word not in FILLERS]
+    disabled = DISABILITY.groups[0].words - {"yes"}
+    return NOT_AT_ALL in f" {' '.join(found)} " or any(
+        first in NEGATIONS and second in disabled for first, second in pairwise(kept)
+    )
 
 
 @dataclass(frozen=True)
