@@ -165,16 +165,43 @@ def test_london_is_not_the_city_of_london(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setitem(_need.MEASURES, STAND_IN, measure)
     keep_need_figures("residents", (*RESIDENTS, (*city[:2], 8600)), NOTE)
 
+    result = run_analysis(
+        "need-reach",
+        COUNCIL_COUNTS,
+        options={"need": STAND_IN, "catchment": ["London"]},
+    )
+
+    # The whole of London that the figures list, not the City of London alone.
+    assert area(result) == "City of London, Greenwich, Lewisham"
+
+
+def test_a_council_name_wins_over_a_wider_area() -> None:
+    """North Yorkshire is the council, not the police force area with York."""
     with pytest.raises(AnalysisInputError) as raised:
         run_analysis(
             "need-reach",
             COUNCIL_COUNTS,
-            options={"need": STAND_IN, "catchment": ["London"]},
+            options={"need": STAND_IN, "catchment": ["North Yorkshire"]},
         )
 
-    assert str(raised.value).startswith(
-        "The entry in 'Area you serve' is not one of the local authorities in the "
-        "need figures."
+    assert str(raised.value) == (
+        "The entry in 'Area you serve' is a council with no figure in the need "
+        "figures. Leave it out."
+    )
+
+
+def test_a_wider_area_outside_the_figures_says_so() -> None:
+    with pytest.raises(AnalysisInputError) as raised:
+        run_analysis(
+            "need-reach",
+            COUNCIL_COUNTS,
+            options={"need": STAND_IN, "catchment": ["North Wales"]},
+        )
+
+    assert raised.value.option == "catchment"
+    assert str(raised.value) == (
+        "The entry in 'Area you serve' is an area in Wales, which the need "
+        "figures do not cover. Leave it out, or name an area in England."
     )
 
 

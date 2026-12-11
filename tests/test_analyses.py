@@ -584,6 +584,15 @@ def test_named_catchment_by_name_or_code(world):
     assert same.figure("people_in_catchment").value == 60
 
 
+def test_a_wider_area_served_is_its_councils_in_the_index(world):
+    # London's councils in the invented index are Lewisham and Greenwich.
+    result = world.run(options={"catchment": "London"})
+
+    assert result.figure("people_in_catchment").value == 70
+    rows = result.table("by_local_authority").rows
+    assert [row["in_catchment"] for row in rows] == [True, True]
+
+
 def test_a_council_given_by_its_2023_code_is_found_in_the_index(world):
     # The 2025 index lists Sheffield by the code it took in April 2025. The
     # other analyses give it the 2023 code the census uses.
