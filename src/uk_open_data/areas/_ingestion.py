@@ -81,9 +81,10 @@ class Lookup(NamedTuple):
         every: Whether it holds every council of those nations, or only those
             in an area, as most English councils are in no combined authority.
         names_only: Whether it is read only for the areas' names and councils.
-            Such a lookup is read at its own newest year. The others share
-            figures among councils, so are read at the newest year they have
-            in common with the neighbourhoods that split a council.
+            Such a lookup is read at its own newest year, up to the others'.
+            The others share figures among councils, so are read at the newest
+            year they have in common with the neighbourhoods that split a
+            council.
     """
 
     service: str
@@ -368,13 +369,14 @@ def build_lookups(services: list[str], councils: Mapping[str, str]) -> dict[str,
     split = _split_councils(rows["community_safety_partnership"])
     yy = years["community_safety_partnership"]
     parts = _split_residents(services, yy, split, residents)
-    # Lookups read only for names may be of another year, as ONS may not yet
-    # have published that year's.
-    when = f"of 20{yy}" + "".join(
-        f", and the {kind.replace('_', ' ')} lookup of 20{year}"
+    # Lookups read only for names may be older, as ONS may not yet have
+    # published that year's.
+    older = [
+        f"the {kind.replace('_', ' ')} lookup of 20{year}"
         for kind, year in years.items()
         if year != yy
-    )
+    ]
+    when = f"of 20{yy}" + (f", except {' and '.join(older)}" if older else "")
     return {
         "format": LOOKUPS_FORMAT,
         "note": (
@@ -413,8 +415,10 @@ def _newest_lookups(
 def _lookup_years(services: list[str]) -> dict[str, int]:
     """The year, as two digits, to read each kind's lookup at.
 
-    A lookup read only for names is read at its newest year. The others are
-    read at the newest year ONS has all of them and the neighbourhoods for.
+    The lookups that share figures are read at the newest year ONS has all of
+    them and the neighbourhoods for. A lookup read only for names is read at
+    its newest year up to that one, as a newer one may hold council codes that
+    are not yet today's.
 
     Raises:
         ValueError: If there is no such year.
@@ -429,14 +433,15 @@ def _lookup_years(services: list[str]) -> dict[str, int]:
     if not common:
         msg = f"ONS lists no year with every one of {', '.join(sorted(needed))}."
         raise ValueError(msg)
+    shared = max(common)
     years = {}
     for kind in AREA_KINDS:
         lookup = LOOKUPS[kind]
-        found = [yy for yy, _, _ in _versions(services, lookup.service)]
+        found = [yy for yy, _, _ in _versions(services, lookup.service) if yy <= shared]
         if not found:
-            msg = f"ONS lists no {lookup.service} lookup."
+            msg = f"ONS lists no {lookup.service} lookup of 20{shared} or before."
             raise ValueError(msg)
-        years[kind] = max(found) if lookup.names_only else max(common)
+        years[kind] = max(found) if lookup.names_only else shared
     return years
 
 

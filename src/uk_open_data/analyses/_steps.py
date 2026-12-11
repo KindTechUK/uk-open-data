@@ -232,7 +232,8 @@ def wider_areas() -> dict[str, WiderArea]:
         for key, (found, kinds, councils) in merged.items()
     }
     for also, name in ALSO_CALLED.items():
-        wider[name_key(also)] = replace(wider[name_key(name)], name=also)
+        if name_key(name) in wider:
+            wider[name_key(also)] = replace(wider[name_key(name)], name=also)
     return wider
 
 

@@ -122,7 +122,9 @@ or "Liverpool City Region". The message says which of these the area is.
 Areas of the same name are one: Kent is a county and a police force area, so it
 lists the county's districts and Medway, which its police force also covers,
 and the North East is a region and a combined authority, so it lists the
-region's 12 councils.
+region's 12 councils. So the West Midlands is the region's 30 councils, not
+the 7 of its combined authority and police force area, and the message says it
+is all three.
 A council's own name wins: "North Yorkshire" is the council, not the police
 force area that adds York.
 
