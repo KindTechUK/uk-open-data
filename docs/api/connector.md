@@ -88,7 +88,8 @@ answer["sources"]           # publisher, edition, licence and link
 `status` is `found`, `choose` (several places match, or the name is only part
 of a council's, listed in `matches`), `not_found`, `not_covered` (outside
 England and Wales), `not_accepted` (a full postcode or a street address) or
-`unavailable` (a data source could not be reached).
+`unavailable` (a data source could not be reached, or does not hold the
+figures).
 
 A full postcode is not accepted, even a venue's, because nothing tells a
 venue's postcode from a person's home. It is not looked up, sent anywhere or
@@ -214,7 +215,8 @@ question is about where they are missing.
 
 `status` is `ok`, `would_hide_counts`, `input_problem` (`problems` lists what
 to fix, for example an option the analysis needs), `needs_rows`, `unknown_analysis` or
-`unavailable` (a data source the analysis needs could not be reached).
+`unavailable` (a data source the analysis needs could not be reached, or does
+not hold the figures).
 
 A problem sentence is written for the person and names an option by the label
 they read, in quotes: "Change 'Area you serve' to include them." An assistant

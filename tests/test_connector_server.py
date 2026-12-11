@@ -127,6 +127,15 @@ def test_an_assistant_is_told_when_to_show_the_code_and_exact_values() -> None:
     assert "asks for the code" in instructions
 
 
+def test_an_assistant_tries_again_only_when_the_message_says_to() -> None:
+    """A source that has moved, or a fault on the server, is the same next time."""
+    tools = _tools()
+
+    for name in ("describe_place", "run_analysis_on_counts"):
+        description = " ".join(tools[name]["description"].split())
+        assert "try again later only if the message says to" in description, name
+
+
 @pytest.mark.usefixtures("england")
 def test_describe_place_through_the_server() -> None:
     reply = _call("describe_place", {"place": "Lewisham"})

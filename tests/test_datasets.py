@@ -218,6 +218,38 @@ def test_every_dataset_an_analysis_uses_can_be_kept() -> None:
     }
 
 
+def test_each_dataset_kept_in_several_files_is_known() -> None:
+    """A dataset kept in several files must not fetch one source file twice (#241).
+
+    This is a reminder, not the check. A new one fails here so that whoever
+    adds it also adds a test like ``test_keeping_both_needs_fetches_ukhsa_once``,
+    which counts the requests, before listing it.
+    """
+    several = {
+        dataset.source.id for dataset in list_datasets() if len(dataset.downloads) > 1
+    }
+    assert several == {
+        # One published file for every need, each checked by such a test.
+        "ukhsa-childhood-vaccinations",
+        "ons-police-recorded-crime",
+        "mhclg-homelessness",
+        "dwp-children-low-income",
+        # A Nomis query of its own for each file kept.
+        "nomis-nm_2124_1",
+        "nomis-nm_2028_1",
+    }
+
+
+def test_keeping_a_need_fetches_its_figures_afresh(nomis, empty_data_dir) -> None:
+    """Figures held from an earlier run are not kept: they may be out of date."""
+    run_analysis("need-reach", COUNCIL_COUNTS, options={"need": "unemployed"})
+
+    download_datasets("nomis-nm_2124_1")
+
+    # Once for the run, then once for each of the three needs kept.
+    assert _tables_asked(nomis).count("NM_2124_1") == 4
+
+
 def test_clearing_caches_fetches_the_figures_again(nomis) -> None:
     options = {"need": "unemployed"}
     run_analysis("need-reach", COUNCIL_COUNTS, options=options)

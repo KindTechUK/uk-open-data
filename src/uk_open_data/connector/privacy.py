@@ -6,9 +6,12 @@ from a person-level input (a postcode, a neighbourhood code attached to a small
 count) turns up anywhere in a result, the result is withheld.
 """
 
+import logging
 import re
 from collections.abc import Iterable, Iterator
 from typing import Any
+
+from uk_open_data import _http
 
 # Shorter values match by accident (a count of "12" inside a year), so they are
 # not treated as identifying.
@@ -47,6 +50,16 @@ def ensure_totals_only(
         msg = f"A value from the input rows appeared in the result at: {places}."
         raise PrivacyError(msg)
     return payload
+
+
+def log_failed_source(logger: logging.Logger, error: Exception) -> None:
+    """Log on ``logger`` that a data source failed, by error kind and any status.
+
+    The error's own text can hold the address asked for, so it is never logged.
+    """
+    status = _http.status(error)
+    answered = f", status {status}" if status else ""
+    logger.warning("A data source failed: %s%s", type(error).__name__, answered)
 
 
 def looks_like_postcode(value: object) -> bool:
