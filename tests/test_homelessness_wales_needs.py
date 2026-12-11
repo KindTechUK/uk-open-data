@@ -9,7 +9,7 @@ from uk_open_data.analyses import AnalysisInputError, AnalysisResult, run_analys
 from uk_open_data.analyses.datasets import download_datasets
 from uk_open_data.homelessness import wales
 
-NEEDS = ["owed_a_prevention_duty_wales", "owed_a_relief_duty_wales"]
+NEEDS = ["helped_under_prevention_duty_wales", "helped_under_relief_duty_wales"]
 HEADER = "Data values,Data description,Period,Area,Outcomes,Notes"
 OUTCOMES = (
     "Eligible, threatened with homelessness, prevention assistance provided "

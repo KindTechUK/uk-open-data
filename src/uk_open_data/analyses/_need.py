@@ -689,7 +689,7 @@ MEASURES = {
             "violence_against_the_person",
         ),
         _welsh_duty(
-            "owed_a_prevention_duty_wales",
+            "helped_under_prevention_duty_wales",
             "Households in Wales helped under the homelessness prevention duty",
             "prevention_households",
             "The figures count households, not people: those threatened with "
@@ -697,7 +697,7 @@ MEASURES = {
             "financial year, whatever the outcome.",
         ),
         _welsh_duty(
-            "owed_a_relief_duty_wales",
+            "helped_under_relief_duty_wales",
             "Households in Wales helped under the homelessness relief duty",
             "relief_households",
             "The figures count households, not people: homeless households "

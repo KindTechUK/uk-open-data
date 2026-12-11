@@ -31,7 +31,7 @@ from typing import Any
 import narwhals.stable.v2 as nw
 
 from uk_open_data import _caches, _http
-from uk_open_data._frames import dicts_to_frame
+from uk_open_data._frames import dicts_to_frame, marked_number_or_none
 from uk_open_data.areas import local_authorities
 from uk_open_data.imd.api import STATSWALES_API
 
@@ -46,19 +46,24 @@ AREA = "Area"
 OUTCOME = "Outcomes"
 # The table gives each count as a number, a rate and a percentage.
 NUMBER = "Number"
-# Each outcome names its section of the Act, such as "(Section 73)". The
-# outcome for all households under a section starts "Eligible"; the one for
-# those it ended well for starts otherwise, such as "Successfully relieved".
+# Wales and its regions have rows of their own. Any other area is a council.
+NOT_COUNCILS = {"Wales", "North Wales", "Mid and South West Wales", "South East Wales"}
+# Each outcome for all households under a section of the Act starts "Eligible"
+# and names its section, such as "(Section 73)". The one for those it ended
+# well for starts with how, such as "Successfully relieved".
 SECTIONS = {"66": "prevention", "73": "relief", "75": "main_duty"}
 ENDED_WELL = {
-    "prevention": "successful",
-    "relief": "successful",
-    "main_duty": "discharged",
+    "Successful prevention": "prevention_successful",
+    "Successfully relieved": "relief_successful",
+    "Positively discharged": "main_duty_discharged",
 }
-COLUMNS = tuple(
-    column
-    for duty, well in ENDED_WELL.items()
-    for column in (f"{duty}_households", f"{duty}_{well}")
+COLUMNS = (
+    "prevention_households",
+    "prevention_successful",
+    "relief_households",
+    "relief_successful",
+    "main_duty_households",
+    "main_duty_discharged",
 )
 LATEST = "latest"
 ALL = "all"
@@ -153,8 +158,9 @@ def _read_councils(content: bytes) -> Any:
 
     Rows for Wales and its regions, and rates and percentages, are left out.
     Councils are named, not coded, so each takes the code ONS gives its name.
+    A short row, such as a note, has its missing fields read as blank.
     """
-    reader = csv.DictReader(StringIO(content.decode("utf-8-sig")))
+    reader = csv.DictReader(StringIO(content.decode("utf-8-sig")), restval="")
     missing = [
         name
         for name in (VALUE, MEASURE, PERIOD, AREA, OUTCOME)
@@ -166,22 +172,22 @@ def _read_councils(content: bytes) -> Any:
         name: code for code, name in local_authorities().items() if code.startswith("W")
     }
     councils: dict[tuple[str, str], dict[str, Any]] = {}
+    read: set[tuple[str, str, str]] = set()
     for row in reader:
-        code = codes.get(row[AREA].strip())
-        column = _column(row[OUTCOME])
-        if row[MEASURE] != NUMBER or code is None or column is None:
+        area, year, column = row[AREA].strip(), row[PERIOD], _column(row[OUTCOME])
+        if row[MEASURE] != NUMBER or area in NOT_COUNCILS or column is None:
             continue
+        if area not in codes:
+            raise ValueError(_changed(f"'{area}' is not a council in Wales"))
+        if (area, year, column) in read:
+            raise ValueError(_changed(f"{area} has '{row[OUTCOME]}' twice in {year}"))
+        read.add((area, year, column))
         council = councils.setdefault(
-            (code, row[PERIOD]),
-            {
-                "geography_code": code,
-                "geography_name": row[AREA].strip(),
-                "year": row[PERIOD],
-            }
+            (area, year),
+            {"geography_code": codes[area], "geography_name": area, "year": year}
             | dict.fromkeys(COLUMNS),
         )
-        number = row[VALUE].strip()
-        council[column] = int(number) if number.isdigit() else None
+        council[column] = _count(row[VALUE])
     if not councils:
         raise ValueError(_changed("the table lists no council's number of households"))
     return dicts_to_frame(list(councils.values()))
@@ -189,13 +195,28 @@ def _read_councils(content: bytes) -> Any:
 
 def _column(outcome: str) -> str | None:
     """The loader's column for an outcome, or None for one it does not read."""
+    if not outcome.startswith("Eligible"):
+        return next(
+            (
+                column
+                for start, column in ENDED_WELL.items()
+                if outcome.startswith(start)
+            ),
+            None,
+        )
     section = _SECTION.search(outcome)
     duty = SECTIONS.get(section[1]) if section else None
-    if duty is None:
+    return f"{duty}_households" if duty else None
+
+
+def _count(value: str) -> int | None:
+    """A count as StatsWales writes it, or None for one held back, left blank."""
+    if not value.strip():
         return None
-    if outcome.startswith("Eligible"):
-        return f"{duty}_households"
-    return f"{duty}_{ENDED_WELL[duty]}"
+    number = marked_number_or_none(value)
+    if number is None:
+        raise ValueError(_changed(f"a count reads '{value}'"))
+    return int(number)
 
 
 def _changed(what: str) -> str:

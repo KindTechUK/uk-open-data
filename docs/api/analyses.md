@@ -673,8 +673,8 @@ When the figures compared move, the working says which and the result cites
 ONS's Code History Database.
 
 The analysis loads a count of **people in need** in every local authority, from
-[Nomis](ons.md), from [MHCLG's homelessness tables](homelessness.md), from
-[DESNZ's fuel poverty statistics](fuel-poverty.md), from
+[Nomis](ons.md), from [MHCLG's or the Welsh Government's homelessness
+figures](homelessness.md), from [DESNZ's fuel poverty statistics](fuel-poverty.md), from
 [DWP's children in low income families](low-income.md) or from
 [UKHSA's childhood vaccinations](vaccinations.md) or from
 [ONS's police recorded crime](crime.md), divides
@@ -694,8 +694,8 @@ Choose the need with the `need` option:
 | `"residents"` | Everyone who lives there, of every age, Census 2021. Use it when what you offer is for anyone |
 | `"owed_a_homelessness_duty"` | Households a council assessed as owed a homelessness prevention or relief duty in the latest quarter, England only, from MHCLG |
 | `"in_temporary_accommodation"` | Households in temporary accommodation on the last day of the latest quarter, England only, from MHCLG. A household placed in another council's area is counted by the council that placed it |
-| `"owed_a_prevention_duty_wales"` | Households in Wales threatened with homelessness whose prevention duty (section 66 of the Housing (Wales) Act 2014) ended in the latest financial year, Wales only, from the Welsh Government. Wales counts its duties differently from England, so this is not set beside `owed_a_homelessness_duty` |
-| `"owed_a_relief_duty_wales"` | Homeless households in Wales whose relief duty (section 73) ended in the latest financial year, Wales only, from the Welsh Government. A household whose homelessness could not be prevented is counted here as well as under prevention |
+| `"helped_under_prevention_duty_wales"` | Households in Wales threatened with homelessness whose prevention duty (section 66 of the Housing (Wales) Act 2014) ended in the latest financial year, Wales only, from the Welsh Government. Wales counts its duties differently from England, so this is not set beside `owed_a_homelessness_duty` |
+| `"helped_under_relief_duty_wales"` | Homeless households in Wales whose relief duty (section 73) ended in the latest financial year, Wales only, from the Welsh Government. A household whose homelessness could not be prevented is counted here as well as under prevention |
 | `"households_in_fuel_poverty"` | Households in fuel poverty in one year, England only, from DESNZ. Modelled estimates, published as Official Statistics in Development |
 | `"children_in_low_income_families"` | Children under 16 in relative low income families, before housing costs, in the latest financial year, England and Wales, from DWP. This is DWP's headline measure |
 | `"children_in_low_income_families_after_housing_costs"` | The same children, with income counted after housing costs, so more children count where housing costs more, from DWP |
@@ -724,13 +724,13 @@ options = {
 }
 ```
 
-The two homelessness needs count **households**, not people, so the result says
+The homelessness needs count **households**, not people, so the result says
 "households in need" and sets the people you helped per 100 households. Read
-that as more or less reach between places, not as a share. They are the latest
-quarter MHCLG has published, and the result cites the quarter. A council that
-sent MHCLG no figures for the quarter, or whose figure MHCLG held back, is left
-out of the comparison, never counted as none, and the result names those
-councils in a warning. Naming one in `catchment` is an input problem that says
+that as more or less reach between places, not as a share. England's two are
+the latest quarter MHCLG has published, and Wales's two the latest financial
+year on StatsWales; the result cites the quarter or the year. A council that
+sent no figures, or whose figure was held back, is left out of the comparison,
+never counted as none, and the result names those councils in a warning. Naming one in `catchment` is an input problem that says
 so.
 
 The fuel poverty need counts **households** too, in the same way. Its figures
@@ -843,9 +843,11 @@ every local authority the need figures cover is compared.
 
 Each need says which nations its figures cover. The census needs, and any
 Nomis table you give, are read for England and Wales. A need that covers only
-England, such as the homelessness and fuel poverty ones, leaves out the people placed in Wales and names the whole area
-"England". Naming `"Wales"` or `"England and Wales"` as the area for it is an
-input problem.
+England, such as MHCLG's homelessness and the fuel poverty ones, leaves out the people placed in Wales and names the whole area
+"England". One that covers only Wales, such as the Welsh homelessness ones,
+leaves out the people placed in England and names the whole area "Wales".
+Naming an area the need does not cover, such as `"Wales"` for one that covers
+only England, is an input problem.
 
 An area worked out this way holds only places you already reach, so it can
 show where your reach is low against need but not where you reach nobody. The
@@ -1094,8 +1096,8 @@ the postcode table is installed, and with postcodes.io otherwise. Councils are
 compared in today's codes, as in [need against reach](#need-against-reach).
 
 The analysis loads a count of people in every local authority from
-[Nomis](ons.md), of households from [MHCLG](homelessness.md) or
-[DESNZ](fuel-poverty.md), or of children from [DWP](low-income.md), divides the
+[Nomis](ons.md), of households from [MHCLG or the Welsh
+Government](homelessness.md) or [DESNZ](fuel-poverty.md), or of children from [DWP](low-income.md), divides the
 provision in each one by it, and lists the high-need local authorities with the
 least provision per 1,000 people, households or children. A local authority is high need when its count is in the top quarter
 of the area you serve, as in the second analysis.

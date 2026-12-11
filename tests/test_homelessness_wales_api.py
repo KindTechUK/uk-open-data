@@ -9,6 +9,7 @@ import narwhals as nw
 import pytest
 from need_fakes import serve_gov_uk
 
+from uk_open_data import homelessness
 from uk_open_data.analyses import clear_caches
 from uk_open_data.homelessness import load_homelessness_wales, wales
 
@@ -32,7 +33,7 @@ OUTCOMES = {
 def _rows(year: str, area: str, counts: list[str], measure: str = "Number") -> list:
     """One area's six outcomes in one year, as StatsWales gives them."""
     return [
-        f'{count},{measure},{year},{area},"{outcome} (Section {section})",'
+        f'"{count}","{measure}",{year},{area},"{outcome} (Section {section})",'
         for count, (outcome, section) in zip(counts, OUTCOMES.items(), strict=True)
     ]
 
@@ -155,6 +156,14 @@ def test_the_year_must_be_named() -> None:
     [
         (TABLE.replace(",Outcomes,", ",Outcome,", 1), "no column 'Outcomes'"),
         ("\n".join([HEADER, *_rows("2025-26", "Wales", CARDIFF_2026)]), "no council"),
+        (
+            "\n".join(
+                [TABLE, *_rows("2025-26", "The Vale of Glamorgan", CARDIFF_2026)]
+            ),
+            "'The Vale of Glamorgan'",
+        ),
+        ("\n".join([TABLE, *_rows("2025-26", "Cardiff", CARDIFF_2026)]), "twice"),
+        (TABLE.replace('"1377"', '"about 1,400"', 1), "'about 1,400'"),
     ],
 )
 def test_a_changed_layout_says_which_source_changed(
@@ -166,6 +175,39 @@ def test_a_changed_layout_says_which_source_changed(
         load_homelessness_wales("latest")
     assert what in str(caught.value)
     assert "may have moved or changed" in str(caught.value)
+
+
+def test_a_count_written_with_a_comma_is_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _serve(monkeypatch, TABLE.replace('"1377"', '"1,377"', 1))
+
+    table = _read("latest")
+
+    cardiff = table.filter(nw.col("geography_name") == "Cardiff")
+    assert cardiff["prevention_households"].to_list() == [1377]
+
+
+def test_an_outcome_the_loader_does_not_read_is_left_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    unsuccessful = (
+        f'"300","Number",2025-26,Cardiff,"Unsuccessful - {PREVENTION} (Section 66)",'
+    )
+    _serve(monkeypatch, "\n".join([TABLE, unsuccessful]))
+
+    table = _read("latest")
+
+    cardiff = table.filter(nw.col("geography_name") == "Cardiff")
+    assert cardiff["prevention_successful"].to_list() == [984]
+
+
+def test_a_note_below_the_figures_is_left_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    _serve(monkeypatch, "\n".join([TABLE, "Source: Welsh Government"]))
+
+    table = _read("latest")
+
+    assert table["geography_name"].to_list() == ["Cardiff", "Swansea"]
 
 
 def test_the_table_is_fetched_once_until_caches_are_cleared(
@@ -180,4 +222,16 @@ def test_the_table_is_fetched_once_until_caches_are_cleared(
     load_homelessness_wales("latest")
 
     assert fetched_once == 1
+    assert statswales.call_count == 2
+
+
+def test_clearing_the_homelessness_cache_forgets_wales_too(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    statswales = _serve(monkeypatch)
+
+    load_homelessness_wales("latest")
+    homelessness.clear_cache()
+    load_homelessness_wales("latest")
+
     assert statswales.call_count == 2

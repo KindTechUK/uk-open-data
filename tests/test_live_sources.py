@@ -108,8 +108,8 @@ def _homelessness_wales() -> list[Any]:
     return [
         latest["year"][0],
         *(latest[column].count() or None for column in homelessness_wales.COLUMNS),
-        *_kept(download_need_figures("owed_a_prevention_duty_wales"), "figures"),
-        *_kept(download_need_figures("owed_a_relief_duty_wales"), "figures"),
+        *_kept(download_need_figures("helped_under_prevention_duty_wales"), "figures"),
+        *_kept(download_need_figures("helped_under_relief_duty_wales"), "figures"),
     ]
 
 

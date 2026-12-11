@@ -5,6 +5,9 @@ Communities and Local Government's
 [statutory homelessness tables](https://www.gov.uk/government/statistical-data-sets/live-tables-on-homelessness)
 for every council in England. It reads the latest quarter.
 
+It also loads the Welsh Government's figures for every council in Wales, from
+StatsWales: see [Wales](#wales-load_homelessness_walesyear).
+
 ## `load_homelessness()`
 
 ```python
@@ -47,7 +50,7 @@ accommodation. MHCLG's own totals for England estimate these councils, so
 adding up the councils gives less than the national total.
 
 The figures are fetched once and held for the rest of the session.
-`clear_cache()` forgets them, to fetch a new quarter.
+`clear_cache()` forgets them, with Wales's, to fetch a new quarter.
 
 ## How the latest quarter is found
 
@@ -122,13 +125,15 @@ never zero.
 Wales's duties are not England's, which come from the Homelessness Reduction
 Act 2017, so these figures are not set beside MHCLG's. The
 [analyses](analyses.md#need-against-reach) take two needs for Wales alone:
-`owed_a_prevention_duty_wales` and `owed_a_relief_duty_wales`.
+`helped_under_prevention_duty_wales` and `helped_under_relief_duty_wales`.
 
 The loader reads the whole table, every year at once, from the StatsWales API
 as CSV, and keeps the rows of each council's number of households. Rows for
 Wales and its regions, rates per 10,000 households and percentages are left
-out. The figures are fetched once and held for the rest of the session.
-`clear_wales_cache()` forgets them.
+out. A place that is neither Wales, one of its regions nor a council, a count
+that is not a number, or a council's count given twice raises a `ValueError`
+saying StatsWales's table has changed. The figures are fetched once and held
+for the rest of the session. `clear_cache()` forgets them, with England's.
 
 | | |
 |---|---|

@@ -151,8 +151,8 @@ def test_needs_can_be_picked_from_a_list():
         "children_without_mmr2_by_5",
         "recorded_crime",
         "violence_against_the_person",
-        "owed_a_prevention_duty_wales",
-        "owed_a_relief_duty_wales",
+        "helped_under_prevention_duty_wales",
+        "helped_under_relief_duty_wales",
     ]
 
 
