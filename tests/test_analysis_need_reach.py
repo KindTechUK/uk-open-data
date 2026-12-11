@@ -482,6 +482,14 @@ def test_built_in_needs_can_be_picked_from_a_list():
         ),
         ("residents", "Residents of every age"),
         (
+            "households_deprived_in_three_or_more_dimensions",
+            "Households deprived in three or more of the census's four dimensions",
+        ),
+        (
+            "overcrowded_households",
+            "Overcrowded households, with fewer bedrooms than they need",
+        ),
+        (
             "owed_a_homelessness_duty",
             "Households owed a homelessness prevention or relief duty",
         ),

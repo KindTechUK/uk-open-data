@@ -25,7 +25,9 @@ from uk_open_data.analyses._need import (
 )
 from uk_open_data.analyses._steps import ENGLAND_AND_WALES
 from uk_open_data.analyses.sources import (
+    CENSUS_DEPRIVATION,
     CENSUS_ETHNIC_GROUP,
+    CENSUS_OCCUPANCY,
     CENSUS_SEX,
     CENSUS_UNEMPLOYMENT,
     DESNZ_FUEL_POVERTY,
@@ -249,6 +251,13 @@ _UNEMPLOYMENT = nomis_table(
     CENSUS_UNEMPLOYMENT, "Unemployed people in each local authority."
 )
 _BY_SEX = nomis_table(CENSUS_SEX, "Residents of each local authority, by sex.")
+_DEPRIVED_HOUSEHOLDS = nomis_table(
+    CENSUS_DEPRIVATION,
+    "Households in each local authority deprived in three or more dimensions.",
+)
+_OVERCROWDED_HOUSEHOLDS = nomis_table(
+    CENSUS_OCCUPANCY, "Overcrowded households in each local authority."
+)
 _BY_ETHNIC_GROUP = nomis_table(
     CENSUS_ETHNIC_GROUP, "Residents of each local authority, by ethnic group."
 )
@@ -303,6 +312,22 @@ DATASETS = (
         ENGLAND_AND_WALES,
         (*_NEED, "who-we-miss"),
         downloads=_kept_for_analyses(_BY_SEX),
+    ),
+    Dataset(
+        _DEPRIVED_HOUSEHOLDS,
+        "people",
+        _LOCAL_AUTHORITIES,
+        ENGLAND_AND_WALES,
+        _NEED,
+        downloads=_kept_for_analyses(_DEPRIVED_HOUSEHOLDS),
+    ),
+    Dataset(
+        _OVERCROWDED_HOUSEHOLDS,
+        "people",
+        _LOCAL_AUTHORITIES,
+        ENGLAND_AND_WALES,
+        _NEED,
+        downloads=_kept_for_analyses(_OVERCROWDED_HOUSEHOLDS),
     ),
     Dataset(
         MHCLG_HOMELESSNESS,
