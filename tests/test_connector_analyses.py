@@ -876,7 +876,6 @@ def _refused(status: int) -> requests.HTTPError:
         _refused(403),
         _refused(400),
         requests.exceptions.SSLError("https://example.invalid"),
-        requests.exceptions.ProxyError("https://example.invalid"),
     ],
 )
 def test_a_failure_that_will_happen_again_is_not_asked_again(
@@ -900,3 +899,24 @@ def test_a_failure_that_will_happen_again_is_not_asked_again(
         ),
     }
     assert "example.invalid" not in caplog.text
+
+
+def test_a_proxy_that_cannot_be_reached_may_be_asked_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A proxy that fails may only be down for a moment."""
+
+    def refuse(*args: object, **kwargs: object) -> None:
+        raise requests.exceptions.ProxyError("https://example.invalid")
+
+    monkeypatch.setattr(who_we_miss, "load_ons", refuse)
+
+    answer = run_analysis_on_counts("who-we-miss", GROUP_COUNTS, options=CATCHMENT)
+
+    assert answer == {
+        "status": "unavailable",
+        "message": (
+            "A data source this analysis needs could not be reached just now. "
+            "Try again in a minute."
+        ),
+    }

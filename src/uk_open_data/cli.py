@@ -480,7 +480,7 @@ def _source_problem(error: requests.RequestException) -> str:
     if response is None and _http.lasting(error):
         return (
             f"A data source this command needs could not be reached safely{where}, "
-            "because of a certificate or a proxy. Asking again will not help "
+            "because of a certificate. Asking again will not help "
             "until the connection's settings change."
         )
     if response is None:

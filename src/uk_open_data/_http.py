@@ -88,9 +88,10 @@ def lasting(error: Exception) -> bool:
 
     A source that refuses a request with a 4xx status, such as Forbidden or
     Not Found, refuses it again next time, unless the status says to come
-    back. So does a connection whose certificate or proxy is refused.
+    back. So does a connection whose certificate is refused. A proxy that
+    fails may only be down for a moment, so its failure does not last.
     """
-    if isinstance(error, _LASTING):
+    if isinstance(error, requests.exceptions.SSLError):
         return True
     answered = status(error)
     return answered is not None and 400 <= answered < 500 and answered not in COME_BACK
