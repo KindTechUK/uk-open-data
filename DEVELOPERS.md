@@ -116,34 +116,51 @@ housing estates.
    District (*Month Year*) Lookup in the UK" from the Open Geography Portal.
    Editions before November 2026 were called "Postcode to OA (2021) to LSOA to
    MSOA to LAD Best Fit Lookup".
-2. Build the table, which prints its SHA-256:
+2. Check that its council codes are ones the package knows:
+
+   ```bash
+   uv run python - PCD_OA21_LSOA21_MSOA21_LAD_NOV26_UK_LU.zip <<'PY'
+   import csv, io, sys, zipfile
+   from uk_open_data.areas import local_authorities
+
+   with zipfile.ZipFile(sys.argv[1]) as archive:
+       name = next(n for n in archive.namelist() if n.lower().endswith(".csv"))
+       rows = csv.reader(io.TextIOWrapper(archive.open(name), encoding="utf-8-sig"))
+       column = [heading.strip().lower() for heading in next(rows)].index("ladcd")
+       codes = {row[column] for row in rows if row[column].startswith(("E", "W"))}
+   print(len(codes), "council codes, new:", sorted(codes - local_authorities().keys()))
+   PY
+   ```
+
+   If any code is new, councils were reorganised: stop. Moving to new council
+   codes also moves `CODES_YEAR` in `uk_open_data.areas`, the maps' outlines
+   and the workspace, so it is a release of its own, planned with them.
+3. If ONS has renamed the lookup, change `SOURCE_NAME` now, and have
+   `_source_name()` give earlier editions the title they were published under.
+   The build writes the title into the table, and a published table can't be
+   changed once its SHA-256 is pinned.
+4. Build the table, which prints its size and SHA-256:
 
    ```bash
    uv run uk-open-data postcodes build PCD_OA21_LSOA21_MSOA21_LAD_NOV26_UK_LU.zip \
      postcodes-november-2026.gz --edition "November 2026"
    ```
 
-3. Publish the file as a GitHub release named after it, not marked as latest:
+5. Publish the file as a GitHub release named after it, not marked as latest:
 
    ```bash
    gh release create postcodes-november-2026 postcodes-november-2026.gz \
      --title "Postcode table, November 2026" --latest=false
    ```
 
-4. Point `PUBLISHED_TABLE` at the file, with its SHA-256 and edition. Change
-   the edition and count on the [Postcodes](docs/api/postcodes.md) page. If ONS
-   has renamed the lookup, change `SOURCE_NAME` too, and paste the table the
-   Datasets page's test prints.
-5. Run `uv run --group dev pytest -m live -k ons-postcode-lookup`. It fetches
+6. Point `PUBLISHED_TABLE` at the file, with its SHA-256 and edition. Change
+   the edition, count and size on the [Postcodes](docs/api/postcodes.md) page,
+   and paste the table the Datasets page's test prints if it fails.
+7. Run `uv run --group dev pytest -m live -k ons-postcode-lookup`. It fetches
    the published file and checks its SHA-256.
 
 Never delete an old `postcodes-*` release: earlier versions of the package
 still fetch it.
-
-If the new edition has council codes the last one didn't, because councils
-were reorganised, stop. Moving to new council codes also moves `CODES_YEAR` in
-`uk_open_data.areas`, the maps' outlines and the workspace, so it is a release
-of its own, planned with them.
 
 ### What happened to `kindtech`, the old name?
 
