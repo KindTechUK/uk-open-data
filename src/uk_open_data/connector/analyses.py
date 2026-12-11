@@ -232,7 +232,7 @@ def run_and_keep_result(
         problem = _input_problem(error.problems, error.option, error.role)
         return ensure_totals_only(problem, guarded), None, []
     except requests.RequestException as error:
-        message = source_failure(logger, error, " this analysis needs")
+        message = source_failure(logger, error, "A data source this analysis needs")
         return {"status": "unavailable", "message": message}, None, []
     payload = result.to_dict(include_detail=False)
     hidden = _hidden_in_answer(payload)

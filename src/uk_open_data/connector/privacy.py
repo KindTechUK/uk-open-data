@@ -53,7 +53,7 @@ def ensure_totals_only(
 
 
 def source_failure(
-    logger: logging.Logger, error: Exception, needed_by: str = ""
+    logger: logging.Logger, error: Exception, source: str = "A data source"
 ) -> str:
     """Log that a data source failed, and say whether asking again could help.
 
@@ -63,8 +63,8 @@ def source_failure(
     Args:
         logger: Where to log.
         error: The source's failure.
-        needed_by: What needed the source, after "A data source", such as
-            " this analysis needs".
+        source: What the sentence calls the source, such as "A data source
+            this analysis needs".
 
     Returns:
         A sentence for the person, which says to try again only when that
@@ -73,7 +73,6 @@ def source_failure(
     status = _http.status(error)
     answered = f", status {status}" if status else ""
     logger.warning("A data source failed: %s%s", type(error).__name__, answered)
-    source = f"A data source{needed_by}"
     # A source that does not hold the figures would refuse them again too, so
     # it is told apart first.
     if _http.gone(error):

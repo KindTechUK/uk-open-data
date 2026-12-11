@@ -413,15 +413,8 @@ def test_a_source_that_does_not_hold_the_figures_is_not_asked_again(
     )
 
 
-def _forbidden() -> requests.HTTPError:
-    """A source's answer that it will not give what was asked."""
-    response = requests.Response()
-    response.status_code = 403
-    return requests.HTTPError("403 Forbidden", response=response)
-
-
 @pytest.mark.parametrize(
-    "error", [_forbidden(), requests.exceptions.SSLError("certificate refused")]
+    "error", [fakes.refused(403), requests.exceptions.SSLError("certificate refused")]
 )
 def test_a_failure_that_will_happen_again_is_not_asked_again(
     error: Exception, monkeypatch: pytest.MonkeyPatch
@@ -431,7 +424,6 @@ def test_a_failure_that_will_happen_again_is_not_asked_again(
     def refuse(*args: object, **kwargs: object) -> object:
         raise error
 
-    places.clear_cache()
     monkeypatch.setattr(_deprivation, "load_imd", refuse)
 
     answer = describe_place("Lewisham")

@@ -548,6 +548,13 @@ def fake_engine(*, leak: bool = False) -> SimpleNamespace:
     )
 
 
+def refused(status: int) -> requests.HTTPError:
+    """A source's answer that it will not give what was asked, as ``status``."""
+    response = requests.Response()
+    response.status_code = status
+    return requests.HTTPError(f"{status} https://example.invalid", response=response)
+
+
 def token_required(url: str, **kwargs: object) -> requests.Response:
     """The boundary service's answer for a lost service: 200, with the error inside."""
     reply = requests.Response()

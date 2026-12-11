@@ -267,12 +267,11 @@ def test_an_unreachable_source_is_reported_without_its_address(counts_file, caps
     with mock.patch("uk_open_data.cli.run_analysis", side_effect=error):
         assert main(_run_args(counts_file)) == EXIT_INPUT_ERROR
     err = capsys.readouterr().err
-    # A proxy that refuses the request would refuse it again (#249).
+    # A proxy that cannot be reached may be down for a moment only.
     assert err.startswith(
-        "A data source this command needs could not be reached safely "
-        "(api.postcodes.io), because of a certificate or a proxy."
+        "A data source this command needs could not be reached (api.postcodes.io)."
     )
-    assert "Asking again will not help" in err
+    assert "Check the connection and try again." in err
     for part in ("https", "SE13", "7VC", "secret", "Max retries"):
         assert part not in err
 
@@ -365,8 +364,8 @@ def _refused_safely() -> requests.exceptions.SSLError:
         (
             _refused_safely(),
             "A data source this command needs could not be reached safely "
-            "(www.nomisweb.co.uk), because of a certificate or a proxy. Asking "
-            "again will not help until the connection's settings change.\n",
+            "(www.nomisweb.co.uk), because of a certificate. Asking again will "
+            "not help until the connection's settings change.\n",
         ),
     ],
 )

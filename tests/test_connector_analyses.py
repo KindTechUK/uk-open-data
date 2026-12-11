@@ -581,7 +581,7 @@ class TestAProblemRepeatsNothingSent:
 
         def missing(*args: object, **kwargs: object) -> None:
             if status is not None:
-                raise _refused(status)
+                raise fakes.refused(status)
             raise ValueError(f"NOMIS dataset '{dataset}' does not exist.")
 
         monkeypatch.setattr(_need, "load_ons", missing)
@@ -867,20 +867,12 @@ def test_a_source_that_does_not_hold_the_figures_is_not_asked_again(
     assert "example.invalid" not in caplog.text
 
 
-def _refused(status: int) -> requests.HTTPError:
-    """A source's answer that it will not give what was asked, as ``status``."""
-    response = requests.Response()
-    response.status_code = status
-    return requests.HTTPError(f"{status} https://example.invalid", response=response)
-
-
 @pytest.mark.parametrize(
     "error",
     [
-        _refused(403),
-        _refused(400),
+        fakes.refused(403),
+        fakes.refused(400),
         requests.exceptions.SSLError("https://example.invalid"),
-        requests.exceptions.ProxyError("https://example.invalid"),
     ],
 )
 def test_a_failure_that_will_happen_again_is_not_asked_again(
@@ -906,9 +898,30 @@ def test_a_failure_that_will_happen_again_is_not_asked_again(
     assert "example.invalid" not in caplog.text
 
 
+def test_a_proxy_that_cannot_be_reached_may_be_asked_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A proxy that fails may only be down for a moment."""
+
+    def refuse(*args: object, **kwargs: object) -> None:
+        raise requests.exceptions.ProxyError("https://example.invalid")
+
+    monkeypatch.setattr(who_we_miss, "load_ons", refuse)
+
+    answer = run_analysis_on_counts("who-we-miss", GROUP_COUNTS, options=CATCHMENT)
+
+    assert answer == {
+        "status": "unavailable",
+        "message": (
+            "A data source this analysis needs could not be reached just now. "
+            "Try again in a minute."
+        ),
+    }
+
+
 def _gone_from_nomis(*args: object, **kwargs: object) -> None:
     """Nomis answering that a table is not there."""
-    raise _refused(404)
+    raise fakes.refused(404)
 
 
 @pytest.mark.parametrize(
