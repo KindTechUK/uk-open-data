@@ -106,6 +106,9 @@ def test_naming_wales_with_an_england_only_measure_is_an_input_error(
         ("Cardiff", "Wales"),
         ("Rhondda Cynon Taf County Borough Council", "Wales"),
         ("Aberdeen City Council", "Scotland"),
+        # Swansea's official name, and a form of it councils also use (#252).
+        ("City and County of Swansea", "Wales"),
+        ("Swansea City and County Council", "Wales"),
     ],
 )
 def test_naming_a_council_outside_an_england_only_measure_says_why(

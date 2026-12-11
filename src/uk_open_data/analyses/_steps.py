@@ -64,11 +64,12 @@ _WHOLE_AREAS = {
 # Words that do not tell one council from another, such as "council" or "the".
 # "City of London" keeps its words, or "London" would find it. A name that ends
 # in "City", such as ONS's "Aberdeen City", loses it, as "Aberdeen City
-# Council" does.
+# Council" does. So does "City and County", from Swansea's and Cardiff's
+# official names.
 _NAME_NOISE = re.compile(
     r"\b(?:(?:london |royal |metropolitan |county )?borough(?: council)?(?: of)?"
-    r"|(?:city|county|district) council|council|(?:city|county) of(?! london\b)"
-    r"|city$|the)\b"
+    r"|(?:city|county|district) council|council|city and county(?: council)?(?: of)?"
+    r"|(?:city|county) of(?! london\b)|city$|the)\b"
 )
 
 # A latitude and a longitude, in degrees.
