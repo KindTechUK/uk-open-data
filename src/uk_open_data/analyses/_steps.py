@@ -180,7 +180,7 @@ class WiderArea:
     Attributes:
         name: The area's name, as ONS gives it.
         kinds: What it is, such as ``"county"`` and ``"police_force_area"``
-            for Kent, in the order of :data:`WIDER_KINDS`.
+            for Kent, in the order of :data:`WIDER_KINDS`, which says each.
         councils: Its local authorities, code to name, in name order.
     """
 
@@ -189,9 +189,14 @@ class WiderArea:
     councils: Mapping[str, str]
 
 
-# The kinds of wider area, in the order they are named: London, then the areas
-# of ONS's lookups. A county with one tier of council is that council.
-WIDER_KINDS = ("region", "county", "police_force_area", "combined_authority")
+# The kinds of wider area, as an answer says each, in the order they are named:
+# London, then the areas of ONS's lookups.
+WIDER_KINDS = {
+    "region": "a region",
+    "county": "a county",
+    "police_force_area": "a police force area",
+    "combined_authority": "a combined authority",
+}
 
 
 @cache
@@ -233,7 +238,7 @@ def _wider_parts() -> Iterator[tuple[str, str, str, str]]:
     for code, name in local_authorities().items():
         if code.startswith("E09"):
             yield from (("region", area, code, name) for area in LONDON)
-    for kind in WIDER_KINDS[1:]:
+    for kind in [kind for kind in WIDER_KINDS if kind != "region"]:
         for part in local_authority_lookup(kind):
             yield kind, part.area_name, part.lad_code, part.lad_name
 

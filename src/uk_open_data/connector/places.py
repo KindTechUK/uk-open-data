@@ -37,6 +37,7 @@ from uk_open_data.analyses._deprivation import (
     todays_council,
 )
 from uk_open_data.analyses._steps import (
+    WIDER_KINDS,
     WiderArea,
     name_key,
     place_key,
@@ -78,13 +79,6 @@ PART_OF_A_NAME = (
     "one of them or a wider area, such as a county. This describes one local "
     "authority at a time. Ask which one is meant, then call again with its code."
 )
-# What each kind of wider area is called in an answer.
-_WIDER_KINDS = {
-    "region": "a region",
-    "county": "a county",
-    "police_force_area": "a police force area",
-    "combined_authority": "a combined authority",
-}
 UNAVAILABLE = "A data source could not be reached just now. Try again in a minute."
 NOT_HELD = (
     "A data source answered that it does not hold the figures asked for. Asking "
@@ -268,7 +262,7 @@ def _choose_in_area(area: WiderArea) -> dict[str, Any]:
     }
     if not held:
         return _not_found()
-    kinds = names([_WIDER_KINDS[kind] for kind in area.kinds])
+    kinds = names([WIDER_KINDS[kind] for kind in area.kinds])
     holds = "together hold" if len(area.kinds) > 1 else "holds"
     some = " The figures here cover only those listed." if held != area.councils else ""
     return _choose(
