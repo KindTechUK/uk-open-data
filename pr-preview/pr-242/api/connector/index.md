@@ -85,9 +85,12 @@ answer["tables"]            # by deprivation decile, and by type of deprivation
 answer["sources"]           # publisher, edition, licence and link
 ```
 
-`status` is `found`, `choose` (several places match, listed in `matches`),
-`not_found`, `not_covered` (outside England and Wales), `not_accepted` (a full postcode
-or a street address) or `unavailable` (a data source could not be reached).
+`status` is `found`, `choose` (several places match, or the name is only part
+of a council's, listed in `matches`), `not_found`, `not_covered` (outside
+England and Wales), `not_accepted` (a full postcode or a street address) or
+`unavailable` (a data source could not be reached, turned the request away, or
+does not hold the figures). Its message says whether asking again could help:
+only a source that could not be reached just now is worth asking again.
 
 A full postcode is not accepted, even a venue's, because nothing tells a
 venue's postcode from a person's home. It is not looked up, sent anywhere or
@@ -111,7 +114,12 @@ district or by its council's name or part of it, such as "Glasgow City
 Council" or "Orkney". A council's older name finds the council it is today, as
 in the analyses: Allerdale finds Cumberland. "London" or "Greater London" gives
 `choose`, listing all 33 of London's councils, because the tool describes one
-council at a time. The City of London is found by its own name.
+council at a time. The City of London is found by its own name. A county with
+two tiers of council, such as "Kent" or "Gloucestershire County Council", gives
+`choose` too, listing its districts. So does a name that is only part of a
+council's name, such as "Newcastle" or "Berkshire", listing those councils,
+because it may mean a wider area: no council is called Berkshire, and West
+Berkshire is one of the six councils in that county.
 
 The deprivation index is read from a copy kept on this machine when there is
 one, and the source in the answer then says so. When you host the connector,
@@ -119,15 +127,18 @@ keep both nations' indices when the image is built, so the first call does not
 wait on a download. [`download_datasets()`](datasets.md#keeping-the-datasets-on-this-machine)
 keeps them, with everything the analyses use. A copy kept with `uk_open_data.imd.keep_imd`
 that leaves out the types of deprivation gives the same answer without that
-table, and says so in `warnings`. A copy that cannot be read gives the status
-`unavailable`.
+table, and says so in `warnings`. One that holds only some councils lists only
+those when an area such as London or Kent is named. A copy that cannot be read
+gives the status `unavailable`.
 
 A postcode district is looked up in the
 [postcode table on this machine](postcodes.md) when one is installed, so it is
 not sent anywhere. Without a table it is sent to postcodes.io. Either way the
 answer says which happened under `privacy`. When you host the connector,
 install the table when the image is built (`uk-open-data postcodes download`),
-so a district stays on your server.
+so a district stays on your server. A file there that is not a postcode table
+gives the status `unavailable`, and the message says it is a fault on the
+server.
 
 ### `run_analysis_on_counts`
 
@@ -207,7 +218,9 @@ question is about where they are missing.
 
 `status` is `ok`, `would_hide_counts`, `input_problem` (`problems` lists what
 to fix, for example an option the analysis needs), `needs_rows`, `unknown_analysis` or
-`unavailable` (a data source the analysis needs could not be reached).
+`unavailable` (a data source the analysis needs could not be reached, turned
+the request away, or does not hold the figures; the message says whether asking
+again could help).
 
 A problem sentence is written for the person and names an option by the label
 they read, in quotes: "Change 'Area you serve' to include them." An assistant
@@ -243,7 +256,8 @@ The outlines are fetched from the ONS Open Geography Portal each time a map is
 drawn. What is sent is public area codes only: those of the areas on the map
 and of the local authorities near it, which are drawn pale around it. When
 the outlines cannot be fetched the figures come back as usual and the note
-says no map was drawn.
+says no map was drawn. When the service turned the request away, as it does
+when the outlines have moved, the note says asking again will not draw it.
 
 The figures do not wait long for a picture. A map in a chat is drawn from the
 quick outlines, simplified to 200 metres, where the page and the command line
