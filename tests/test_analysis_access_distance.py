@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 import pandas as pd
 import pytest
 import requests
-from connector_fakes import LAD_FIELD
+from connector_fakes import LAD_FIELD, square_outlines
 from working_checks import check_working
 
 from uk_open_data.analyses import (
@@ -859,10 +859,7 @@ def test_map_can_be_drawn(kept):
 
 def test_map_is_orange_for_distance_and_blue_for_need(kept):
     result = _run()
-    boundaries = {
-        "type": "FeatureCollection",
-        "features": [_square(n, code) for n, (code, _, _) in enumerate(NEED)],
-    }
+    boundaries = square_outlines(result)
     own = render_map(result, layer="distance", boundaries=boundaries)
     need = render_map(result, layer="need", boundaries=boundaries)
     assert "#752b12" in own and "#1d3c6a" not in own
