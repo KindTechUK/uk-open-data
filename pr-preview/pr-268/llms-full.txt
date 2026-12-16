@@ -1965,9 +1965,11 @@ The area you serve should hold the places you do not reach yet as well. Name it 
 list of local authorities, or a country. An entry can also be a wider area: a
 region, a county, a police force area or a combined authority, such as
 "Kent", "Merseyside" or "Greater Manchester". It stands for those of its local
-authorities the figures list, and the result names them. A council's own name
-is matched first, so "North Yorkshire" is the council, not the police force
-area that adds York. A wider area none of whose local authorities the figures
+authorities the figures list, and the result names them and cites ONS's
+lookups. Areas of the same name are one, so "Kent" adds Medway, which its
+police force covers, but "Kent County Council" is the county's districts alone.
+A council's own name is matched first, so "North Yorkshire" is the council, not
+the police force area that adds York. A wider area none of whose local authorities the figures
 list is an input problem that says why, as for a council. When you leave it out, the analysis
 works the area out as the first analysis does: each local authority that holds
 at least 5% of the people located (`catchment_min_share`). When none does,
@@ -3004,7 +3006,8 @@ lists the county's districts and Medway, which its police force also covers,
 and the North East is a region and a combined authority, so it lists the
 region's 12 councils. So the West Midlands is the region's 30 councils, not
 the 7 of its combined authority and police force area, and the message says it
-is all three.
+is all three. A county council's name is the county alone: "Kent County
+Council" lists the county's 12 districts, without Medway.
 A council's own name wins: "North Yorkshire" is the council, not the police
 force area that adds York.
 
@@ -4347,7 +4350,7 @@ Open Geography Portal.
 | [Scottish Index of Multiple Deprivation 2020](https://www.gov.scot/binaries/content/documents/govscot/publications/statistics/2020/01/scottish-index-of-multiple-deprivation-2020-ranks-and-domain-ranks/documents/scottish-index-of-multiple-deprivation-2020-ranks-and-domain-ranks/scottish-index-of-multiple-deprivation-2020-ranks-and-domain-ranks/govscot%3Adocument/SIMD%2B2020v2%2B-%2Branks.xlsx) | `simd-2020` | Scottish Government | [people](https://www.data.gov.uk/collections/people) | Data zones (2011) | Scotland | Open Government Licence v3.0 | Loader only | No |
 | [Northern Ireland Multiple Deprivation Measure 2017](https://admin.opendatani.gov.uk/dataset/e202fde9-7f0b-4d88-8711-e18a8817cff8/resource/60f31f62-53e7-424c-8fb5-d3b1c66ea277/download/nimdm2017-soa.csv) | `nimdm-2017` | Northern Ireland Statistics and Research Agency | [people](https://www.data.gov.uk/collections/people) | Super output areas (2001) | Northern Ireland | Open Government Licence v3.0 | Loader only | No |
 | [Code History Database, with local authority names and codes](https://geoportal.statistics.gov.uk/datasets/e0bc41722b1a4b76a6ecfff14f91cbb4) | `ons-code-history` | Office for National Statistics, Open Geography Portal | [government-and-parliament](https://www.data.gov.uk/collections/government-and-parliament) | Local authorities, by every year's codes | England, Wales, Scotland and Northern Ireland | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance`, `who-we-miss` | No |
-| [Local authority to county, community safety partnership, police force area, combined authority and region lookups, with 2021 Census residents](https://geoportal.statistics.gov.uk/) | `ons-local-authority-lookups` | Office for National Statistics, Open Geography Portal and Nomis | [government-and-parliament](https://www.data.gov.uk/collections/government-and-parliament) | Local authority districts (2025), with their counties, community safety partnerships, police force areas, combined authorities and regions | England and Wales | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | No |
+| [Local authority to county, community safety partnership, police force area, combined authority and region lookups, with 2021 Census residents](https://geoportal.statistics.gov.uk/) | `ons-local-authority-lookups` | Office for National Statistics, Open Geography Portal and Nomis | [government-and-parliament](https://www.data.gov.uk/collections/government-and-parliament) | Local authority districts (2025), with their counties, community safety partnerships, police force areas, combined authorities and regions | England and Wales | Open Government Licence v3.0 | `reach-deprivation`, `reach-connectivity`, `who-we-miss`, `need-reach`, `provision-gap`, `access-distance` | No |
 | [Explore education statistics API](https://api.education.gov.uk/statistics/docs/) | `dfe-education-statistics` | Department for Education | [people](https://www.data.gov.uk/collections/people) | Local authorities (upper tier), and others | England | Open Government Licence v3.0 | Loader only | No |
 <!-- datasets:end -->
 
