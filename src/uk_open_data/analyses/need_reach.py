@@ -99,6 +99,7 @@ from uk_open_data.analyses._steps import (
     before_rounding,
     find_postcodes,
     note_placed,
+    note_wider_areas,
     percent,
     plural,
     read_min_share,
@@ -203,7 +204,8 @@ INFO = AnalysisInfo(
             label=LABELS["catchment"],
             description=(
                 "The area you serve, with the places in it that you do not "
-                "reach yet: a list of local authority names or codes, or "
+                "reach yet: a list of local authority names or codes, or of wider "
+                "areas such as Kent, or "
                 "'England', 'Wales' or 'England and Wales', of the nations the "
                 "need figures cover. Left empty, the "
                 "analysis uses the local authorities where most of your "
@@ -322,7 +324,9 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
             need,
         )
     located = _keep_listed(given.counts, need, threshold, measure)
-    compared = _choose_area(options.get("catchment"), located, need, min_share, measure)
+    wanted = options.get("catchment")
+    compared = _choose_area(wanted, located, need, min_share, measure)
+    note_wider_areas(trail, wanted)
     # Nothing that counts people is written until the totals that would give
     # away a few people left out are known.
     privacy = _left_out(given, located, compared, threshold)
