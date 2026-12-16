@@ -2667,7 +2667,7 @@ against the share of residents of the area you serve.</p>
 <tr>
 <td><code>catchment</code></td>
 <td>worked out</td>
-<td>A local authority name or code, a list of them in one nation, or <code>"England"</code> or <code>"Wales"</code>. A council's code from any year finds it, as in <a href="#need-against-reach">need against reach</a></td>
+<td>A local authority name or code, a wider area such as Kent, a list of them in one nation, or <code>"England"</code> or <code>"Wales"</code>. A council's code from any year finds it, as in <a href="#need-against-reach">need against reach</a></td>
 </tr>
 <tr>
 <td><code>catchment_min_share</code></td>
@@ -2810,7 +2810,7 @@ against the share of residents of the area you serve.</p>
 <tr>
 <td><code>catchment</code></td>
 <td>worked out</td>
-<td>A local authority name or code, or a list of them, in England and Wales, or <code>"England"</code>, <code>"Wales"</code> or <code>"England and Wales"</code></td>
+<td>A local authority name or code, a wider area such as Kent, or a list of them, in England and Wales, or <code>"England"</code>, <code>"Wales"</code> or <code>"England and Wales"</code></td>
 </tr>
 <tr>
 <td><code>catchment_min_share</code></td>
@@ -3074,7 +3074,15 @@ with the note the copy was kept with.
 every built-in need at once, with everything else the analyses use, and
 <code>clear_caches()</code> forgets what every dataset fetched.</p>
 <p>The area you serve should hold the places you do not reach yet as well. Name it with <code>catchment</code>: a
-list of local authorities, or a country. When you leave it out, the analysis
+list of local authorities, or a country. An entry can also be a wider area: a
+region, a county, a police force area or a combined authority, such as
+"Kent", "Merseyside" or "Greater Manchester". It stands for those of its local
+authorities the figures list, and the result names them and cites ONS's
+lookups. Areas of the same name are one, so "Kent" adds Medway, which its
+police force covers, but "Kent County Council" is the county's districts alone.
+A council's own name is matched first, so "North Yorkshire" is the council, not
+the police force area that adds York. A wider area none of whose local authorities the figures
+list is an input problem that says why, as for a council. When you leave it out, the analysis
 works the area out as the first analysis does: each local authority that holds
 at least 5% of the people located (<code>catchment_min_share</code>). When none does,
 every local authority the need figures cover is compared.</p>
@@ -3217,7 +3225,7 @@ that a run kept off the network stays off it.</p>
 <tr>
 <td><code>catchment</code></td>
 <td>worked out</td>
-<td>A local authority name or code, a list of them, or <code>"England"</code>, <code>"Wales"</code> or <code>"England and Wales"</code></td>
+<td>A local authority name or code, a wider area such as Kent, a list of them, or <code>"England"</code>, <code>"Wales"</code> or <code>"England and Wales"</code></td>
 </tr>
 <tr>
 <td><code>catchment_min_share</code></td>
@@ -3448,7 +3456,7 @@ group against the share of residents.</p>
 <tr>
 <td><code>catchment</code></td>
 <td>worked out from postcodes</td>
-<td>A local authority name or code, a list of them, or <code>"England"</code>, <code>"Wales"</code> or <code>"England and Wales"</code>. Needed when there are no postcodes. A council's code or name from any year is taken as today's, as in <a href="#need-against-reach">need against reach</a></td>
+<td>A local authority name or code, a wider area such as Kent, a list of them, or <code>"England"</code>, <code>"Wales"</code> or <code>"England and Wales"</code>. Needed when there are no postcodes. A council's code or name from any year is taken as today's, as in <a href="#need-against-reach">need against reach</a></td>
 </tr>
 <tr>
 <td><code>catchment_min_share</code></td>
@@ -3624,7 +3632,7 @@ on provision.</p>
 <tr>
 <td><code>catchment</code></td>
 <td>England and Wales</td>
-<td>A local authority name or code, a list of them, or <code>"England"</code>, <code>"Wales"</code> or <code>"England and Wales"</code></td>
+<td>A local authority name or code, a wider area such as Kent, a list of them, or <code>"England"</code>, <code>"Wales"</code> or <code>"England and Wales"</code></td>
 </tr>
 <tr>
 <td><code>top</code></td>
@@ -3864,7 +3872,7 @@ two layers, <code>distance</code> and <code>need</code>.</p>
 <tr>
 <td><code>catchment</code></td>
 <td>England and Wales</td>
-<td>A local authority name or code, a list of them, or <code>"England"</code>, <code>"Wales"</code> or <code>"England and Wales"</code>. A council's code or name from any year is taken as today's, as in <a href="#need-against-reach">need against reach</a></td>
+<td>A local authority name or code, a wider area such as Kent, a list of them, or <code>"England"</code>, <code>"Wales"</code> or <code>"England and Wales"</code>. A council's code or name from any year is taken as today's, as in <a href="#need-against-reach">need against reach</a></td>
 </tr>
 <tr>
 <td><code>within_km</code></td>
