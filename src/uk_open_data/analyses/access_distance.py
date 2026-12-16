@@ -84,6 +84,7 @@ from uk_open_data.analyses._steps import (
     Trail,
     before_rounding,
     locate_postcodes,
+    note_wider_areas,
     percent,
     use_postcode_table,
 )
@@ -287,6 +288,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
         sites = _in_the_uk([p for p in placed if p is not None], trail)
         supplied = len(postcodes)
     compared = choose_compared(options.get("catchment"), need, measure)
+    note_wider_areas(trail, options.get("catchment"))
     rows = _rows(sites, authorities, centres, compared, within, trail)
     figures = _figures(supplied, len(sites), rows, measure, within)
     tables = (

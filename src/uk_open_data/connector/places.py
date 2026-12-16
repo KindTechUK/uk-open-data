@@ -42,6 +42,7 @@ from uk_open_data.analyses._steps import (
     name_key,
     place_key,
     places_by_key,
+    wider_area,
     wider_areas,
 )
 from uk_open_data.analyses.sources import POSTCODES_IO, installed_postcode_lookup
@@ -231,7 +232,7 @@ def _describe(text: str) -> dict[str, Any]:
     # An area of several councils, such as Kent, is answered with a choice of
     # them, not with a council whose name holds it, as South Gloucestershire's
     # holds "Gloucestershire".
-    area = wider_areas().get(name_key(text))
+    area = wider_area(text)
     if area is not None:
         return _choose_in_area(area)
     codes = _by_part_of_name(text, "E")

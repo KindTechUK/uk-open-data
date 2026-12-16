@@ -849,9 +849,11 @@ The area you serve should hold the places you do not reach yet as well. Name it 
 list of local authorities, or a country. An entry can also be a wider area: a
 region, a county, a police force area or a combined authority, such as
 "Kent", "Merseyside" or "Greater Manchester". It stands for those of its local
-authorities the figures list, and the result names them. A council's own name
-is matched first, so "North Yorkshire" is the council, not the police force
-area that adds York. A wider area none of whose local authorities the figures
+authorities the figures list, and the result names them and cites ONS's
+lookups. Areas of the same name are one, so "Kent" adds Medway, which its
+police force covers, but "Kent County Council" is the county's districts alone.
+A council's own name is matched first, so "North Yorkshire" is the council, not
+the police force area that adds York. A wider area none of whose local authorities the figures
 list is an input problem that says why, as for a council. When you leave it out, the analysis
 works the area out as the first analysis does: each local authority that holds
 at least 5% of the people located (`catchment_min_share`). When none does,

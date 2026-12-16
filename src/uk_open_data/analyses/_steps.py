@@ -32,6 +32,7 @@ from uk_open_data.analyses._model import (
 from uk_open_data.analyses._privacy import DEFAULT_SUPPRESS_BELOW, LeftOut, is_small
 from uk_open_data.analyses.sources import (
     ONS_CODE_HISTORY,
+    ONS_LOCAL_AUTHORITY_LOOKUPS,
     POSTCODES_IO,
     installed_postcode_lookup,
 )
@@ -65,6 +66,8 @@ _WHOLE_AREAS = {
 }
 # Other names a wider area goes by, with the name ONS gives it.
 ALSO_CALLED = {"Greater London": "London"}
+# A county council's name, which names the council rather than the wider area.
+_COUNTY_COUNCIL = re.compile(r"\bcounty\s+council\b", re.IGNORECASE)
 # Words that do not tell one council from another, such as "council" or "the".
 # "City of London" keeps its words, or "London" would find it. A name that ends
 # in "City", such as ONS's "Aberdeen City", loses it, as "Aberdeen City
@@ -182,11 +185,14 @@ class WiderArea:
         kinds: What it is, such as ``"county"`` and ``"police_force_area"``
             for Kent, in the order of :data:`WIDER_KINDS`, which says each.
         councils: Its local authorities, code to name, in name order.
+        county: Those of the county of that name, as for ``councils``, which its
+            county council serves; empty if no county has that name.
     """
 
     name: str
     kinds: tuple[str, ...]
     councils: Mapping[str, str]
+    county: Mapping[str, str]
 
 
 # The kinds of wider area, as an answer says each, in the order they are named.
@@ -215,6 +221,7 @@ def wider_areas() -> dict[str, WiderArea]:
             areas.setdefault((kind, part.area_name), {})[part.lad_code] = part.lad_name
     named = places_by_key(local_authorities())
     merged: dict[str, tuple[str, list[str], dict[str, str]]] = {}
+    counties: dict[str, dict[str, str]] = {}
     for (kind, area), councils in areas.items():
         key = name_key(area)
         # An area of one council is that council, as the City of London is.
@@ -224,9 +231,14 @@ def wider_areas() -> dict[str, WiderArea]:
         if kind not in kinds:
             kinds.append(kind)
         together.update(councils)
+        if kind == "county":
+            counties[key] = councils
     wider = {
         key: WiderArea(
-            found, tuple(kinds), dict(sorted(councils.items(), key=itemgetter(1)))
+            found,
+            tuple(kinds),
+            _in_name_order(councils),
+            _in_name_order(counties.get(key, {})),
         )
         for key, (found, kinds, councils) in merged.items()
     }
@@ -234,6 +246,42 @@ def wider_areas() -> dict[str, WiderArea]:
         if name_key(name) in wider:
             wider[name_key(also)] = replace(wider[name_key(name)], name=also)
     return wider
+
+
+def _in_name_order(councils: Mapping[str, str]) -> dict[str, str]:
+    """Councils, code to name, in name order."""
+    return dict(sorted(councils.items(), key=itemgetter(1)))
+
+
+def wider_area(place: str) -> WiderArea | None:
+    """The wider area a place a person names is, or None if it is none.
+
+    A county council's name, such as Kent County Council, is the county alone,
+    without Medway, which Kent's police force also covers.
+    """
+    area = wider_areas().get(place_key(place))
+    if area is None or not area.county or not _COUNTY_COUNCIL.search(place):
+        return area
+    return replace(area, kinds=("county",), councils=area.county)
+
+
+def note_wider_areas(trail: Trail, wanted: Any) -> None:
+    """Cite the lookup that lists a wider area's councils, if one was named.
+
+    Args:
+        trail: Where the source is recorded.
+        wanted: The 'catchment' option, as given.
+    """
+    entries = [wanted] if isinstance(wanted, str) else wanted or []
+    if not any(wider_area(entry) for entry in entries):
+        return
+    naming = "Finding the local authorities in a wider area named as the area served."
+    for position, source in enumerate(trail.sources):
+        if source.id == ONS_LOCAL_AUTHORITY_LOOKUPS.id:
+            used_for = f"{source.used_for} {naming}"
+            trail.sources[position] = replace(source, used_for=used_for)
+            return
+    trail.sources.append(replace(ONS_LOCAL_AUTHORITY_LOOKUPS, used_for=naming))
 
 
 @cache
@@ -532,7 +580,7 @@ def matched_codes(
     """
     by_key = places_by_key(names)
     keys = [place_key(entry) for entry in entries]
-    found = [_codes_for(key, by_key, names) for key in keys]
+    found = [_codes_for(entry, by_key, names) for entry in entries]
     unknown = [position for position, codes in enumerate(found, start=1) if not codes]
     if unknown:
         msg = _not_found(keys, unknown, nations, listed_in, places)
@@ -541,15 +589,18 @@ def matched_codes(
 
 
 def _codes_for(
-    key: str, by_key: Mapping[str, str], names: Mapping[str, str]
+    entry: str, by_key: Mapping[str, str], names: Mapping[str, str]
 ) -> list[str]:
     """The codes an entry stands for, of those the figures list: none if unknown.
 
     The figures' own spelling of a council is matched first.
     """
+    key = place_key(entry)
     if key in by_key:
         return [by_key[key]]
-    return [code for code in named_places().get(key, ()) if code in names]
+    area = wider_area(entry)
+    codes = area.councils if area is not None else named_places().get(key, ())
+    return [code for code in codes if code in names]
 
 
 def _not_found(

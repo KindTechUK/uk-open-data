@@ -99,6 +99,7 @@ from uk_open_data.analyses._steps import (
     before_rounding,
     find_postcodes,
     note_placed,
+    note_wider_areas,
     percent,
     plural,
     read_min_share,
@@ -324,6 +325,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
         )
     located = _keep_listed(given.counts, need, threshold, measure)
     compared = _choose_area(options.get("catchment"), located, need, min_share, measure)
+    note_wider_areas(trail, options.get("catchment"))
     # Nothing that counts people is written until the totals that would give
     # away a few people left out are known.
     privacy = _left_out(given, located, compared, threshold)

@@ -73,6 +73,7 @@ from uk_open_data.analyses._steps import (
     named_areas,
     note_moved_codes,
     note_placed,
+    note_wider_areas,
     percent,
     read_min_share,
     read_threshold,
@@ -367,6 +368,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     catchment = _catchment(
         options.get("catchment"), residents, places, weights, min_share
     )
+    note_wider_areas(trail, options.get("catchment"))
     if places is not None:
         weights = _keep_catchment(places, weights, catchment)
     groups = _count_groups(labels, weights, characteristic, by_hand, threshold)

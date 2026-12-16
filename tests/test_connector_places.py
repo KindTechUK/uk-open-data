@@ -241,6 +241,32 @@ def test_a_wider_area_asks_which_of_its_councils(
     assert "figures" not in answer
 
 
+def test_a_county_council_is_its_districts_without_the_police_force_area() -> None:
+    # Kent County Council serves the county's districts, not Medway.
+    answer = describe_place("Kent County Council")
+
+    assert answer["status"] == "choose"
+    assert [match["name"] for match in answer["matches"]] == [
+        "Ashford",
+        "Canterbury",
+        "Dartford",
+        "Dover",
+        "Folkestone and Hythe",
+        "Gravesham",
+        "Maidstone",
+        "Sevenoaks",
+        "Swale",
+        "Thanet",
+        "Tonbridge and Malling",
+        "Tunbridge Wells",
+    ]
+    assert answer["message"] == (
+        "That is the name of a county, which holds 12 local authorities. This "
+        "describes one at a time. Ask which one is meant, then call again with "
+        "its code."
+    )
+
+
 def test_a_name_in_wider_areas_names_them() -> None:
     answer = describe_place("Midlands")
 

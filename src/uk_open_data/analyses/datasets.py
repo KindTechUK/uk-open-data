@@ -424,7 +424,7 @@ DATASETS = (
         f"{_TODAYS_COUNCILS}, with their counties, community safety "
         "partnerships, police force areas, combined authorities and regions",
         ENGLAND_AND_WALES,
-        _NEED,
+        _EVERY_ANALYSIS,
     ),
     # A live service, so there is nothing to keep.
     Dataset(

@@ -78,6 +78,7 @@ from uk_open_data.analyses._steps import (
     Trail,
     bad_counts,
     before_rounding,
+    note_wider_areas,
     percent,
     place_postcodes,
     plural,
@@ -291,6 +292,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
         )
     located = _keep_listed(volumes, need, trail, measure)
     compared = choose_compared(options.get("catchment"), need, measure)
+    note_wider_areas(trail, options.get("catchment"))
     words = measure.words
     rows = _rows(located, authorities, compared, words, trail)
     figures = _figures(supplied, sum(located.values()), rows, words, measure)
