@@ -17,7 +17,7 @@ import narwhals as nw
 from uk_open_data._nations import ADJECTIVES, NATIONS, nations_label
 from uk_open_data.analyses._inputs import is_blank
 from uk_open_data.analyses._model import Source
-from uk_open_data.analyses._steps import named_places, nations_named_by, place_key
+from uk_open_data.analyses._steps import codes_named, nations_named_by
 from uk_open_data.analyses.sources import (
     IOD_2025,
     WALES_RESIDENTS,
@@ -209,7 +209,5 @@ def nations_named(places: Iterable[str]) -> set[str]:
         if (whole := nations_named_by(place)) is not None:
             nations.update(whole)
         else:
-            nations.update(
-                code[:1] for code in named_places().get(place_key(place), ())
-            )
+            nations.update(code[:1] for code in codes_named(place))
     return nations

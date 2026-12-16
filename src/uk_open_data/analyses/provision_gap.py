@@ -291,8 +291,9 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
             postcodes, amounts, use_postcode_table(options), trail
         )
     located = _keep_listed(volumes, need, trail, measure)
-    compared = choose_compared(options.get("catchment"), need, measure)
-    note_wider_areas(trail, options.get("catchment"))
+    wanted = options.get("catchment")
+    compared = choose_compared(wanted, need, measure)
+    note_wider_areas(trail, wanted)
     words = measure.words
     rows = _rows(located, authorities, compared, words, trail)
     figures = _figures(supplied, sum(located.values()), rows, words, measure)

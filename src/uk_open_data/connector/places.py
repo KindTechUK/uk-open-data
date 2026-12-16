@@ -289,10 +289,10 @@ def _cut_short(matched: int) -> str:
 def _wider_named(text: str) -> str:
     """Name the wider areas whose names hold ``text``'s words, if any do."""
     wanted = name_key(text)
+    if not wanted:
+        return ""
     named = sorted(
-        area.name
-        for key, area in wider_areas().items()
-        if wanted and _holds_words(key, wanted)
+        area.name for key, area in wider_areas().items() if _holds_words(key, wanted)
     )
     if not named:
         return ""

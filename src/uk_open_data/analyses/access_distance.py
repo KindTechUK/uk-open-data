@@ -287,8 +287,9 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
         placed = locate(postcodes, trail)
         sites = _in_the_uk([p for p in placed if p is not None], trail)
         supplied = len(postcodes)
-    compared = choose_compared(options.get("catchment"), need, measure)
-    note_wider_areas(trail, options.get("catchment"))
+    wanted = options.get("catchment")
+    compared = choose_compared(wanted, need, measure)
+    note_wider_areas(trail, wanted)
     rows = _rows(sites, authorities, centres, compared, within, trail)
     figures = _figures(supplied, len(sites), rows, measure, within)
     tables = (

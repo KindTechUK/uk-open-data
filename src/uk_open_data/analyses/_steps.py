@@ -204,6 +204,47 @@ WIDER_KINDS = {
 }
 
 
+def note_wider_areas(trail: Trail, wanted: Any) -> None:
+    """Cite the lookup that lists a wider area's councils, if one was named.
+
+    Args:
+        trail: Where the source is recorded.
+        wanted: The 'catchment' option, once the area served is worked out.
+    """
+    entries = [wanted] if isinstance(wanted, str) else wanted or []
+    if any(wider_area(entry) for entry in entries):
+        trail.cite(
+            ONS_LOCAL_AUTHORITY_LOOKUPS,
+            "Finding the local authorities in a wider area named as the area served.",
+        )
+
+
+def codes_named(place: str) -> tuple[str, ...]:
+    """The local authorities a place a person names stands for: none if unknown.
+
+    A council's name or code from any year stands for that council, and a wider
+    area's name, such as Kent, for its councils in name order. Every council in
+    the UK counts, not only those some figures list.
+    """
+    code = _councils_by_key().get(place_key(place))
+    if code is not None:
+        return (code,)
+    area = wider_area(place)
+    return () if area is None else tuple(area.councils)
+
+
+def wider_area(place: str) -> WiderArea | None:
+    """The wider area a place a person names is, or None if it is none.
+
+    A county council's name, such as Kent County Council, is the county alone,
+    without Medway, which Kent's police force also covers.
+    """
+    area = wider_areas().get(place_key(place))
+    if area is None or not area.county or not _COUNTY_COUNCIL.search(place):
+        return area
+    return replace(area, kinds=("county",), councils=area.county)
+
+
 @cache
 def wider_areas() -> dict[str, WiderArea]:
     """Areas of several local authorities, by the words that name them.
@@ -219,28 +260,24 @@ def wider_areas() -> dict[str, WiderArea]:
     for kind in WIDER_KINDS:
         for part in local_authority_lookup(kind):
             areas.setdefault((kind, part.area_name), {})[part.lad_code] = part.lad_name
-    named = places_by_key(local_authorities())
-    merged: dict[str, tuple[str, list[str], dict[str, str]]] = {}
-    counties: dict[str, dict[str, str]] = {}
+    named = _councils_by_key()
+    # Each area's name as first found, and its councils by kind of area.
+    merged: dict[str, tuple[str, dict[str, dict[str, str]]]] = {}
     for (kind, area), councils in areas.items():
         key = name_key(area)
         # An area of one council is that council, as the City of London is.
         if len(councils) == 1 or key in named:
             continue
-        found, kinds, together = merged.setdefault(key, (area, [], {}))
-        if kind not in kinds:
-            kinds.append(kind)
-        together.update(councils)
-        if kind == "county":
-            counties[key] = councils
+        by_kind = merged.setdefault(key, (area, {}))[1]
+        by_kind.setdefault(kind, {}).update(councils)
     wider = {
         key: WiderArea(
             found,
-            tuple(kinds),
-            _in_name_order(councils),
-            _in_name_order(counties.get(key, {})),
+            tuple(by_kind),
+            _in_name_order(*by_kind.values()),
+            _in_name_order(by_kind.get("county", {})),
         )
-        for key, (found, kinds, councils) in merged.items()
+        for key, (found, by_kind) in merged.items()
     }
     for also, name in ALSO_CALLED.items():
         if name_key(name) in wider:
@@ -248,54 +285,16 @@ def wider_areas() -> dict[str, WiderArea]:
     return wider
 
 
-def _in_name_order(councils: Mapping[str, str]) -> dict[str, str]:
-    """Councils, code to name, in name order."""
-    return dict(sorted(councils.items(), key=itemgetter(1)))
-
-
-def wider_area(place: str) -> WiderArea | None:
-    """The wider area a place a person names is, or None if it is none.
-
-    A county council's name, such as Kent County Council, is the county alone,
-    without Medway, which Kent's police force also covers.
-    """
-    area = wider_areas().get(place_key(place))
-    if area is None or not area.county or not _COUNTY_COUNCIL.search(place):
-        return area
-    return replace(area, kinds=("county",), councils=area.county)
-
-
-def note_wider_areas(trail: Trail, wanted: Any) -> None:
-    """Cite the lookup that lists a wider area's councils, if one was named.
-
-    Args:
-        trail: Where the source is recorded.
-        wanted: The 'catchment' option, as given.
-    """
-    entries = [wanted] if isinstance(wanted, str) else wanted or []
-    if not any(wider_area(entry) for entry in entries):
-        return
-    naming = "Finding the local authorities in a wider area named as the area served."
-    for position, source in enumerate(trail.sources):
-        if source.id == ONS_LOCAL_AUTHORITY_LOOKUPS.id:
-            used_for = f"{source.used_for} {naming}"
-            trail.sources[position] = replace(source, used_for=used_for)
-            return
-    trail.sources.append(replace(ONS_LOCAL_AUTHORITY_LOOKUPS, used_for=naming))
+def _in_name_order(*parts: Mapping[str, str]) -> dict[str, str]:
+    """The councils of one or more areas, code to name, in name order."""
+    together = {code: name for part in parts for code, name in part.items()}
+    return dict(sorted(together.items(), key=itemgetter(1)))
 
 
 @cache
-def named_places() -> dict[str, tuple[str, ...]]:
-    """The local authorities each place a person may name stands for.
-
-    Keyed as :func:`place_key` matches an entry. A council's name or code from
-    any year stands for that council, and a wider area's name, such as Kent,
-    for its councils in name order. Every council in the UK is here, not only
-    those some figures list.
-    """
-    areas = {key: tuple(area.councils) for key, area in wider_areas().items()}
-    councils = places_by_key(local_authorities())
-    return areas | {key: (code,) for key, code in councils.items()}
+def _councils_by_key() -> dict[str, str]:
+    """Every council in the UK's code, by the keys its names and codes give."""
+    return places_by_key(local_authorities())
 
 
 def note_moved_codes(trail: Trail, moved: int, what: str) -> None:
@@ -311,13 +310,9 @@ def note_moved_codes(trail: Trail, moved: int, what: str) -> None:
     """
     if not moved:
         return
-    if ONS_CODE_HISTORY.id not in {source.id for source in trail.sources}:
-        trail.sources.append(
-            replace(
-                ONS_CODE_HISTORY,
-                used_for="Moving figures given by older council codes to today's.",
-            )
-        )
+    trail.cite(
+        ONS_CODE_HISTORY, "Moving figures given by older council codes to today's."
+    )
     councils = "1 local authority" if moved == 1 else f"{moved} local authorities"
     trail.working.append(
         Step(
@@ -341,6 +336,21 @@ class Trail:
     sources: list[Source] = field(default_factory=list)
     choices: list[Choice] = field(default_factory=list)
     hidden: int = 0
+
+    def cite(self, source: Source, used_for: str) -> None:
+        """Cite a source once, saying each thing it was used for.
+
+        Args:
+            source: The source.
+            used_for: What it was used for in this run, as a sentence.
+        """
+        for position, cited in enumerate(self.sources):
+            if cited.id == source.id:
+                if used_for not in cited.used_for:
+                    both = f"{cited.used_for} {used_for}"
+                    self.sources[position] = replace(cited, used_for=both)
+                return
+        self.sources.append(replace(source, used_for=used_for))
 
 
 # --- words for counts and rows ---------------------------------------------
@@ -579,11 +589,10 @@ def matched_codes(
         AnalysisInputError: Saying what is wrong with each entry not listed.
     """
     by_key = places_by_key(names)
-    keys = [place_key(entry) for entry in entries]
     found = [_codes_for(entry, by_key, names) for entry in entries]
     unknown = [position for position, codes in enumerate(found, start=1) if not codes]
     if unknown:
-        msg = _not_found(keys, unknown, nations, listed_in, places)
+        msg = _not_found(entries, unknown, nations, listed_in, places)
         raise AnalysisInputError(msg, option="catchment")
     return list(dict.fromkeys(code for codes in found for code in codes))
 
@@ -598,13 +607,11 @@ def _codes_for(
     key = place_key(entry)
     if key in by_key:
         return [by_key[key]]
-    area = wider_area(entry)
-    codes = area.councils if area is not None else named_places().get(key, ())
-    return [code for code in codes if code in names]
+    return [code for code in codes_named(entry) if code in names]
 
 
 def _not_found(
-    keys: Sequence[str],
+    entries: Sequence[str],
     unknown: list[int],
     nations: Sequence[str],
     listed_in: str,
@@ -618,7 +625,7 @@ def _not_found(
     it out.
 
     Args:
-        keys: The entries given, as they are matched.
+        entries: The entries given.
         unknown: The places in the list of the entries the figures do not list.
         nations: The nations the figures cover, as letters.
         listed_in: What the figures are, such as "need figures".
@@ -629,7 +636,7 @@ def _not_found(
     left_out: list[int] = []
     misspelt: list[int] = []
     for position in unknown:
-        codes = named_places().get(keys[position - 1])
+        codes = codes_named(entries[position - 1])
         # A wider area lies in one nation, so its first council says which.
         nation = codes[0][:1] if codes else ""
         if not nation:
@@ -643,7 +650,7 @@ def _not_found(
         elsewhere = nations_label(outside.values(), "or")
         said_wrong.append(
             _to_leave_out(
-                keys,
+                entries,
                 list(outside),
                 f"in {elsewhere}, which the {listed_in} do not cover",
                 f", or name an area in {nations_label(nations, 'or')}",
@@ -651,34 +658,34 @@ def _not_found(
         )
     if left_out:
         said_wrong.append(
-            _to_leave_out(keys, left_out, f"with no figure in the {listed_in}")
+            _to_leave_out(entries, left_out, f"with no figure in the {listed_in}")
         )
     if misspelt:
-        said_wrong.append(not_listed(misspelt, len(keys), places))
+        said_wrong.append(not_listed(misspelt, len(entries), places))
     return " ".join(said_wrong)
 
 
 def _to_leave_out(
-    keys: Sequence[str], positions: list[int], why: str, advice: str = ""
+    entries: Sequence[str], positions: list[int], why: str, advice: str = ""
 ) -> str:
     """Say which entries are councils or wider areas to leave out, and why.
 
     Args:
-        keys: The entries given, as they are matched.
+        entries: The entries given.
         positions: The places in the list of those entries.
         why: Why, after "is a council", such as "with no figure in the need
             figures".
         advice: What else to do, after "Leave it out", such as ", or name an
             area in England".
     """
-    areas = [keys[position - 1] in wider_areas() for position in positions]
+    areas = [wider_area(entries[position - 1]) is not None for position in positions]
     one = "an area" if any(areas) else "a council"
     many = "areas" if all(areas) else "councils or areas" if any(areas) else "councils"
-    entries = which_entries(
-        positions, len(keys), f"is {one} {why}", f"are {many} {why}"
+    which = which_entries(
+        positions, len(entries), f"is {one} {why}", f"are {many} {why}"
     )
     them = "it" if len(positions) == 1 else "them"
-    return f"{entries} Leave {them} out{advice}."
+    return f"{which} Leave {them} out{advice}."
 
 
 # --- reading the input -----------------------------------------------------
