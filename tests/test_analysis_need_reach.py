@@ -13,7 +13,7 @@ from collections.abc import Mapping
 
 import pandas as pd
 import pytest
-from connector_fakes import LAD_FIELD
+from connector_fakes import LAD_FIELD, square_outlines
 from working_checks import check_working, worked_out
 
 from uk_open_data.analyses import (
@@ -1412,6 +1412,15 @@ def test_map_can_be_drawn(nomis):
         assert {texts[name] for name in ("Lewisham", "Greenwich", "Adur")} == {"name"}
         label = next(item.label for item in result.map.layers if item.id == layer)
         assert f"{label}, by local authority" in texts
+
+
+def test_map_is_orange_for_reach_and_blue_for_need(nomis):
+    result = _run(_counts(Lewisham=60, Greenwich=30, Adur=10))
+    boundaries = square_outlines(result)
+    own = render_map(result, layer="reach", boundaries=boundaries)
+    need = render_map(result, layer="need", boundaries=boundaries)
+    assert "#752b12" in own and "#1d3c6a" not in own
+    assert "#1d3c6a" in need and "#752b12" not in need
 
 
 def test_map_of_a_few_authorities_is_fetched_in_fine_detail(nomis):

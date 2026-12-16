@@ -598,6 +598,7 @@ def _map_spec(places: int, words: NeedWords) -> MapSpec:
                     "authority to your nearest site."
                 ),
                 categories=DISTANCE_BANDS,
+                about="you",
             ),
             MapLayer(
                 id="need",

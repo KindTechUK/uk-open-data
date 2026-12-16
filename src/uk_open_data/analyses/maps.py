@@ -69,35 +69,39 @@ AREA_WORDS = {
     "LAD": ("local authority", "local authorities"),
 }
 
-# One hue for each layer, light to dark. Light means little; dark means a
-# lot. The first layer of a map is blue and the second orange, so two
-# pictures of one result never look like the same measure.
-_RAMPS = (
-    (
-        "#cde2fb",
-        "#b7d3f6",
-        "#9ec5f4",
-        "#6da7ec",
-        "#3987e5",
-        "#256abf",
-        "#1c5cab",
-        "#184f95",
-        "#104281",
-        "#0d366b",
+# One hue for what a layer is about, light to dark. Light means little; dark
+# means a lot. A fact about the place is blue and your own work is orange, so
+# a measure keeps its colour from one analysis to the next, and two pictures
+# of one result never look like the same measure. The blue passes through
+# Kindtech's blue, #335f9f, and the orange through Kindtech's orange,
+# #f97316. Each step is the same distance in lightness (OKLab) from the
+# next, so two neighbouring bands can be told apart.
+_RAMPS = {
+    "place": (
+        "#d9e6f7",
+        "#bed2ee",
+        "#a4bfe3",
+        "#8dabd6",
+        "#7698c8",
+        "#5f85ba",
+        "#4972ad",
+        "#335f9f",
+        "#284d84",
+        "#1d3c6a",
     ),
-    (
-        "#f3ece6",
-        "#f8cdb9",
-        "#f5b596",
-        "#f19c75",
-        "#ec8253",
-        "#e2622d",
-        "#c9521f",
-        "#b04418",
-        "#9c3a12",
-        "#7f2d0c",
+    "you": (
+        "#fcecdd",
+        "#fdd0b2",
+        "#ffb383",
+        "#ff934d",
+        "#f97316",
+        "#e25f12",
+        "#cc4a0e",
+        "#b13c0f",
+        "#933212",
+        "#752b12",
     ),
-)
+}
 # land and border are the places around the map; outline is the line round a
 # place whose neighbourhoods are shaded, and shoreline is that line where no
 # other place is beside it.
@@ -537,7 +541,7 @@ def render_map(
     height = credit_top + len(credit) * _CREDIT_LINE + _MARGIN
     parts = [
         _open_svg(width, height, spec, chosen),
-        _style(chosen, spec.layers.index(chosen)),
+        _style(chosen),
         f'<rect class="surface" width="{width}" height="{height}"/>',
         _lines(title, 26, _TITLE_LINE, "ink", _TITLE_SIZE, bold=True),
         f'<clipPath id="{scope}-frame">{view.frame()}</clipPath>',
@@ -868,9 +872,10 @@ def _property(properties: dict[str, Any], ending: str) -> str:
 # --- colour ----------------------------------------------------------------
 
 
-def _ramp(steps: int, position: int) -> list[str]:
+def _ramp(layer: MapLayer) -> list[str]:
     """Pick evenly spaced colours from a layer's ramp, lightest first."""
-    ramp = _RAMPS[position % len(_RAMPS)]
+    ramp = _RAMPS.get(layer.about, _RAMPS["place"])
+    steps = len(layer.categories)
     if steps <= 1:
         return [ramp[len(ramp) // 2]]
     last = len(ramp) - 1
@@ -896,13 +901,13 @@ def _scope(layer: MapLayer) -> str:
     return f"kindtech-map-{safe}"
 
 
-def _style(layer: MapLayer, position: int) -> str:
+def _style(layer: MapLayer) -> str:
     """Write the colours once, for light and for dark surroundings.
 
     On a dark surface the ramp runs the other way, so the weakest colour still
     sits closest to the background.
     """
-    ramp = _ramp(len(layer.categories), position)
+    ramp = _ramp(layer)
     # Every rule is tied to this map, so two maps on one page keep their own
     # colours.
     scope = f".{_scope(layer)}"
