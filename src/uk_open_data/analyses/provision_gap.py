@@ -730,6 +730,7 @@ def _map_spec(words: NeedWords, rows: list[_Row]) -> MapSpec:
                     "nothing." + few_places(provided, len(PROVISION_BANDS) - 1)
                 ),
                 categories=PROVISION_BANDS,
+                about="you",
             ),
             MapLayer(
                 id="need",
