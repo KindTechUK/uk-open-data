@@ -231,8 +231,10 @@ lowest band includes zero. Hover over an area in a browser to see its name and
 value. The colours adapt to a dark page.
 
 A picture shows one layer, and its title says what the colour shows: "People
-reached, by neighbourhood". The first layer of a map is drawn in blue and the
-second in orange, so two pictures of one result do not look like the same
+reached, by neighbourhood". A layer about the place, such as deprivation or
+need, is drawn in blue. A layer about your own work, such as people reached
+or provision, is drawn in orange. So a measure keeps its colour from one
+analysis to the next, and two pictures of one result do not look like the same
 measure. The shaded areas sit in a frame with a scale line. Up to twelve
 local authorities are named one by one; neighbourhoods are named by the local
 authority they are in. A name that would cover most of a small place is

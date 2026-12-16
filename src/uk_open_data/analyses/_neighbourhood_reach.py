@@ -599,6 +599,7 @@ def people_layer(threshold: int) -> MapLayer:
             "few people looks the same as one with none."
         ),
         categories=tuple(band_labels(threshold)),
+        about="you",
     )
 
 

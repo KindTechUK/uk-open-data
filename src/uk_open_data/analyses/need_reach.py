@@ -895,6 +895,7 @@ def _map_spec(by_rate: bool, words: NeedWords, rows: list[_Row]) -> MapSpec:
                     + few_places(reached, len(REACH_BANDS) - 1)
                 ),
                 categories=REACH_BANDS,
+                about="you",
             ),
         ),
     )
