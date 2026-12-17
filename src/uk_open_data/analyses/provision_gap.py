@@ -293,7 +293,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     located = _keep_listed(volumes, need, trail, measure)
     wanted = options.get("catchment")
     compared = choose_compared(wanted, need, measure)
-    note_wider_areas(trail, wanted)
+    note_wider_areas(trail, wanted, authorities)
     words = measure.words
     rows = _rows(located, authorities, compared, words, trail)
     figures = _figures(supplied, sum(located.values()), rows, words, measure)

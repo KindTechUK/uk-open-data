@@ -181,7 +181,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     areas, kept_note = read_index(index, trail)
     located = _keep_in_index(given.counts, areas, threshold, index)
     catchment = _choose_catchment(located, areas, wanted, min_share, index)
-    note_wider_areas(trail, wanted)
+    note_wider_areas(trail, wanted, authority_names(areas))
     in_catchment = keep_catchment(located, areas, catchment, threshold)
     # Nothing that counts people is written until the totals that would give
     # away a few people left out are known.

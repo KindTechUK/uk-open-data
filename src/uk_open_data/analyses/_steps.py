@@ -9,16 +9,17 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import cache
 from operator import itemgetter
-from typing import Any
+from typing import Any, NamedTuple
 
 import narwhals as nw
 
 from uk_open_data._nations import NATIONS, nations_label
-from uk_open_data.analyses._answers import sentence_case
+from uk_open_data.analyses._answers import names, sentence_case
+from uk_open_data.analyses._ceremonial import SPLIT_COUNCIL, ceremonial_councils
 from uk_open_data.analyses._inputs import is_blank, tidy_postcode, to_count
 from uk_open_data.analyses._labels import LABELS, said
 from uk_open_data.analyses._model import (
@@ -31,12 +32,14 @@ from uk_open_data.analyses._model import (
 )
 from uk_open_data.analyses._privacy import DEFAULT_SUPPRESS_BELOW, LeftOut, is_small
 from uk_open_data.analyses.sources import (
+    LIEUTENANCIES_ACT,
     ONS_CODE_HISTORY,
     ONS_LOCAL_AUTHORITY_LOOKUPS,
     POSTCODES_IO,
     installed_postcode_lookup,
 )
 from uk_open_data.areas import (
+    AREA_KINDS,
     CODES_YEAR,
     code_changes,
     current_code,
@@ -68,6 +71,7 @@ _WHOLE_AREAS = {
 ALSO_CALLED = {"Greater London": "London"}
 # A county council's name, which names the council rather than the wider area.
 _COUNTY_COUNCIL = re.compile(r"\bcounty\s+council\b", re.IGNORECASE)
+_COUNCIL = re.compile(r"\bcouncil\b", re.IGNORECASE)
 # Words that do not tell one council from another, such as "council" or "the".
 # "City of London" keeps its words, or "London" would find it. A name that ends
 # in "City", such as ONS's "Aberdeen City", loses it, as "Aberdeen City
@@ -176,47 +180,295 @@ def places_by_key(names: Mapping[str, str]) -> dict[str, str]:
     return by_key
 
 
+class _Area(NamedTuple):
+    """An area of several councils, as a lookup or the Act's table lists it."""
+
+    kind: str
+    name: str
+    councils: dict[str, str]
+    # A ceremonial county has no ONS code.
+    code: str | None = None
+
+
 @dataclass(frozen=True)
 class WiderArea:
     """An area of several local authorities, which a person may name.
 
     Attributes:
-        name: The area's name, as ONS gives it.
-        kinds: What it is, such as ``"county"`` and ``"police_force_area"``
-            for Kent, in the order of :data:`WIDER_KINDS`, which says each.
-        councils: Its local authorities, code to name, in name order.
-        county: Those of the county of that name, as for ``councils``, which its
-            county council serves; empty if no county has that name.
+        name: The area's name, as ONS gives it, or as the Lieutenancies Act
+            1997 names a ceremonial county.
+        parts: The areas it is made of, such as Kent's county, police force area
+            and ceremonial county.
+        code: The ONS code it was found by, such as E10000016 for Kent the
+            county; None when it was found by its name.
     """
 
     name: str
-    kinds: tuple[str, ...]
-    councils: Mapping[str, str]
-    county: Mapping[str, str]
+    parts: tuple[_Area, ...]
+    code: str | None = None
+
+    @property
+    def kinds(self) -> tuple[str, ...]:
+        """What it is, such as ``"county"`` and ``"police_force_area"`` for Kent.
+
+        In the order of :data:`WIDER_KINDS`, which says each.
+        """
+        return tuple(dict.fromkeys(part.kind for part in self.parts))
+
+    @property
+    def councils(self) -> dict[str, str]:
+        """Its local authorities, code to name, in name order."""
+        return _in_name_order(*(part.councils for part in self.parts))
+
+
+class AlsoNamed(NamedTuple):
+    """Larger areas that share a council's name, and the councils they add.
+
+    Attributes:
+        said: That the name is read as the council, and what the areas add, as
+            for Dorset: "Dorset is read as the council. A police force area and a
+            ceremonial county of that name also hold Bournemouth, Christchurch
+            and Poole (E23000039)."
+        added: The councils the areas add, code to name, in name order.
+        has_code: Whether an area that adds them all has an ONS code a person
+            can give. Durham's police force area has one, but adds only
+            Darlington of the three its ceremonial county does.
+    """
+
+    said: str
+    added: Mapping[str, str]
+    has_code: bool
+
+    @property
+    def them(self) -> str:
+        """How to say the councils added: "it" for one, else "them"."""
+        return "it" if len(self.added) == 1 else "them"
+
+    def advice(self, how: str, held: Collection[str]) -> str:
+        """Say how to add the councils, and which of them the figures lack.
+
+        Args:
+            how: A sentence that says how to add them.
+            held: The codes of the councils the figures hold.
+        """
+        missing = [name for code, name in self.added.items() if code not in held]
+        if not missing:
+            return how
+        if len(missing) == len(self.added):
+            return f"The figures here do not cover {self.them}."
+        lacking = names(missing, "or", len(missing))
+        return f"{how} The figures here do not cover {lacking}."
 
 
 # The kinds of wider area, as an answer says each, in the order they are named.
 WIDER_KINDS = {
-    "region": "a region",
-    "county": "a county",
-    "police_force_area": "a police force area",
-    "combined_authority": "a combined authority",
+    "region": "region",
+    "county": "county",
+    "police_force_area": "police force area",
+    "combined_authority": "combined authority",
+    "ceremonial_county": "ceremonial county",
 }
 
 
-def note_wider_areas(trail: Trail, wanted: Any) -> None:
-    """Cite the lookup that lists a wider area's councils, if one was named.
+def note_wider_areas(trail: Trail, wanted: Any, held: Collection[str]) -> None:
+    """Cite what lists a wider area's councils, and warn of a name read one way.
+
+    The sources are ONS's lookups, and the Lieutenancies Act 1997 for a
+    ceremonial county, such as Berkshire. A warning says how a name was read
+    when it could be read otherwise, as :func:`how_read` does.
 
     Args:
-        trail: Where the source is recorded.
+        trail: Where the sources and warnings are recorded.
         wanted: The 'catchment' option, once the area served is worked out.
+        held: The codes of the councils the figures hold.
     """
     entries = [wanted] if isinstance(wanted, str) else wanted or []
-    if any(wider_area(entry) for entry in entries):
-        trail.cite(
-            ONS_LOCAL_AUTHORITY_LOOKUPS,
-            "Finding the local authorities in a wider area named as the area served.",
+    given = {code for entry in entries for code in codes_named(entry)}
+    kinds: set[str] = set()
+    for entry in entries:
+        note = how_read(entry, given, held)
+        if note and note not in trail.warnings:
+            trail.warnings.append(note)
+        area = wider_area(entry)
+        if area is not None:
+            kinds.update(area.kinds)
+        elif note:
+            # A council's name, as Dorset: its note names the areas that share it.
+            kinds.update(part.kind for part in _areas_by_name()[place_key(entry)])
+    used_for = "Finding the local authorities in a wider area named as the area served."
+    if kinds & set(AREA_KINDS):
+        trail.cite(ONS_LOCAL_AUTHORITY_LOOKUPS, used_for)
+    if "ceremonial_county" in kinds:
+        trail.cite(LIEUTENANCIES_ACT, used_for)
+
+
+def how_read(place: str, given: Collection[str], held: Collection[str]) -> str:
+    """Say how a place a person names was read, when it could be read otherwise.
+
+    A name of several areas of different sizes stands for them all, as Kent's
+    county, police force area and ceremonial county. A council's name stands for
+    the council, though a larger area may share it, as :func:`also_named` says.
+    A code names one area, and "Dorset Council" the council, so each is read one
+    way.
+
+    Args:
+        place: The name or code a person gave.
+        given: The codes of every council the person named.
+        held: The codes of the councils the figures hold.
+
+    Returns:
+        The sentences to show, or empty when the name is read only one way.
+    """
+    also = also_named(place, given)
+    if also is not None:
+        them = also.them
+        code = "give the area's code or " if also.has_code else ""
+        how = f"To include {them}, {code}name {them} too."
+        return f"{also.said} {also.advice(how, held)}"
+    area = wider_area(place)
+    if area is None or not (smaller := parts_note(area)):
+        return ""
+    return (
+        f"{area.name} is read as every area of that name: {kinds_holding(area)}."
+        f"{smaller}"
+    )
+
+
+def kinds_holding(area: WiderArea) -> str:
+    """Say what an area is and how many councils it holds.
+
+    As "a county, a police force area and a ceremonial county, which together
+    hold 13 local authorities" for Kent.
+    """
+    holds = "together hold" if len(area.kinds) > 1 else "holds"
+    return (
+        f"{_kinds_said(area.kinds, 'a')}, which {holds} {len(area.councils)} local "
+        "authorities"
+    )
+
+
+def parts_note(area: WiderArea) -> str:
+    """Say which areas of a name hold fewer of its councils, and their codes.
+
+    Empty when every area of the name holds the same councils, and otherwise
+    starts with a space, to follow a sentence.
+    """
+    groups = _same_councils(
+        [part for part in area.parts if len(part.councils) < len(area.councils)]
+    )
+    if not groups:
+        return ""
+    held = _clauses(
+        groups,
+        "the",
+        [str(len(parts[0].councils)) for parts in groups],
+        after=" of them",
+    )
+    # A ceremonial county has no code, so only the areas with one are offered.
+    coded = [part.kind for parts in groups for part in parts if part.code]
+    if not coded:
+        return f" {held}."
+    return f" {held}. To use {_kinds_said(coded, 'the', 'or')} alone, give its code."
+
+
+def also_named(place: str, given: Collection[str] = ()) -> AlsoNamed | None:
+    """What larger areas share the name of the council a person named, if any.
+
+    Dorset is the council, though Dorset's police force area holds Bournemouth,
+    Christchurch and Poole too. None when the place is not a council's name, the
+    person said "council", or the areas add no council beyond those given.
+
+    Args:
+        place: The name a person gave.
+        given: The codes of every council the person named, which need not be
+            said to be added.
+    """
+    key = place_key(place)
+    council = _councils_by_key().get(key)
+    if council is None or _COUNCIL.search(place):
+        return None
+    others = {council, *given}
+    trimmed = [
+        area._replace(councils=_in_name_order(rest))
+        for area in _areas_by_name().get(key, [])
+        if (rest := {c: n for c, n in area.councils.items() if c not in others})
+    ]
+    groups = _same_councils(trimmed)
+    if not groups:
+        return None
+    held = _clauses(
+        groups,
+        "a",
+        [
+            names(list(parts[0].councils.values()), most=len(parts[0].councils))
+            for parts in groups
+        ],
+        before=" of that name also",
+    )
+    added = _in_name_order(*(area.councils for area in trimmed))
+    read = f"{local_authorities()[council]} is read as the council. {held}."
+    if any(
+        area.kind == "ceremonial_county" and SPLIT_COUNCIL in area.councils
+        for area in trimmed
+    ):
+        read += (
+            f" The ceremonial county holds only part of {added[SPLIT_COUNCIL]}, but "
+            "figures are for the whole council."
         )
+    return AlsoNamed(
+        read,
+        added,
+        any(area.code and area.councils.keys() == added.keys() for area in trimmed),
+    )
+
+
+def _same_councils(areas: list[_Area]) -> list[list[_Area]]:
+    """Group areas that hold the same councils, the fewest councils first."""
+    groups: dict[frozenset[str], list[_Area]] = {}
+    for area in areas:
+        groups.setdefault(frozenset(area.councils), []).append(area)
+    return sorted(groups.values(), key=lambda parts: len(parts[0].councils))
+
+
+def _clauses(
+    groups: list[list[_Area]],
+    article: str,
+    held: list[str],
+    before: str = "",
+    after: str = "",
+) -> str:
+    """Say what each group of areas holds, the verb only in the first clause.
+
+    As "The county holds 11 of them (E10000014), and the ceremonial county 13",
+    for Hampshire.
+
+    Args:
+        groups: The areas, grouped as :func:`_same_councils` groups them.
+        article: "the" or "a", before each kind.
+        held: What each group holds, as said.
+        before: Words before the verb.
+        after: Words after what the first group holds.
+    """
+    clauses: list[str] = []
+    for parts, what in zip(groups, held, strict=True):
+        kinds = _kinds_said([part.kind for part in parts], article)
+        if not clauses:
+            verb = "holds" if len(parts) == 1 else "hold"
+            kinds, what = f"{kinds}{before} {verb}", f"{what}{after}"
+        clauses.append(f"{kinds} {what}{_codes_said(parts)}")
+    *most, last = clauses
+    return sentence_case(f"{', '.join(most)}, and {last}" if most else last)
+
+
+def _kinds_said(kinds: Sequence[str], article: str, last: str = "and") -> str:
+    """Name kinds of area, as "the county" or "a police force area"."""
+    return names([f"{article} {WIDER_KINDS[kind]}" for kind in kinds], last, len(kinds))
+
+
+def _codes_said(parts: list[_Area]) -> str:
+    """The ONS codes of some areas, in brackets, or nothing if they have none."""
+    codes = [part.code for part in parts if part.code]
+    return f" ({', '.join(codes)})" if codes else ""
 
 
 def codes_named(place: str) -> tuple[str, ...]:
@@ -240,49 +492,80 @@ def wider_area(place: str) -> WiderArea | None:
     without Medway, which Kent's police force also covers.
     """
     area = wider_areas().get(place_key(place))
-    if area is None or not area.county or not _COUNTY_COUNCIL.search(place):
+    if area is None or not _COUNTY_COUNCIL.search(place):
         return area
-    return replace(area, kinds=("county",), councils=area.county)
+    county = tuple(part for part in area.parts if part.kind == "county")
+    return replace(area, parts=county) if county else area
 
 
 @cache
 def wider_areas() -> dict[str, WiderArea]:
     """Areas of several local authorities, by the words that name them.
 
-    England's regions, the counties, the police force areas and the combined
-    authorities. Areas named alike are one, with the councils of each, so Kent
-    is the county's districts and Medway, which its police force covers, and
-    the North East is the region, which holds the combined authority. A name
-    that is a council's stays that council's, so North Yorkshire is the
-    council, not the police force area that adds York.
+    England's regions, the counties, the police force areas, the combined
+    authorities and the ceremonial counties. Areas named alike are one, with the
+    councils of each, so Kent is the county's districts and Medway, which its
+    police force covers, Devon adds Plymouth and Torbay, which its ceremonial
+    county holds, and the North East is the region, which holds the combined
+    authority. A name that is a council's stays that council's, so North
+    Yorkshire is the council, not the police force area that adds York. An
+    area's ONS code is that one area, so E10000016 is Kent the county, without
+    Medway.
     """
-    areas: dict[tuple[str, str], dict[str, str]] = {}
-    for kind in WIDER_KINDS:
-        for part in local_authority_lookup(kind):
-            areas.setdefault((kind, part.area_name), {})[part.lad_code] = part.lad_name
+    by_name = _areas_by_name()
+    by_code = {
+        name_key(area.code): WiderArea(area.name, (area,), area.code)
+        for areas in by_name.values()
+        for area in areas
+        if area.code
+    }
     named = _councils_by_key()
-    # Each area's name as first found, and its councils by kind of area.
-    merged: dict[str, tuple[str, dict[str, dict[str, str]]]] = {}
-    for (kind, area), councils in areas.items():
-        key = name_key(area)
-        # An area of one council is that council, as the City of London is.
-        if len(councils) == 1 or key in named:
-            continue
-        by_kind = merged.setdefault(key, (area, {}))[1]
-        by_kind.setdefault(kind, {}).update(councils)
     wider = {
-        key: WiderArea(
-            found,
-            tuple(by_kind),
-            _in_name_order(*by_kind.values()),
-            _in_name_order(by_kind.get("county", {})),
-        )
-        for key, (found, by_kind) in merged.items()
+        key: WiderArea(areas[0].name, tuple(areas))
+        for key, areas in by_name.items()
+        if key not in named
     }
     for also, name in ALSO_CALLED.items():
         if name_key(name) in wider:
             wider[name_key(also)] = replace(wider[name_key(name)], name=also)
-    return wider
+    return wider | by_code
+
+
+@cache
+def _areas_by_name() -> dict[str, list[_Area]]:
+    """The areas of several councils, by the words that name them.
+
+    A name a council has too is here, though :func:`wider_areas` leaves it out,
+    so :func:`also_named` can say what else the name holds.
+    """
+    by_name: dict[str, list[_Area]] = {}
+    for area in _areas_of_several():
+        by_name.setdefault(name_key(area.name), []).append(area)
+    return by_name
+
+
+def _areas_of_several() -> list[_Area]:
+    """Each area of several councils, from ONS's lookups and the Act's table.
+
+    An area of one council is that council, as the City of London is, so it is
+    left out.
+    """
+    looked_up: dict[tuple[str, str], _Area] = {}
+    for kind in [kind for kind in WIDER_KINDS if kind in AREA_KINDS]:
+        for part in local_authority_lookup(kind):
+            area = looked_up.setdefault(
+                (kind, part.area_code),
+                _Area(kind, part.area_name, {}, part.area_code),
+            )
+            area.councils[part.lad_code] = part.lad_name
+    areas = [
+        *looked_up.values(),
+        *(
+            _Area("ceremonial_county", county, councils)
+            for county, councils in ceremonial_councils().items()
+        ),
+    ]
+    return [area for area in areas if len(area.councils) > 1]
 
 
 def _in_name_order(*parts: Mapping[str, str]) -> dict[str, str]:
