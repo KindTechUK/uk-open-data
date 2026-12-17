@@ -18,10 +18,12 @@ import sys
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date
 from functools import partial
 from pathlib import Path
 from urllib.parse import urljoin
+
+import requests
 
 from uk_open_data import _govuk, _http
 from uk_open_data.areas import local_authorities
@@ -29,6 +31,7 @@ from uk_open_data.connectivity.api import CONNECTIVITY_2025_URL, CONNECTIVITY_PA
 from uk_open_data.fuel_poverty.api import RELEASE_PAGE
 from uk_open_data.imd.api import ENGLAND_IMD_2025_URL
 from uk_open_data.postcodes.offline import (
+    _NATIONS_KEPT,
     PUBLISHED_TABLE,
     SOURCE_NAME,
     _source_rows,
@@ -39,8 +42,23 @@ PORTAL_SEARCH = "https://www.arcgis.com/sharing/rest/search"
 PORTAL_ITEMS = "https://www.arcgis.com/sharing/rest/content/items"
 PORTAL_ITEM_PAGE = "https://www.arcgis.com/home/item.html?id="
 ONS_ACCOUNT = "ONSGeography_data"
-# The postcode lookup's title puts its edition in brackets before this.
+# The postcode lookup's title puts its edition in brackets before this, as a
+# month in full and a year, such as "(November 2026)".
 _LOOKUP_END = " Lookup in the UK"
+MONTHS = (
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+)
 GOVUK = "https://www.gov.uk"
 FUEL_POVERTY_COLLECTION = f"{GOVUK}/government/collections/fuel-poverty-statistics"
 _FUEL_POVERTY_DATA = re.compile(
@@ -99,7 +117,7 @@ def newer_editions() -> tuple[list[Newer], dict[str, str]]:
         try:
             found = watch()
         except Exception as error:  # Any failure is reported, never raised.
-            unchecked[dataset] = " ".join(f"{type(error).__name__}: {error}".split())
+            unchecked[dataset] = _why(error)
             continue
         if found is not None:
             newer.append(found)
@@ -149,6 +167,26 @@ def main() -> None:
     sys.stdout.write(report(*newer_editions()))
 
 
+def _why(error: Exception) -> str:
+    """Why a watch failed, in words that stay the same from week to week.
+
+    A publisher that cannot be reached is named by the kind of failure and the
+    status it answered, not by the error's message, which can hold an address
+    in memory that changes every run. The issue is only updated when what is
+    found changes, so its words must not.
+    """
+    if isinstance(error, requests.RequestException):
+        status = _http.status(error)
+        answer = f"answered {status}" if status else "could not be reached"
+        return f"{type(error).__name__}: the publisher {answer}"
+    return " ".join(f"{type(error).__name__}: {error}".split())
+
+
+def _pinned_year(dataset: str) -> int:
+    """The year of the edition a dataset's id names, such as 2025 for wimd-2025."""
+    return int(dataset.rsplit("-", 1)[1])
+
+
 # --- the postcode lookup ---------------------------------------------------
 
 
@@ -168,7 +206,7 @@ def _postcode_lookup() -> Newer | None:
     pinned = PUBLISHED_TABLE["edition"]
     stem = SOURCE_NAME.removesuffix(_LOOKUP_END)
     title = re.compile(
-        rf"{re.escape(stem)} \((?P<edition>[A-Z][a-z]+ \d{{4}})\)"
+        rf"{re.escape(stem)} \((?P<month>{'|'.join(MONTHS)}) (?P<year>\d{{4}})\)"
         rf"{re.escape(_LOOKUP_END)}"
     )
     answer = _http.get(
@@ -181,11 +219,13 @@ def _postcode_lookup() -> Newer | None:
             "f": "json",
         },
     ).json()
-    editions = {
-        _month(match["edition"]): (match["edition"], str(item.get("id")))
-        for item in answer.get("results") or []
-        if (match := title.fullmatch(str(item.get("title") or "")))
-    }
+    # The portal lists the newest first, so an edition published twice, as a
+    # correction, is the item it lists first.
+    editions: dict[date, tuple[str, str]] = {}
+    for item in answer.get("results") or []:
+        if match := title.fullmatch(str(item.get("title") or "")):
+            edition = f"{match['month']} {match['year']}"
+            editions.setdefault(_month(edition), (edition, str(item.get("id"))))
     if not editions:
         msg = (
             f"The Open Geography Portal lists no edition of '{SOURCE_NAME}'. ONS "
@@ -197,14 +237,6 @@ def _postcode_lookup() -> Newer | None:
     if newest <= _month(pinned):
         return None
     found, item = editions[newest]
-    new_codes = _new_council_codes(item)
-    note = ""
-    if new_codes:
-        note = (
-            f"New council codes: {', '.join(new_codes)}. Councils were "
-            "reorganised, so moving to this edition also moves CODES_YEAR, the "
-            "maps' outlines and the workspace: a release of its own."
-        )
     return Newer(
         dataset="ons-postcode-lookup",
         pinned=pinned,
@@ -212,28 +244,53 @@ def _postcode_lookup() -> Newer | None:
         url=f"{PORTAL_ITEM_PAGE}{item}",
         change="Build a postcode table from it, and pin it in `PUBLISHED_TABLE` "
         "in postcodes/offline.py",
-        note=note,
+        note=_council_codes_note(item),
+    )
+
+
+def _council_codes_note(item: str) -> str:
+    """What a newer edition's council codes mean for moving to it.
+
+    New codes mean councils were reorganised. A failure to read them is said,
+    and the newer edition is still reported.
+    """
+    try:
+        new_codes = _new_council_codes(item)
+    except Exception as error:  # The edition is newer whatever its codes are.
+        return (
+            f"Its council codes could not be checked ({_why(error)}), so check "
+            "them before moving to it."
+        )
+    if not new_codes:
+        return ""
+    return (
+        f"New council codes: {', '.join(new_codes)}. Councils were reorganised, "
+        "so moving to this edition also moves CODES_YEAR, the maps' outlines and "
+        "the workspace: a release of its own."
     )
 
 
 def _month(edition: str) -> date:
     """The month an edition such as "November 2026" names."""
-    return datetime.strptime(edition, "%B %Y").date()
+    month, year = edition.split()
+    return date(int(year), MONTHS.index(month) + 1, 1)
 
 
 def _new_council_codes(item: str) -> list[str]:
     """The English and Welsh council codes in an edition the package doesn't know.
 
-    The edition's file is downloaded and read as the table is built from it.
+    The edition's file is downloaded and read as the table is built from it:
+    only postcodes placed in a neighbourhood of England or Wales count, so a
+    pseudo code for a postcode ONS cannot place is not a council.
     """
     content = _http.get(f"{PORTAL_ITEMS}/{item}/data").content
     with tempfile.TemporaryDirectory() as folder:
         source = Path(folder) / "lookup.zip"
         source.write_bytes(content)
         codes = {
-            code
+            row["ladcd"].strip()
             for row in _source_rows(source)
-            if (code := row["ladcd"].strip()).startswith(("E", "W"))
+            if row["lsoa21cd"].strip().startswith(_NATIONS_KEPT)
         }
     return sorted(codes - local_authorities().keys())
 
@@ -277,18 +334,26 @@ def _fuel_poverty() -> Newer | None:
 
 
 def _connectivity() -> Newer | None:
-    """A data file on DfT's connectivity page other than the one the package reads.
+    """A later edition on DfT's connectivity page, or the pinned file gone from it.
+
+    A later edition is a data file whose title names a year after the pinned
+    one. Other files of the same edition, such as a data dictionary or the same
+    data as CSV, are not newer.
 
     Raises:
         ValueError: If the page has no data file attached.
     """
     files = _data_files(CONNECTIVITY_PAGE)
-    others = {
-        title: url for title, url in files.items() if url != CONNECTIVITY_2025_URL
-    }
-    if not others and CONNECTIVITY_2025_URL in files.values():
+    pinned_year = _pinned_year("dft-connectivity-2025")
+    later = [
+        (title, url)
+        for title, url in files
+        if any(int(year) > pinned_year for year in re.findall(r"\d{4}", title))
+    ]
+    pinned_there = any(url == CONNECTIVITY_2025_URL for _, url in files)
+    if pinned_there and not later:
         return None
-    found, url = next(iter(others.items()))
+    found, url = (later or files)[0]
     return Newer(
         dataset="dft-connectivity-2025",
         pinned=CONNECTIVITY_2025_URL.rsplit("/", 1)[-1],
@@ -316,23 +381,25 @@ def _english_index() -> Newer | None:
         msg = f"{ENGLISH_INDEX_COLLECTION} lists no English indices of deprivation."
         raise ValueError(msg)
     newest = max(indices)
-    if newest > 2025:
+    pinned_year = _pinned_year("iod-2025")
+    if newest > pinned_year:
         return Newer(
             dataset="iod-2025",
-            pinned="English indices of deprivation 2025",
+            pinned=f"English indices of deprivation {pinned_year}",
             found=f"English indices of deprivation {newest}",
             url=indices[newest],
             change="`ENGLAND_IMD_2025_URL` and the 2025 index in imd/api.py",
         )
     file_7 = [
         url
-        for title, url in _data_files(ENGLISH_INDEX_2025_PAGE).items()
+        for title, url in _data_files(ENGLISH_INDEX_2025_PAGE)
         if title.startswith(_FILE_7)
     ]
     if not file_7:
         msg = f"{ENGLISH_INDEX_2025_PAGE} has no {_FILE_7} attached."
         raise ValueError(msg)
-    if file_7[0] == ENGLAND_IMD_2025_URL:
+    # File 7 can be attached in more than one format: only its loss is news.
+    if ENGLAND_IMD_2025_URL in file_7:
         return None
     return Newer(
         dataset="iod-2025",
@@ -343,17 +410,17 @@ def _english_index() -> Newer | None:
     )
 
 
-def _data_files(page: str) -> dict[str, str]:
-    """The data files attached to a gov.uk page, by title.
+def _data_files(page: str) -> list[tuple[str, str]]:
+    """The title and address of each data file attached to a gov.uk page.
 
     Raises:
         ValueError: If the page has none.
     """
-    files = {
-        str(attachment.get("title") or url): url
+    files = [
+        (str(attachment.get("title") or url), url)
         for attachment in _govuk.attachments(_govuk.page(page))
         if (url := str(attachment.get("url") or "")).lower().endswith(_DATA_FILES)
-    }
+    ]
     if not files:
         msg = f"{page} has no data file attached."
         raise ValueError(msg)
@@ -366,6 +433,11 @@ def _data_files(page: str) -> dict[str, str]:
 def _year_on_page(dataset: str, page: str, edition: str, change: str) -> Newer | None:
     """The latest edition a publisher's page names, when it is newer.
 
+    Only an edition named as a whole title counts, such as a link reading
+    "Welsh Index of Multiple Deprivation 2025", perhaps with a short code in
+    brackets after it. A later year mentioned in a sentence, or in the title
+    of a consultation or an update about the next edition, is not an edition.
+
     Args:
         dataset: The dataset's id, which ends in the year of its edition, such
             as "wimd-2025".
@@ -377,13 +449,14 @@ def _year_on_page(dataset: str, page: str, edition: str, change: str) -> Newer |
     Raises:
         ValueError: If the page names no edition.
     """
-    pattern = re.escape(edition).replace(re.escape("{year}"), r"(\d{4})")
+    name = re.escape(edition).replace(re.escape("{year}"), r"(\d{4})")
+    title = rf">\s*{name}(?:\s*\([A-Za-z0-9]+\))?\s*<"
     text = _http.get(page).text
-    years = [int(year) for year in re.findall(pattern, text, re.IGNORECASE)]
+    years = [int(year) for year in re.findall(title, text, re.IGNORECASE)]
     if not years:
         msg = f"{page} names no edition: '{edition.format(year='YYYY')}'."
         raise ValueError(msg)
-    pinned = int(dataset.rsplit("-", 1)[1])
+    pinned = _pinned_year(dataset)
     newest = max(years)
     if newest <= pinned:
         return None

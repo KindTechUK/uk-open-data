@@ -41,12 +41,22 @@ def _search(*editions: str) -> dict[str, Any]:
     }
 
 
-def _lookup_file(*council_codes: str) -> bytes:
-    """An edition's file: a zip holding a CSV with a postcode in each council."""
+def _lookup_file(*council_codes: str, unplaced: str = "") -> bytes:
+    """An edition's file: a zip holding a CSV with a postcode in each council.
+
+    Each postcode is in a neighbourhood of its council's nation, such as
+    S01000001 for a Scottish council.
+
+    Args:
+        unplaced: A council code given to a postcode with no neighbourhood, as
+            ONS gives a pseudo code to a postcode it cannot place.
+    """
     rows = ["pcd7,lsoa21cd,ladcd"] + [
-        f"ZZ{number}AA,E01000001,{code}"
+        f"ZZ{number}AA,{code[0]}01000001,{code}"
         for number, code in enumerate(council_codes, start=10)
     ]
+    if unplaced:
+        rows.append(f"ZZ99ZZ,E99999999,{unplaced}")
     file = io.BytesIO()
     with zipfile.ZipFile(file, "w") as archive:
         archive.writestr("lookup.csv", "\n".join(rows) + "\n")
@@ -100,15 +110,17 @@ CURRENT: dict[str, Any] = {
         ("File 7: All ranks, scores, deciles", ENGLAND_IMD_2025_URL),
     ),
     _editions.WALES_INDEX_PAGE: (
-        "<p>Welsh Index of Multiple Deprivation 2025</p>"
-        "<p>Welsh Index of Multiple Deprivation 2019</p>"
+        "<a>Welsh Index of Multiple Deprivation 2025</a>"
+        "<a>Welsh Index of Multiple Deprivation 2025: deprivation relating to "
+        "children</a>"
     ),
     _editions.SCOTLAND_INDEX_SEARCH: (
-        "<li>Scottish Index of Multiple Deprivation 2020</li>"
-        "<li>Scottish Index of Multiple Deprivation 2016</li>"
+        "<a>Scottish Index of Multiple Deprivation 2020</a>"
+        "<a>Scottish Index of Multiple Deprivation 2016</a>"
     ),
     _editions.NORTHERN_IRELAND_INDEX_PAGE: (
-        "<p>Northern Ireland Multiple Deprivation Measure 2017</p>"
+        "<a>Northern Ireland Multiple Deprivation Measure 2017 (NIMDM2017)</a>"
+        "<a>Northern Ireland Multiple Deprivation Measure 2010 (NIMDM2010)</a>"
     ),
 }
 
@@ -217,6 +229,73 @@ def test_new_council_codes_in_a_newer_postcode_lookup_are_named(
     )
 
 
+def test_a_postcode_with_no_neighbourhood_is_not_a_new_council(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _serve(
+        monkeypatch,
+        **{
+            _editions.PORTAL_SEARCH: _search("May 2099"),
+            f"{_editions.PORTAL_ITEMS}/item-May-2099/data": _lookup_file(
+                "E09000023", unplaced="E99999999"
+            ),
+        },
+    )
+
+    found = _newer("ons-postcode-lookup")
+
+    assert found is not None
+    assert found.note == ""
+
+
+def test_a_newer_postcode_lookup_is_reported_when_its_codes_cannot_be_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _serve(
+        monkeypatch,
+        **{
+            _editions.PORTAL_SEARCH: _search("May 2099"),
+            f"{_editions.PORTAL_ITEMS}/item-May-2099/data": requests.Timeout(
+                "the portal took too long"
+            ),
+        },
+    )
+
+    found = _newer("ons-postcode-lookup")
+
+    assert found is not None
+    assert found.found == "May 2099"
+    assert found.note == (
+        "Its council codes could not be checked (Timeout: the publisher could "
+        "not be reached), so check them before moving to it."
+    )
+
+
+def test_the_newest_item_of_an_edition_is_the_one_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The portal lists the newest first: a corrected item before the first.
+    answer = {
+        "results": [
+            {"id": "corrected", "title": LOOKUP.format("May 2099")},
+            {"id": "first", "title": LOOKUP.format("May 2099")},
+            {"id": "odd", "title": LOOKUP.format("Sept 2099")},
+        ]
+    }
+    _serve(
+        monkeypatch,
+        **{
+            _editions.PORTAL_SEARCH: answer,
+            f"{_editions.PORTAL_ITEMS}/corrected/data": _lookup_file("E09000023"),
+        },
+    )
+
+    found = _newer("ons-postcode-lookup")
+
+    assert found is not None
+    assert found.url == "https://www.arcgis.com/home/item.html?id=corrected"
+
+
 def test_an_older_postcode_lookup_is_not_newer(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -257,6 +336,33 @@ def test_newer_fuel_poverty_data_is_found(monkeypatch: pytest.MonkeyPatch) -> No
         url="https://www.gov.uk/government/x",
         change="`RELEASE_PAGE` in fuel_poverty/api.py",
     )
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        pytest.param(
+            _files(
+                ("Connectivity metrics 2025", CONNECTIVITY_2025_URL),
+                ("Connectivity metrics: data dictionary", "https://assets/dict.ods"),
+            ),
+            id="a data dictionary beside it",
+        ),
+        pytest.param(
+            _files(
+                ("Connectivity metrics 2025", CONNECTIVITY_2025_URL),
+                ("Connectivity metrics 2025", "https://assets/metrics_2025.csv"),
+            ),
+            id="the same title as CSV",
+        ),
+    ],
+)
+def test_another_file_of_the_same_connectivity_edition_is_not_newer(
+    monkeypatch: pytest.MonkeyPatch, files: dict[str, Any]
+) -> None:
+    _serve(monkeypatch, **{CONNECTIVITY: files})
+
+    assert _newer("dft-connectivity-2025") is None
 
 
 @pytest.mark.parametrize(
@@ -306,6 +412,22 @@ def test_a_revised_file_7_of_the_english_index_is_found(
         url=revised,
         change="`ENGLAND_IMD_2025_URL` in imd/api.py",
     )
+
+
+def test_file_7_in_another_format_is_not_a_revision(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _serve(
+        monkeypatch,
+        **{
+            ENGLISH_INDEX_2025: _files(
+                ("File 7: All ranks, scores, deciles", "https://assets/File_7.xlsx"),
+                ("File 7: All ranks, scores, deciles", ENGLAND_IMD_2025_URL),
+            )
+        },
+    )
+
+    assert _newer("iod-2025") is None
 
 
 def test_a_newer_english_index_is_found(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -366,6 +488,35 @@ def test_a_newer_index_named_on_its_publishers_page_is_found(
 
 
 @pytest.mark.parametrize(
+    ("dataset", "page", "mention"),
+    [
+        (
+            "wimd-2025",
+            _editions.WALES_INDEX_PAGE,
+            "<p>Welsh Index of Multiple Deprivation 2099 will be published in "
+            "the autumn.</p>",
+        ),
+        (
+            "simd-2020",
+            _editions.SCOTLAND_INDEX_SEARCH,
+            "<a>Scottish Index of Multiple Deprivation 2099: development update</a>",
+        ),
+        (
+            "nimdm-2017",
+            _editions.NORTHERN_IRELAND_INDEX_PAGE,
+            "<a>Northern Ireland Multiple Deprivation Measure 2099: Consultation</a>",
+        ),
+    ],
+)
+def test_a_later_year_only_mentioned_on_a_page_is_not_newer(
+    monkeypatch: pytest.MonkeyPatch, dataset: str, page: str, mention: str
+) -> None:
+    _serve(monkeypatch, **{page: f"{CURRENT[page]}{mention}"})
+
+    assert _newer(dataset) is None
+
+
+@pytest.mark.parametrize(
     ("dataset", "page"),
     [
         ("wimd-2025", _editions.WALES_INDEX_PAGE),
@@ -390,9 +541,13 @@ def test_a_watch_that_fails_leaves_the_others_reported(
     _serve(
         monkeypatch,
         **{
-            CONNECTIVITY: requests.ConnectionError("gov.uk is down"),
+            CONNECTIVITY: requests.ConnectionError(
+                "HTTPSConnectionPool(host='www.gov.uk', port=443): Max retries "
+                "exceeded (Caused by NewConnectionError('<urllib3.connection."
+                "HTTPSConnection object at 0x7f3a2c1d>: Failed to resolve'))"
+            ),
             _editions.NORTHERN_IRELAND_INDEX_PAGE: (
-                "<p>Northern Ireland Multiple Deprivation Measure 2099</p>"
+                "<a>Northern Ireland Multiple Deprivation Measure 2099</a>"
             ),
         },
     )
@@ -400,7 +555,9 @@ def test_a_watch_that_fails_leaves_the_others_reported(
     newer, unchecked = newer_editions()
 
     assert [edition.dataset for edition in newer] == ["nimdm-2017"]
-    assert unchecked == {"dft-connectivity-2025": "ConnectionError: gov.uk is down"}
+    assert unchecked == {
+        "dft-connectivity-2025": "ConnectionError: the publisher could not be reached"
+    }
 
 
 def test_the_report_lists_newer_editions_and_what_was_not_checked() -> None:
