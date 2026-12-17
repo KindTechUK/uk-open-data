@@ -917,6 +917,23 @@ def test_a_code_is_offered_only_when_it_adds_every_council_named(nomis):
     ) in result.warnings
 
 
+def test_a_council_with_no_need_figure_is_not_advised_as_if_it_had_one(nomis):
+    # The figures list no York, so naming it as advised would stop the run.
+    need = (*NEED, ("E06000065", "North Yorkshire", 900))
+    with mock.patch(f"{__name__}.NEED", need):
+        result = _run(
+            _counts(North_Yorkshire=30), options={"catchment": "North Yorkshire"}
+        )
+
+    assert any(
+        warning.startswith("North Yorkshire is read as the council.")
+        and warning.endswith(
+            "To include them, name them too. The figures here do not cover York."
+        )
+        for warning in result.warnings
+    )
+
+
 def test_a_ceremonial_county_served_cites_the_act(nomis):
     # Cheshire's ceremonial county and police force area are its four councils,
     # of which the need figures list Halton and Warrington.

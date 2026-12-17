@@ -367,7 +367,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     places = None if placed is None else placed.codes
     wanted = options.get("catchment")
     catchment = _catchment(wanted, residents, places, weights, min_share)
-    note_wider_areas(trail, wanted)
+    note_wider_areas(trail, wanted, residents.names)
     if places is not None:
         weights = _keep_catchment(places, weights, catchment)
     groups = _count_groups(labels, weights, characteristic, by_hand, threshold)

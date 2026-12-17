@@ -28,7 +28,6 @@ import requests
 
 from uk_open_data import _caches
 from uk_open_data._nations import nations_label
-from uk_open_data.analyses._answers import names
 from uk_open_data.analyses._deprivation import (
     COVERAGE,
     INDICES,
@@ -38,7 +37,6 @@ from uk_open_data.analyses._deprivation import (
     todays_council,
 )
 from uk_open_data.analyses._steps import (
-    AlsoNamed,
     WiderArea,
     also_named,
     kinds_holding,
@@ -628,20 +626,11 @@ def _describe_council_named(text: str, code: str) -> dict[str, Any]:
     answer = _describe_authorities(_by_authority_code(code), "name")
     also = also_named(text) if "place" in answer else None
     if also is not None:
-        answer.setdefault("warnings", []).append(f"{also.said} {_ask_for(also)}")
+        ask = f"Ask for {also.them} by name to describe {also.them} too."
+        answer.setdefault("warnings", []).append(
+            f"{also.said} {also.advice(ask, _held(also.added))}"
+        )
     return answer
-
-
-def _ask_for(also: AlsoNamed) -> str:
-    """Say how to describe the councils a larger area adds, of those held."""
-    held = _held(also.added)
-    if not held:
-        return f"The figures here do not cover {also.them}."
-    ask = f"Ask for {also.them} by name to describe {also.them} too."
-    missing = [name for code, name in also.added.items() if code not in held]
-    if not missing:
-        return ask
-    return f"{ask} The figures here do not cover {names(missing, 'or', len(missing))}."
 
 
 def _describe_council_code(code: str) -> dict[str, Any]:

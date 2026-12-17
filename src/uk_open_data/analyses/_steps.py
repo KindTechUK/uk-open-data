@@ -244,6 +244,21 @@ class AlsoNamed(NamedTuple):
         """How to say the councils added: "it" for one, else "them"."""
         return "it" if len(self.added) == 1 else "them"
 
+    def advice(self, how: str, held: Collection[str]) -> str:
+        """Say how to add the councils, and which of them the figures lack.
+
+        Args:
+            how: A sentence that says how to add them.
+            held: The codes of the councils the figures hold.
+        """
+        missing = [name for code, name in self.added.items() if code not in held]
+        if not missing:
+            return how
+        if len(missing) == len(self.added):
+            return f"The figures here do not cover {self.them}."
+        lacking = names(missing, "or", len(missing))
+        return f"{how} The figures here do not cover {lacking}."
+
 
 # The kinds of wider area, as an answer says each, in the order they are named.
 WIDER_KINDS = {
@@ -255,7 +270,7 @@ WIDER_KINDS = {
 }
 
 
-def note_wider_areas(trail: Trail, wanted: Any) -> None:
+def note_wider_areas(trail: Trail, wanted: Any, held: Collection[str]) -> None:
     """Cite what lists a wider area's councils, and warn of a name read one way.
 
     The sources are ONS's lookups, and the Lieutenancies Act 1997 for a
@@ -265,12 +280,13 @@ def note_wider_areas(trail: Trail, wanted: Any) -> None:
     Args:
         trail: Where the sources and warnings are recorded.
         wanted: The 'catchment' option, once the area served is worked out.
+        held: The codes of the councils the figures hold.
     """
     entries = [wanted] if isinstance(wanted, str) else wanted or []
     given = {code for entry in entries for code in codes_named(entry)}
     kinds: set[str] = set()
     for entry in entries:
-        note = how_read(entry, given)
+        note = how_read(entry, given, held)
         if note and note not in trail.warnings:
             trail.warnings.append(note)
         area = wider_area(entry)
@@ -286,7 +302,7 @@ def note_wider_areas(trail: Trail, wanted: Any) -> None:
         trail.cite(LIEUTENANCIES_ACT, used_for)
 
 
-def how_read(place: str, given: Collection[str] = ()) -> str:
+def how_read(place: str, given: Collection[str], held: Collection[str]) -> str:
     """Say how a place a person names was read, when it could be read otherwise.
 
     A name of several areas of different sizes stands for them all, as Kent's
@@ -298,6 +314,7 @@ def how_read(place: str, given: Collection[str] = ()) -> str:
     Args:
         place: The name or code a person gave.
         given: The codes of every council the person named.
+        held: The codes of the councils the figures hold.
 
     Returns:
         The sentences to show, or empty when the name is read only one way.
@@ -306,7 +323,8 @@ def how_read(place: str, given: Collection[str] = ()) -> str:
     if also is not None:
         them = also.them
         code = "give the area's code or " if also.has_code else ""
-        return f"{also.said} To include {them}, {code}name {them} too."
+        how = f"To include {them}, {code}name {them} too."
+        return f"{also.said} {also.advice(how, held)}"
     area = wider_area(place)
     if area is None or not (smaller := parts_note(area)):
         return ""
