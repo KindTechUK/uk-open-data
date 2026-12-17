@@ -855,7 +855,10 @@ ceremonial county. Areas of the same name are one, so "Kent" adds Medway, which 
 police force covers, but "Kent County Council" is the county's districts alone.
 An area's ONS code is that one area, so E10000016 is Kent the county too.
 A council's own name is matched first, so "North Yorkshire" is the council, not
-the police force area that adds York. A wider area none of whose local authorities the figures
+the police force area that adds York. When a name could be read another way, a
+warning says how it was read: that "Kent" is all three of its areas, of which the
+county holds 12 councils, or that "Dorset" is the council, though Dorset's police
+force area also holds Bournemouth, Christchurch and Poole. A wider area none of whose local authorities the figures
 list is an input problem that says why, as for a council. When you leave it out, the analysis
 works the area out as the first analysis does: each local authority that holds
 at least 5% of the people located (`catchment_min_share`). When none does,
