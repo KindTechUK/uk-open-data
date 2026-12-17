@@ -184,7 +184,8 @@ class WiderArea:
     """An area of several local authorities, which a person may name.
 
     Attributes:
-        name: The area's name, as ONS gives it.
+        name: The area's name, as ONS gives it, or as the Lieutenancies Act
+            1997 names a ceremonial county.
         kinds: What it is, such as ``"county"`` and ``"police_force_area"``
             for Kent, in the order of :data:`WIDER_KINDS`, which says each.
         councils: Its local authorities, code to name, in name order.

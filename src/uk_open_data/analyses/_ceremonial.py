@@ -10,13 +10,16 @@ from __future__ import annotations
 
 from functools import cache
 
-from uk_open_data.areas import local_authorities, local_authority_lookup
+from uk_open_data.areas import current_code, local_authorities, local_authority_lookup
 
 # Each county's local authorities, by today's ONS codes, in the Act's words. A
 # county's code, which starts E10, stands for its districts. First the counties
 # of the Act's table, in its order, then the Local Government Act 1972's, then
 # Greater London and the City of London. Stockton-on-Tees is in two, because the
-# Act splits it at the River Tees.
+# Act splits it at the River Tees. A county that shares a council's name, such as
+# Dorset, is never named, because the council's name wins, and "Greater London"
+# is London's 33 councils, the City's too. They are here so the table can be
+# checked to hold every English council.
 CEREMONIAL_COUNTIES: dict[str, tuple[str, ...]] = {
     # Bedford, Central Bedfordshire and Luton.
     "Bedfordshire": ("E06000055", "E06000056", "E06000032"),
@@ -187,14 +190,22 @@ CEREMONIAL_COUNTIES: dict[str, tuple[str, ...]] = {
 
 @cache
 def ceremonial_councils() -> dict[str, dict[str, str]]:
-    """Each ceremonial county's local authorities, code to name."""
+    """Each ceremonial county's local authorities, code to name.
+
+    An older code stands for today's council. One that ONS no longer lists is
+    left out, so a change to councils fails the table's test, not every
+    wider area.
+    """
     names = local_authorities()
     districts: dict[str, list[str]] = {}
     for part in local_authority_lookup("county"):
         districts.setdefault(part.area_code, []).append(part.lad_code)
     return {
         county: {
-            code: names[code] for area in areas for code in districts.get(area, [area])
+            today: names[today]
+            for area in areas
+            for code in districts.get(area, [area])
+            if (today := current_code(code)) in names
         }
         for county, areas in CEREMONIAL_COUNTIES.items()
     }

@@ -173,6 +173,9 @@ def _ceremonial_counties() -> list[str]:
         msg = f"The Act's table of counties has changed: {named}."
         raise AssertionError(msg)
     valid = root.findtext(".//{http://purl.org/dc/terms/}valid", "")
+    if not valid:
+        msg = "legislation.gov.uk no longer says when the Act was last amended."
+        raise AssertionError(msg)
     amended = date.fromisoformat(valid)
     if LIEUTENANCIES_ACT.edition != f"As amended to {amended.day} {amended:%B %Y}":
         msg = f"The Act was amended on {valid}: check the ceremonial counties."
