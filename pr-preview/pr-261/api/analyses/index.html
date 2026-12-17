@@ -3346,14 +3346,15 @@ little" are Disabled, and "Not at all" and "No" are Not disabled.</p>
 <li><strong>"Limited" matches as the census uses it</strong>, as in "Limited a lot", "Not limited" or "Not limited by my condition". "Limited English" or "Limited mobility" matches nothing.</li>
 <li><strong>A "no" just before that word</strong> makes the label Not disabled, as in "Not disabled", "No known disability", "I haven't got a disability", "Disability: Not disabled" or "Ddim yn anabl". Only small words such as "have a" may stand between them. A label with other words between, such as "Not registered disabled", "No support needs but disabled" or "No physical disability", matches nothing, because it does not say clearly whether the person is disabled.</li>
 <li><strong>A label that ends in "No"</strong> is Not disabled too, as in "Disability: No", and so is one that names disability and ends in a Welsh "no", as in "Anabl: Nac oes". So is one that holds the census's "Not at all", as in "Not at all limited". One that holds both "Yes" and "No", such as "Yes/No", matches nothing.</li>
+<li><strong>A label that rules out every condition</strong> is Not disabled, as in the census's "No long term physical or mental health conditions", "No long-term condition" or "None of the above". One that rules out one kind only, such as "No mental health condition" or "No known physical disability", matches nothing. Nor does a "no" to something else, such as "No reply" or "No support needs".</li>
 <li><strong>A condition named on its own</strong> matches nothing, such as "Deaf" or "Mental health condition", because the census counts people whose condition does not limit them as not disabled. Set where such labels belong with <code>groups</code>, as for single letters such as "Y" and "N", and for Welsh answers such as "Oes" and "Nac oes".</li>
 </ul>
-<p>People whose labels match nothing are left out of both shares. When most of
-them belong to one group, that group's share comes out too low. Codes that
-list kinds of disability, such as HESA's, show how: a code for a physical
-impairment matches Disabled, but codes for a learning difference, a long-term
-illness or a mental health condition match nothing. If your records use such
-codes, set the ones that match nothing in <code>groups</code>.</p>
+<p>People whose labels match nothing are left out of both shares. When a group is
+more common among them than among the people matched, its share comes out too
+low. Codes that list kinds of disability, such as HESA's, show how: a code for
+a physical impairment matches Disabled, but codes for a learning difference, a
+long-term illness or a mental health condition match nothing. If your records
+use such codes, set the ones that match nothing in <code>groups</code>.</p>
 <p>A plain "Yes" is read as an answer to "Are you disabled?". If your form asked
 whether people have "a disability or a long-term health condition", a yes also
 takes in people the census counts as not disabled, so set where your answers
