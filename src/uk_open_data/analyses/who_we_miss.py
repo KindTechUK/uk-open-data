@@ -14,7 +14,6 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import date
 from functools import lru_cache
-from itertools import dropwhile
 from pathlib import Path
 from typing import Any
 
@@ -127,6 +126,12 @@ NOT_KNOWN = frozenset(
         "recorded",
     }
 )
+# More of them for disability only, as in "Disability not known" or "Unsure
+# whether disabled", which would otherwise be read as Disabled.
+DISABILITY_NOT_KNOWN = NOT_KNOWN | _words(
+    "known know sure unsure disclose disclosed rather answer answered "
+    "response applicable given provided asked information data"
+)
 # Words that say a person is disabled, in English and Welsh. "Limited" is the
 # census's word, as in "Day-to-day activities limited a lot", and counts only
 # as the census uses it (see _disability_wording). A label that names a condition
@@ -143,10 +148,10 @@ NEGATIONS = _words(
     "no non not without never don doesn isn aren wasn haven hasn didn dim ddim heb nid"
 )
 # The words that may stand between a negation and the word it turns round, as
-# in "I do not consider myself to have a disability" or "I don't have a
-# disability or impairment". Any other word between them, as in "Not
-# registered disabled", leaves the label unclear.
-BETWEEN = DISABLED_WORDS | _words(
+# in "I do not consider myself to have a disability". Another word for
+# disability may too, as in "I don't have a disability or impairment". Any other
+# word between them, as in "Not registered disabled", leaves the label unclear.
+BETWEEN = _words(
     "t a an any have has had got be been am is are to as consider considered "
     "myself themselves yourself longer or and yn n yw wyf"
 )
@@ -174,11 +179,14 @@ NO_CONDITION = re.compile(
 
 @dataclass(frozen=True)
 class _Group:
-    """One census group, and the words that mark it in a charity's own labels."""
+    """One census group, and the words that mark it in a charity's own labels.
+
+    The disability groups have no words: _match_disability reads their labels.
+    """
 
     key: str
     census_prefix: str
-    words: frozenset[str]
+    words: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -191,8 +199,6 @@ class _Characteristic:
     dimension: str
     groups: tuple[_Group, ...]
     caveat: str
-    # More words that mark a label as "not known" for this characteristic only.
-    not_known: frozenset[str] = frozenset()
     # What a person must confirm about this characteristic in particular.
     checks: tuple[Check, ...] = ()
 
@@ -244,10 +250,8 @@ DISABILITY = _Characteristic(
     dataset=CENSUS_DISABILITY,
     dimension="c2021_disability_5",
     groups=(
-        _Group("Disabled", "Disabled under the Equality Act", DISABLED_WORDS | {"yes"}),
-        # _says_not_disabled reads these labels: a "no" alone may be a no to
-        # something else, as in "No reply" or "No support needs".
-        _Group("Not disabled", "Not disabled under the Equality Act", frozenset()),
+        _Group("Disabled", "Disabled under the Equality Act"),
+        _Group("Not disabled", "Not disabled under the Equality Act"),
     ),
     # The caveat and the check avoid the labels charities' forms use, such as
     # "A little" or "Mental health condition": the connector withholds a
@@ -257,12 +261,6 @@ DISABILITY = _Characteristic(
         "defines it, when a condition that lasts a year or more limits what "
         "they can do day to day. People with a condition that does not limit "
         "them are counted as not disabled."
-    ),
-    # As in "Not known", "Unsure", "Do not wish to disclose", "No answer" or
-    # "No data", which would otherwise be read as an answer.
-    not_known=_words(
-        "known know sure unsure disclose disclosed rather answer answered "
-        "response applicable given provided asked information data"
     ),
     checks=(
         Check(
@@ -870,16 +868,10 @@ def _match(label: str, characteristic: _Characteristic) -> str | None:
     """
     found = re.findall(r"[a-z]+", label)
     if characteristic is DISABILITY:
-        found = _disability_wording(found)
+        return _match_disability(found)
     words = frozenset(found)
-    if not words or words & (NOT_KNOWN | characteristic.not_known):
+    if not words or words & NOT_KNOWN:
         return None
-    if characteristic is DISABILITY:
-        not_disabled = _says_not_disabled(found)
-        if not_disabled is None:
-            return None
-        if not_disabled:
-            return "Not disabled"
     named = [group.key for group in characteristic.groups if words & group.words]
     if len(named) == 1:
         return named[0]
@@ -910,36 +902,43 @@ def _disability_wording(found: list[str]) -> list[str]:
     ]
 
 
-def _says_not_disabled(found: list[str]) -> bool | None:
-    """Whether a label says a person is not disabled, or None when it is unclear.
+def _match_disability(found: list[str]) -> str | None:
+    """Match the words of a label to a disability group, or None when unclear.
 
     A negation turns a word for disability round when only words in
     :data:`BETWEEN` stand between them. A negation further back, a label that
     says both yes and no, or a "no" to something else leaves it unclear.
     """
+    found = _disability_wording(found)
+    words = frozenset(found)
+    if words & DISABILITY_NOT_KNOWN:
+        return None
     text = f" {' '.join(found)} "
     if any(no in text for no in (*ENDS_NO, *WELSH_NO)) and SAYS_YES.search(text):
         return None
-    names_disability = not DISABLED_WORDS.isdisjoint(found)
     if (
         text.endswith(ENDS_NO)
         or NOT_AT_ALL in text
         or NO_CONDITION.fullmatch(text)
-        or (names_disability and text.endswith(WELSH_NO))
+        or (words & DISABLED_WORDS and text.endswith(WELSH_NO))
     ):
-        return True
-    turned = False
-    for at, word in enumerate(found):
-        if word not in DISABLED_WORDS:
-            continue
-        rest = list(dropwhile(BETWEEN.__contains__, reversed(found[:at])))
-        if rest and rest[0] in NEGATIONS:
-            turned = True
-        elif not NEGATIONS.isdisjoint(rest):
-            return None
-    if not turned and not {"no", "none"}.isdisjoint(found):
+        return "Not disabled"
+    # Whether a negation has been read, whether it was the last word read that
+    # is not a small one, and whether it turned a word for disability round.
+    negated = just_before = turned = False
+    for word in found:
+        if word in DISABLED_WORDS:
+            if negated and not just_before:
+                return None
+            turned = negated
+        elif word not in BETWEEN:
+            just_before = word in NEGATIONS
+            negated = negated or just_before
+    if turned:
+        return "Not disabled"
+    if words & {"no", "none"}:
         return None
-    return turned
+    return "Disabled" if words & (DISABLED_WORDS | {"yes"}) else None
 
 
 @dataclass(frozen=True)
