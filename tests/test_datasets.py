@@ -215,6 +215,7 @@ def test_every_dataset_an_analysis_uses_can_be_kept() -> None:
         "postcodes-io",
         "ons-code-history",
         "ons-local-authority-lookups",
+        "lieutenancies-act-1997",
     }
 
 

@@ -34,6 +34,7 @@ from uk_open_data.analyses.sources import (
     DWP_CHILDREN_LOW_INCOME,
     IOD_2019,
     IOD_2025,
+    LIEUTENANCIES_ACT,
     LOCAL_AUTHORITY_CENTRES,
     MHCLG_HOMELESSNESS,
     NEIGHBOURHOOD_CENTRES,
@@ -424,6 +425,14 @@ DATASETS = (
         f"{_TODAYS_COUNCILS}, with their counties, community safety "
         "partnerships, police force areas, combined authorities and regions",
         ENGLAND_AND_WALES,
+        _EVERY_ANALYSIS,
+    ),
+    # Comes with the package, so there is nothing to fetch.
+    Dataset(
+        LIEUTENANCIES_ACT,
+        "government-and-parliament",
+        f"{_TODAYS_COUNCILS}, by ceremonial county",
+        ("E",),
         _EVERY_ANALYSIS,
     ),
     # A live service, so there is nothing to keep.

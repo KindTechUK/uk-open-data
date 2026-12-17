@@ -126,6 +126,8 @@ def test_london_as_a_whole_asks_which_of_its_councils(name: str) -> None:
 
 
 def test_a_county_asks_which_of_its_districts() -> None:
+    # The county's districts, and South Gloucestershire, which its ceremonial
+    # county also holds.
     answer = describe_place("Gloucestershire")
 
     assert answer["status"] == "choose"
@@ -134,6 +136,7 @@ def test_a_county_asks_which_of_its_districts() -> None:
         "Cotswold",
         "Forest of Dean",
         "Gloucester",
+        "South Gloucestershire",
         "Stroud",
         "Tewkesbury",
     ]
@@ -154,15 +157,13 @@ def test_a_county_lists_only_the_districts_the_index_holds() -> None:
 
 
 def test_a_name_only_part_of_a_councils_asks_which_is_meant() -> None:
-    """No council is called Berkshire, so West Berkshire is offered, not described.
-
-    Berkshire is a ceremonial county of six councils, which ONS does not list.
-    """
-    answer = describe_place("Berkshire")
+    """Tyneside names no council or area, so those it is part of are offered."""
+    answer = describe_place("Tyneside")
 
     assert answer["status"] == "choose"
     assert answer["matches"] == [
-        {"kind": "local_authority", "code": "E06000037", "name": "West Berkshire"}
+        {"kind": "local_authority", "code": "E08000022", "name": "North Tyneside"},
+        {"kind": "local_authority", "code": "E08000023", "name": "South Tyneside"},
     ]
     assert answer["message"] == (
         "That is part of the name of each local authority listed, so it may "
@@ -179,7 +180,7 @@ def test_a_name_only_part_of_a_councils_asks_which_is_meant() -> None:
         (
             "Merseyside",
             ["Knowsley", "Liverpool", "Sefton", "St. Helens", "Wirral"],
-            "a police force area, which holds 5",
+            "a police force area and a ceremonial county, which together hold 5",
         ),
         (
             "Liverpool City Region",
@@ -187,7 +188,8 @@ def test_a_name_only_part_of_a_councils_asks_which_is_meant() -> None:
             "a combined authority, which holds 6",
         ),
         (
-            # The county's districts, and Medway, which its police force covers.
+            # The county's districts, and Medway, which its police force and its
+            # ceremonial county cover.
             "Kent",
             [
                 "Ashford",
@@ -204,7 +206,8 @@ def test_a_name_only_part_of_a_councils_asks_which_is_meant() -> None:
                 "Tonbridge and Malling",
                 "Tunbridge Wells",
             ],
-            "a county and a police force area, which together hold 13",
+            "a county, a police force area and a ceremonial county, which "
+            "together hold 13",
         ),
         (
             # The region, which holds the combined authority of that name.
@@ -239,6 +242,18 @@ def test_a_wider_area_asks_which_of_its_councils(
         "time. Ask which one is meant, then call again with its code."
     )
     assert "figures" not in answer
+
+
+def test_an_area_of_four_kinds_names_each() -> None:
+    answer = describe_place("West Midlands")
+
+    assert answer["status"] == "choose"
+    assert answer["message"] == (
+        "That is the name of a region, a police force area, a combined authority "
+        "and a ceremonial county, which together hold 30 local authorities. This "
+        "describes one at a time. The figures here cover only those listed. Ask "
+        "which one is meant, then call again with its code."
+    )
 
 
 def test_a_county_council_is_its_districts_without_the_police_force_area() -> None:
@@ -306,6 +321,48 @@ def test_a_wider_area_code_asks_which_of_its_councils(
     assert answer["message"] == (
         f"That is the code of {kind} local authorities. This describes one at a "
         "time. Ask which one is meant, then call again with its code."
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "councils", "holds"),
+    [
+        (
+            "Berkshire",
+            [
+                "Bracknell Forest",
+                "Reading",
+                "Slough",
+                "West Berkshire",
+                "Windsor and Maidenhead",
+                "Wokingham",
+            ],
+            "holds 6",
+        ),
+        (
+            "Tyne and Wear",
+            [
+                "Gateshead",
+                "Newcastle upon Tyne",
+                "North Tyneside",
+                "South Tyneside",
+                "Sunderland",
+            ],
+            "holds 5",
+        ),
+    ],
+)
+def test_a_ceremonial_county_asks_which_of_its_councils(
+    name: str, councils: list[str], holds: str
+) -> None:
+    answer = describe_place(name)
+
+    assert answer["status"] == "choose"
+    assert [match["name"] for match in answer["matches"]] == councils
+    assert answer["message"] == (
+        f"That is the name of a ceremonial county, which {holds} "
+        "local authorities. This describes one at a time. Ask which one is "
+        "meant, then call again with its code."
     )
 
 

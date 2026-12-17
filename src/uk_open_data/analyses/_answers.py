@@ -155,9 +155,15 @@ def column(table: Table, name: str) -> list[Any]:
     return [row[name] for row in table.rows]
 
 
-def names(items: Sequence[str], last: str = "and") -> str:
-    """Join names as a person would say them, counting any beyond the first few."""
-    shown = list(items[:NAMED])
+def names(items: Sequence[str], last: str = "and", most: int = NAMED) -> str:
+    """Join names as a person would say them, counting any beyond the first few.
+
+    Args:
+        items: The names.
+        last: The word before the last name: "and", or "or".
+        most: How many to name before counting the rest.
+    """
+    shown = list(items[:most])
     more = len(items) - len(shown)
     if more:
         return f"{', '.join(shown)} {last} {more} more"

@@ -19,6 +19,7 @@ import narwhals as nw
 
 from uk_open_data._nations import NATIONS, nations_label
 from uk_open_data.analyses._answers import sentence_case
+from uk_open_data.analyses._ceremonial import ceremonial_councils
 from uk_open_data.analyses._inputs import is_blank, tidy_postcode, to_count
 from uk_open_data.analyses._labels import LABELS, said
 from uk_open_data.analyses._model import (
@@ -31,12 +32,14 @@ from uk_open_data.analyses._model import (
 )
 from uk_open_data.analyses._privacy import DEFAULT_SUPPRESS_BELOW, LeftOut, is_small
 from uk_open_data.analyses.sources import (
+    LIEUTENANCIES_ACT,
     ONS_CODE_HISTORY,
     ONS_LOCAL_AUTHORITY_LOOKUPS,
     POSTCODES_IO,
     installed_postcode_lookup,
 )
 from uk_open_data.areas import (
+    AREA_KINDS,
     CODES_YEAR,
     code_changes,
     current_code,
@@ -201,22 +204,32 @@ WIDER_KINDS = {
     "county": "a county",
     "police_force_area": "a police force area",
     "combined_authority": "a combined authority",
+    "ceremonial_county": "a ceremonial county",
 }
 
 
 def note_wider_areas(trail: Trail, wanted: Any) -> None:
-    """Cite the lookup that lists a wider area's councils, if one was named.
+    """Cite what lists a wider area's councils, if one was named.
+
+    That is ONS's lookups, and the Lieutenancies Act 1997 for a ceremonial
+    county, such as Berkshire.
 
     Args:
-        trail: Where the source is recorded.
+        trail: Where the sources are recorded.
         wanted: The 'catchment' option, once the area served is worked out.
     """
     entries = [wanted] if isinstance(wanted, str) else wanted or []
-    if any(wider_area(entry) for entry in entries):
-        trail.cite(
-            ONS_LOCAL_AUTHORITY_LOOKUPS,
-            "Finding the local authorities in a wider area named as the area served.",
-        )
+    kinds = {
+        kind
+        for entry in entries
+        if (area := wider_area(entry)) is not None
+        for kind in area.kinds
+    }
+    used_for = "Finding the local authorities in a wider area named as the area served."
+    if kinds & set(AREA_KINDS):
+        trail.cite(ONS_LOCAL_AUTHORITY_LOOKUPS, used_for)
+    if "ceremonial_county" in kinds:
+        trail.cite(LIEUTENANCIES_ACT, used_for)
 
 
 def codes_named(place: str) -> tuple[str, ...]:
@@ -249,30 +262,25 @@ def wider_area(place: str) -> WiderArea | None:
 def wider_areas() -> dict[str, WiderArea]:
     """Areas of several local authorities, by the words that name them.
 
-    England's regions, the counties, the police force areas and the combined
-    authorities. Areas named alike are one, with the councils of each, so Kent
-    is the county's districts and Medway, which its police force covers, and
-    the North East is the region, which holds the combined authority. A name
-    that is a council's stays that council's, so North Yorkshire is the
-    council, not the police force area that adds York. An area's ONS code is
-    that one area, so E10000016 is Kent the county, without Medway.
+    England's regions, the counties, the police force areas, the combined
+    authorities and the ceremonial counties. Areas named alike are one, with the
+    councils of each, so Kent is the county's districts and Medway, which its
+    police force covers, Devon adds Plymouth and Torbay, which its ceremonial
+    county holds, and the North East is the region, which holds the combined
+    authority. A name that is a council's stays that council's, so North
+    Yorkshire is the council, not the police force area that adds York. An
+    area's ONS code is that one area, so E10000016 is Kent the county, without
+    Medway.
     """
-    areas: dict[tuple[str, str], tuple[str, dict[str, str]]] = {}
-    for kind in WIDER_KINDS:
-        for part in local_authority_lookup(kind):
-            area = areas.setdefault((kind, part.area_code), (part.area_name, {}))
-            area[1][part.lad_code] = part.lad_name
     named = _councils_by_key()
     by_code: dict[str, WiderArea] = {}
     # Each area's name as first found, and its councils by kind of area.
     merged: dict[str, tuple[str, dict[str, dict[str, str]]]] = {}
-    for (kind, code), (area, councils) in areas.items():
-        # An area of one council is that council, as the City of London is.
-        if len(councils) == 1:
-            continue
-        in_order = _in_name_order(councils)
-        county = in_order if kind == "county" else {}
-        by_code[name_key(code)] = WiderArea(area, (kind,), in_order, county)
+    for kind, code, area, councils in _areas_of_several():
+        if code:
+            in_order = _in_name_order(councils)
+            county = in_order if kind == "county" else {}
+            by_code[name_key(code)] = WiderArea(area, (kind,), in_order, county)
         key = name_key(area)
         if key in named:
             continue
@@ -291,6 +299,27 @@ def wider_areas() -> dict[str, WiderArea]:
         if name_key(name) in wider:
             wider[name_key(also)] = replace(wider[name_key(name)], name=also)
     return wider | by_code
+
+
+def _areas_of_several() -> list[tuple[str, str, str, dict[str, str]]]:
+    """Each area of several councils: its kind, code, name and councils.
+
+    A ceremonial county has no ONS code, so its code is empty. An area of one
+    council is that council, as the City of London is, so it is left out.
+    """
+    looked_up: dict[tuple[str, str], tuple[str, dict[str, str]]] = {}
+    for kind in [kind for kind in WIDER_KINDS if kind in AREA_KINDS]:
+        for part in local_authority_lookup(kind):
+            area = looked_up.setdefault((kind, part.area_code), (part.area_name, {}))
+            area[1][part.lad_code] = part.lad_name
+    areas = [
+        (kind, code, name, councils)
+        for (kind, code), (name, councils) in looked_up.items()
+    ] + [
+        ("ceremonial_county", "", county, councils)
+        for county, councils in ceremonial_councils().items()
+    ]
+    return [area for area in areas if len(area[3]) > 1]
 
 
 def _in_name_order(*parts: Mapping[str, str]) -> dict[str, str]:

@@ -890,6 +890,17 @@ def test_a_wider_area_served_is_its_local_authorities(nomis, area):
     )
 
 
+def test_a_ceremonial_county_served_cites_the_act(nomis):
+    # Cheshire's ceremonial county and police force area are its four councils,
+    # of which the need figures list Halton and Warrington.
+    result = _run(_counts(Halton=30, Lewisham=10), options={"catchment": "Cheshire"})
+
+    rows = result.table("by_local_authority").rows
+    assert sorted(row["geography_code"] for row in rows) == ["E06000006", "E06000007"]
+    cited = {source.id for source in result.sources}
+    assert {"lieutenancies-act-1997", "ons-local-authority-lookups"} <= cited
+
+
 def test_catchment_can_be_a_country(nomis):
     wales = _run(_counts(Cardiff=10), options={"catchment": "Wales"})
     assert _names(wales.table("by_local_authority")) == ["Cardiff"]

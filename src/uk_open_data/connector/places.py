@@ -163,8 +163,8 @@ def describe_place(place: str) -> dict[str, Any]:
     Returns:
         A dict of plain JSON types. ``status`` is one of ``found``, ``choose``
         (several places match, an area with several councils is named, such
-        as London, Kent or Merseyside, or a name is only part of a council's,
-        such as Berkshire; ``matches`` lists them), ``not_found``,
+        as London, Kent or Berkshire, or a name is only part of a council's,
+        such as Tyneside; ``matches`` lists them), ``not_found``,
         ``not_covered`` (outside England and Wales), ``not_accepted`` (a full
         postcode or a street address, which is never looked up or repeated) or
         ``unavailable`` (a data source could not be reached, turned the request
@@ -245,7 +245,7 @@ def _describe(text: str) -> dict[str, Any]:
     in_full = _named_in_full(codes, text)
     if in_full:
         return _describe_authorities(in_full, "name")
-    # Only part of a council's name, so it may mean a wider area, as Berkshire.
+    # Only part of a council's name, so it may mean a wider area, as Tyneside.
     if codes:
         return _choose_from(
             codes, PART_OF_A_NAME + _cut_short(len(codes)) + _wider_named(text)
@@ -272,7 +272,8 @@ def _choose_in_area(area: WiderArea, given: str) -> dict[str, Any]:
     }
     if not held:
         return _not_found()
-    kinds = names([WIDER_KINDS[kind] for kind in area.kinds])
+    # Every kind is named, as the West Midlands' four are.
+    kinds = names([WIDER_KINDS[kind] for kind in area.kinds], most=len(WIDER_KINDS))
     holds = "together hold" if len(area.kinds) > 1 else "holds"
     some = " The figures here cover only those listed." if held != area.councils else ""
     return _choose(
