@@ -387,11 +387,12 @@ print(result.code)
 # uk-open-data 0.2.0. This runs it again with
 # the same settings. No row or heading of your table is written
 # here: put the name of your own column beside each role.
-import pandas as pd
+import csv
 
 from uk_open_data.analyses import run_analysis
 
-data = pd.read_csv("your-table.csv")
+with open("your-table.csv", newline="", encoding="utf-8-sig") as file:
+    data = list(csv.DictReader(file))
 result = run_analysis(
     "reach-deprivation",
     data,
@@ -847,13 +848,18 @@ every built-in need at once, with everything else the analyses use, and
 
 The area you serve should hold the places you do not reach yet as well. Name it with `catchment`: a
 list of local authorities, or a country. An entry can also be a wider area: a
-region, a county, a police force area or a combined authority, such as
-"Kent", "Merseyside" or "Greater Manchester". It stands for those of its local
-authorities the figures list, and the result names them and cites ONS's
-lookups. Areas of the same name are one, so "Kent" adds Medway, which its
+region, a county, a police force area, a combined authority or a ceremonial
+county, such as "Kent", "Merseyside", "Greater Manchester" or "Berkshire". It
+stands for those of its local authorities the figures list, and the result
+names them and cites ONS's lookups, or the Lieutenancies Act 1997 for a
+ceremonial county. Areas of the same name are one, so "Kent" adds Medway, which its
 police force covers, but "Kent County Council" is the county's districts alone.
+An area's ONS code is that one area, so E10000016 is Kent the county too.
 A council's own name is matched first, so "North Yorkshire" is the council, not
-the police force area that adds York. A wider area none of whose local authorities the figures
+the police force area that adds York. When a name could be read another way, a
+warning says how it was read: that "Kent" is all three of its areas, of which the
+county holds 12 councils, or that "Dorset" is the council, though Dorset's police
+force area also holds Bournemouth, Christchurch and Poole. A wider area none of whose local authorities the figures
 list is an input problem that says why, as for a council. When you leave it out, the analysis
 works the area out as the first analysis does: each local authority that holds
 at least 5% of the people located (`catchment_min_share`). When none does,
@@ -1018,6 +1024,10 @@ little" are Disabled, and "Not at all" and "No" are Not disabled.
 - **A label that ends in "No"** is Not disabled too, as in "Disability: No", and so is one that names disability and ends in a Welsh "no", as in "Anabl: Nac oes". So is one that holds the census's "Not at all", as in "Not at all limited". One that holds both "Yes" and "No", such as "Yes/No", matches nothing.
 - **A label that rules out every condition** is Not disabled, as in the census's "No long term physical or mental health conditions", "No long-term condition" or "None of the above". One that rules out one kind only, such as "No mental health condition" or "No known physical disability", matches nothing. Nor does a "no" to something else, such as "No reply" or "No support needs".
 - **A condition named on its own** matches nothing, such as "Deaf" or "Mental health condition", because the census counts people whose condition does not limit them as not disabled. Set where such labels belong with `groups`, as for single letters such as "Y" and "N", and for Welsh answers such as "Oes" and "Nac oes".
+
+If you read your file with pandas, pass `keep_default_na=False` to `read_csv` or
+`read_excel`. Otherwise pandas reads the label "None" as an empty cell, and those
+people are left out. The command line keeps the label.
 
 People whose labels match nothing are left out of both shares. When a group is
 more common among them than among the people matched, its share comes out too

@@ -1503,11 +1503,12 @@ print(result.code)
 # uk-open-data 0.2.0. This runs it again with
 # the same settings. No row or heading of your table is written
 # here: put the name of your own column beside each role.
-import pandas as pd
+import csv
 
 from uk_open_data.analyses import run_analysis
 
-data = pd.read_csv("your-table.csv")
+with open("your-table.csv", newline="", encoding="utf-8-sig") as file:
+    data = list(csv.DictReader(file))
 result = run_analysis(
     "reach-deprivation",
     data,
@@ -1963,13 +1964,18 @@ every built-in need at once, with everything else the analyses use, and
 
 The area you serve should hold the places you do not reach yet as well. Name it with `catchment`: a
 list of local authorities, or a country. An entry can also be a wider area: a
-region, a county, a police force area or a combined authority, such as
-"Kent", "Merseyside" or "Greater Manchester". It stands for those of its local
-authorities the figures list, and the result names them and cites ONS's
-lookups. Areas of the same name are one, so "Kent" adds Medway, which its
+region, a county, a police force area, a combined authority or a ceremonial
+county, such as "Kent", "Merseyside", "Greater Manchester" or "Berkshire". It
+stands for those of its local authorities the figures list, and the result
+names them and cites ONS's lookups, or the Lieutenancies Act 1997 for a
+ceremonial county. Areas of the same name are one, so "Kent" adds Medway, which its
 police force covers, but "Kent County Council" is the county's districts alone.
+An area's ONS code is that one area, so E10000016 is Kent the county too.
 A council's own name is matched first, so "North Yorkshire" is the council, not
-the police force area that adds York. A wider area none of whose local authorities the figures
+the police force area that adds York. When a name could be read another way, a
+warning says how it was read: that "Kent" is all three of its areas, of which the
+county holds 12 councils, or that "Dorset" is the council, though Dorset's police
+force area also holds Bournemouth, Christchurch and Poole. A wider area none of whose local authorities the figures
 list is an input problem that says why, as for a council. When you leave it out, the analysis
 works the area out as the first analysis does: each local authority that holds
 at least 5% of the people located (`catchment_min_share`). When none does,
@@ -2134,6 +2140,10 @@ little" are Disabled, and "Not at all" and "No" are Not disabled.
 - **A label that ends in "No"** is Not disabled too, as in "Disability: No", and so is one that names disability and ends in a Welsh "no", as in "Anabl: Nac oes". So is one that holds the census's "Not at all", as in "Not at all limited". One that holds both "Yes" and "No", such as "Yes/No", matches nothing.
 - **A label that rules out every condition** is Not disabled, as in the census's "No long term physical or mental health conditions", "No long-term condition" or "None of the above". One that rules out one kind only, such as "No mental health condition" or "No known physical disability", matches nothing. Nor does a "no" to something else, such as "No reply" or "No support needs".
 - **A condition named on its own** matches nothing, such as "Deaf" or "Mental health condition", because the census counts people whose condition does not limit them as not disabled. Set where such labels belong with `groups`, as for single letters such as "Y" and "N", and for Welsh answers such as "Oes" and "Nac oes".
+
+If you read your file with pandas, pass `keep_default_na=False` to `read_csv` or
+`read_excel`. Otherwise pandas reads the label "None" as an empty cell, and those
+people are left out. The command line keeps the label.
 
 People whose labels match nothing are left out of both shares. When a group is
 more common among them than among the people matched, its share comes out too
@@ -3026,21 +3036,29 @@ of several councils in ONS's lookups gives `choose` too, listing its councils:
 a region, such as "South West", a county with two tiers of council, such as
 "Kent" or "Gloucestershire County Council", a police force area, such as
 "Merseyside" or "Sussex", or a combined authority, such as "Greater Manchester"
-or "Liverpool City Region". The message says which of these the area is.
-Areas of the same name are one: Kent is a county and a police force area, so it
-lists the county's districts and Medway, which its police force also covers,
-and the North East is a region and a combined authority, so it lists the
-region's 12 councils. So the West Midlands is the region's 30 councils, not
-the 7 of its combined authority and police force area, and the message says it
-is all three. A county council's name is the county alone: "Kent County
-Council" lists the county's 12 districts, without Medway.
-A council's own name wins: "North Yorkshire" is the council, not the police
-force area that adds York.
+or "Liverpool City Region". So does a ceremonial county, as the Lieutenancies
+Act 1997 sets them out, such as "Berkshire" or "Tyne and Wear", which no ONS
+lookup lists. The message says which of these the area is.
+Areas of the same name are one. Kent is a county, a police force area and a
+ceremonial county, so it lists the county's districts and Medway, which the
+other two also cover. Devon lists Plymouth and Torbay too, which its ceremonial
+county holds. The North East is a region and a combined authority, so it lists
+the region's 12 councils. So the West Midlands is the region's 30 councils, not
+the 7 of its combined authority, police force area and ceremonial county, and
+the message says it is all four. A county council's name is the county alone:
+"Kent County Council" lists the county's 12 districts, without Medway. An
+area's ONS code is that one area: E10000016 is Kent the county, and E23000032
+is Kent's police force area, with Medway. A council's own name wins: "North
+Yorkshire" is the council, not the police force area or ceremonial county that
+adds York.
+When a name could be read another way, the answer says so. For "Kent" the
+message adds that the county holds 12 of the 13, with its code. For "Dorset" a
+warning says Dorset's police force area and ceremonial county also hold
+Bournemouth, Christchurch and Poole, and gives the police force area's code.
 
 A name that is only part of a council's name, such as "Newcastle" or
-"Berkshire", gives `choose` too, listing those councils, because it may mean a
-wider area: no council is called Berkshire, and West Berkshire is one of the
-six councils in that county. When more than ten councils match, the first ten
+"Tyneside", gives `choose` too, listing those councils, because it may mean a
+wider area. When more than ten councils match, the first ten
 are listed and the message says how many matched. When the name is also part
 of a wider area's name, as "Midlands" is of East Midlands and West Midlands,
 the message names those areas, so the person can ask for one, whether or not
@@ -4378,6 +4396,7 @@ Open Geography Portal.
 | [Northern Ireland Multiple Deprivation Measure 2017](https://admin.opendatani.gov.uk/dataset/e202fde9-7f0b-4d88-8711-e18a8817cff8/resource/60f31f62-53e7-424c-8fb5-d3b1c66ea277/download/nimdm2017-soa.csv) | `nimdm-2017` | Northern Ireland Statistics and Research Agency | [people](https://www.data.gov.uk/collections/people) | Super output areas (2001) | Northern Ireland | Open Government Licence v3.0 | Loader only | No |
 | [Code History Database, with local authority names and codes](https://geoportal.statistics.gov.uk/datasets/e0bc41722b1a4b76a6ecfff14f91cbb4) | `ons-code-history` | Office for National Statistics, Open Geography Portal | [government-and-parliament](https://www.data.gov.uk/collections/government-and-parliament) | Local authorities, by every year's codes | England, Wales, Scotland and Northern Ireland | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance`, `who-we-miss` | No |
 | [Local authority to county, community safety partnership, police force area, combined authority and region lookups, with 2021 Census residents](https://geoportal.statistics.gov.uk/) | `ons-local-authority-lookups` | Office for National Statistics, Open Geography Portal and Nomis | [government-and-parliament](https://www.data.gov.uk/collections/government-and-parliament) | Local authority districts (2025), with their counties, community safety partnerships, police force areas, combined authorities and regions | England and Wales | Open Government Licence v3.0 | `reach-deprivation`, `reach-connectivity`, `who-we-miss`, `need-reach`, `provision-gap`, `access-distance` | No |
+| [Lieutenancies Act 1997, Schedule 1: the counties of England](https://www.legislation.gov.uk/ukpga/1997/23/schedule/1) | `lieutenancies-act-1997` | The National Archives, legislation.gov.uk | [government-and-parliament](https://www.data.gov.uk/collections/government-and-parliament) | Local authority districts (2025), by ceremonial county | England | Open Government Licence v3.0 | `reach-deprivation`, `reach-connectivity`, `who-we-miss`, `need-reach`, `provision-gap`, `access-distance` | No |
 | [Explore education statistics API](https://api.education.gov.uk/statistics/docs/) | `dfe-education-statistics` | Department for Education | [people](https://www.data.gov.uk/collections/people) | Local authorities (upper tier), and others | England | Open Government Licence v3.0 | Loader only | No |
 <!-- datasets:end -->
 
