@@ -866,10 +866,12 @@ def test_catchment_can_name_local_authorities(nomis):
     assert "Adur, Greenwich, Lewisham" in check.question
 
 
-def test_a_wider_area_served_is_its_local_authorities(nomis):
+# Tees Valley by its name, and by its ONS code as a combined authority.
+@pytest.mark.parametrize("area", ["Tees Valley", "E47000006"])
+def test_a_wider_area_served_is_its_local_authorities(nomis, area):
     result = _run(
         _counts(Hartlepool=30, Darlington=20, Lewisham=10),
-        options={"catchment": "Tees Valley"},
+        options={"catchment": area},
     )
 
     # The combined authority's five councils, all in the need figures.

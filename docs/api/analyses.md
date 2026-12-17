@@ -852,6 +852,7 @@ region, a county, a police force area or a combined authority, such as
 authorities the figures list, and the result names them and cites ONS's
 lookups. Areas of the same name are one, so "Kent" adds Medway, which its
 police force covers, but "Kent County Council" is the county's districts alone.
+An area's ONS code is that one area, so E10000016 is Kent the county too.
 A council's own name is matched first, so "North Yorkshire" is the council, not
 the police force area that adds York. A wider area none of whose local authorities the figures
 list is an input problem that says why, as for a council. When you leave it out, the analysis

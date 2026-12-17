@@ -254,19 +254,27 @@ def wider_areas() -> dict[str, WiderArea]:
     is the county's districts and Medway, which its police force covers, and
     the North East is the region, which holds the combined authority. A name
     that is a council's stays that council's, so North Yorkshire is the
-    council, not the police force area that adds York.
+    council, not the police force area that adds York. An area's ONS code is
+    that one area, so E10000016 is Kent the county, without Medway.
     """
-    areas: dict[tuple[str, str], dict[str, str]] = {}
+    areas: dict[tuple[str, str], tuple[str, dict[str, str]]] = {}
     for kind in WIDER_KINDS:
         for part in local_authority_lookup(kind):
-            areas.setdefault((kind, part.area_name), {})[part.lad_code] = part.lad_name
+            area = areas.setdefault((kind, part.area_code), (part.area_name, {}))
+            area[1][part.lad_code] = part.lad_name
     named = _councils_by_key()
+    by_code: dict[str, WiderArea] = {}
     # Each area's name as first found, and its councils by kind of area.
     merged: dict[str, tuple[str, dict[str, dict[str, str]]]] = {}
-    for (kind, area), councils in areas.items():
-        key = name_key(area)
+    for (kind, code), (area, councils) in areas.items():
         # An area of one council is that council, as the City of London is.
-        if len(councils) == 1 or key in named:
+        if len(councils) == 1:
+            continue
+        in_order = _in_name_order(councils)
+        county = in_order if kind == "county" else {}
+        by_code[name_key(code)] = WiderArea(area, (kind,), in_order, county)
+        key = name_key(area)
+        if key in named:
             continue
         by_kind = merged.setdefault(key, (area, {}))[1]
         by_kind.setdefault(kind, {}).update(councils)
@@ -282,7 +290,7 @@ def wider_areas() -> dict[str, WiderArea]:
     for also, name in ALSO_CALLED.items():
         if name_key(name) in wider:
             wider[name_key(also)] = replace(wider[name_key(name)], name=also)
-    return wider
+    return wider | by_code
 
 
 def _in_name_order(*parts: Mapping[str, str]) -> dict[str, str]:

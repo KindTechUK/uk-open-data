@@ -267,6 +267,48 @@ def test_a_county_council_is_its_districts_without_the_police_force_area() -> No
     )
 
 
+_KENT_DISTRICTS = [
+    "Ashford",
+    "Canterbury",
+    "Dartford",
+    "Dover",
+    "Folkestone and Hythe",
+    "Gravesham",
+    "Maidstone",
+    "Sevenoaks",
+    "Swale",
+    "Thanet",
+    "Tonbridge and Malling",
+    "Tunbridge Wells",
+]
+
+
+@pytest.mark.parametrize(
+    ("code", "councils", "kind"),
+    [
+        # Kent the county: its districts, without Medway.
+        ("E10000016", _KENT_DISTRICTS, "a county, which holds 12"),
+        # Kent's police force area, which also covers Medway.
+        (
+            "E23000032",
+            [*_KENT_DISTRICTS[:7], "Medway", *_KENT_DISTRICTS[7:]],
+            "a police force area, which holds 13",
+        ),
+    ],
+)
+def test_a_wider_area_code_asks_which_of_its_councils(
+    code: str, councils: list[str], kind: str
+) -> None:
+    answer = describe_place(code)
+
+    assert answer["status"] == "choose"
+    assert [match["name"] for match in answer["matches"]] == councils
+    assert answer["message"] == (
+        f"That is the code of {kind} local authorities. This describes one at a "
+        "time. Ask which one is meant, then call again with its code."
+    )
+
+
 def test_a_name_in_wider_areas_names_them() -> None:
     answer = describe_place("Midlands")
 

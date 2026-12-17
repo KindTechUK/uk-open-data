@@ -126,7 +126,9 @@ and the North East is a region and a combined authority, so it lists the
 region's 12 councils. So the West Midlands is the region's 30 councils, not
 the 7 of its combined authority and police force area, and the message says it
 is all three. A county council's name is the county alone: "Kent County
-Council" lists the county's 12 districts, without Medway.
+Council" lists the county's 12 districts, without Medway. So is an area's ONS
+code, which names that one area: E10000016 is Kent the county, and E23000032
+is Kent's police force area, with Medway.
 A council's own name wins: "North Yorkshire" is the council, not the police
 force area that adds York.
 
