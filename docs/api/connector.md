@@ -134,6 +134,10 @@ area's ONS code is that one area: E10000016 is Kent the county, and E23000032
 is Kent's police force area, with Medway. A council's own name wins: "North
 Yorkshire" is the council, not the police force area or ceremonial county that
 adds York.
+When a name could be read another way, the answer says so. For "Kent" the
+message adds that the county holds 12 of the 13, with its code. For "Dorset" a
+warning says Dorset's police force area and ceremonial county also hold
+Bournemouth, Christchurch and Poole, and gives the police force area's code.
 
 A name that is only part of a council's name, such as "Newcastle" or
 "Tyneside", gives `choose` too, listing those councils, because it may mean a

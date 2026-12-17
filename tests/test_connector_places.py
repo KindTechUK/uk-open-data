@@ -195,25 +195,34 @@ _KENT = [
 _KENT_COUNTY = [name for name in _KENT if name != "Medway"]
 
 
+# What a name of several areas of different sizes adds, after how many they hold.
+_KENT_NOTE = (
+    " The county holds 12 of them (E10000016). To use the county alone, give its code."
+)
+
+
 @pytest.mark.parametrize(
-    ("place", "councils", "said"),
+    ("place", "councils", "said", "note"),
     [
         (
             "Merseyside",
             ["Knowsley", "Liverpool", "Sefton", "St. Helens", "Wirral"],
             "name of a police force area and a ceremonial county, which together "
             "hold 5",
+            "",
         ),
         (
             "Liverpool City Region",
             ["Halton", "Knowsley", "Liverpool", "Sefton", "St. Helens", "Wirral"],
             "name of a combined authority, which holds 6",
+            "",
         ),
         (
             "Kent",
             _KENT,
             "name of a county, a police force area and a ceremonial county, which "
             "together hold 13",
+            _KENT_NOTE,
         ),
         (
             # The region, which holds the combined authority of that name.
@@ -233,6 +242,8 @@ _KENT_COUNTY = [name for name in _KENT if name != "Medway"]
                 "Sunderland",
             ],
             "name of a region and a combined authority, which together hold 12",
+            " The combined authority holds 7 of them (E47000014). To use the "
+            "combined authority alone, give its code.",
         ),
         (
             # A ceremonial county, which no ONS lookup lists.
@@ -246,6 +257,7 @@ _KENT_COUNTY = [name for name in _KENT if name != "Medway"]
                 "Wokingham",
             ],
             "name of a ceremonial county, which holds 6",
+            "",
         ),
         (
             "Tyne and Wear",
@@ -257,25 +269,27 @@ _KENT_COUNTY = [name for name in _KENT if name != "Medway"]
                 "Sunderland",
             ],
             "name of a ceremonial county, which holds 5",
+            "",
         ),
         (
-            # An area's code is that one area: Kent's police force area.
+            # An area's code is that one area, so it says nothing of others.
             "E23000032",
             _KENT,
             "code of a police force area, which holds 13",
+            "",
         ),
     ],
 )
 def test_a_wider_area_asks_which_of_its_councils(
-    place: str, councils: list[str], said: str
+    place: str, councils: list[str], said: str, note: str
 ) -> None:
     answer = describe_place(place)
 
     assert answer["status"] == "choose"
     assert [match["name"] for match in answer["matches"]] == councils
     assert answer["message"] == (
-        f"That is the {said} local authorities. This describes one at a time. "
-        "Ask which one is meant, then call again with its code."
+        f"That is the {said} local authorities.{note} This describes one at a "
+        "time. Ask which one is meant, then call again with its code."
     )
     assert "figures" not in answer
 
@@ -286,10 +300,25 @@ def test_an_area_of_four_kinds_names_each() -> None:
     assert answer["status"] == "choose"
     assert answer["message"] == (
         "That is the name of a region, a police force area, a combined authority "
-        "and a ceremonial county, which together hold 30 local authorities. This "
-        "describes one at a time. The figures here cover only those listed. Ask "
-        "which one is meant, then call again with its code."
+        "and a ceremonial county, which together hold 30 local authorities. The "
+        "police force area, the combined authority and the ceremonial county hold "
+        "7 of them (E23000014, E47000007). To use the police force area or the "
+        "combined authority alone, give its code. This describes one at a time. "
+        "The figures here cover only those listed. Ask which one is meant, then "
+        "call again with its code."
     )
+
+
+def test_a_council_named_like_a_wider_area_says_what_else_it_holds() -> None:
+    answer = describe_place("Durham")
+
+    assert answer["status"] == "found"
+    assert answer["place"]["name"] == "County Durham"
+    assert (
+        "County Durham is read as the council. A police force area of that name "
+        "also holds Darlington (E23000008), and a ceremonial county Darlington, "
+        "Hartlepool and Stockton-on-Tees. Ask for them by name to describe them too."
+    ) in answer["warnings"]
 
 
 # Kent County Council serves the county's districts, not Medway, and the

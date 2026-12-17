@@ -890,6 +890,18 @@ def test_a_wider_area_served_is_its_local_authorities(nomis, area):
     )
 
 
+def test_a_name_of_several_areas_warns_how_it_was_read(nomis):
+    # The figures list Blackburn with Darwen and Blackpool, of Lancashire's 14.
+    result = _run(_counts(Blackpool=30), options={"catchment": "Lancashire"})
+
+    assert (
+        "Lancashire is read as every area of that name: a county, a police force "
+        "area, a combined authority and a ceremonial county, which together hold "
+        "14 local authorities. The county holds 12 of them (E10000017). To use the "
+        "county alone, give its code."
+    ) in result.warnings
+
+
 def test_a_ceremonial_county_served_cites_the_act(nomis):
     # Cheshire's ceremonial county and police force area are its four councils,
     # of which the need figures list Halton and Warrington.

@@ -27,7 +27,6 @@ import requests
 
 from uk_open_data import _caches
 from uk_open_data._nations import nations_label
-from uk_open_data.analyses._answers import names
 from uk_open_data.analyses._deprivation import (
     COVERAGE,
     INDICES,
@@ -37,9 +36,11 @@ from uk_open_data.analyses._deprivation import (
     todays_council,
 )
 from uk_open_data.analyses._steps import (
-    WIDER_KINDS,
     WiderArea,
+    also_named,
+    kinds_holding,
     name_key,
+    parts_note,
     place_key,
     places_by_key,
     wider_area,
@@ -229,7 +230,7 @@ def _describe(text: str) -> dict[str, Any]:
     if code is not None:
         if code[:1] not in INDICES:
             return _not_covered()
-        return _describe_authorities(_by_authority_code(code), "name")
+        return _describe_council_named(text, code)
     # An area of several councils, such as Kent, is answered with a choice of
     # them, not with a council whose name holds it, as South Gloucestershire's
     # holds "Gloucestershire".
@@ -266,16 +267,13 @@ def _choose_in_area(area: WiderArea) -> dict[str, Any]:
     }
     if not held:
         return _not_found()
-    # Every kind is named, as the West Midlands' four are.
-    kinds = names([WIDER_KINDS[kind] for kind in area.kinds], most=len(WIDER_KINDS))
-    holds = "together hold" if len(area.kinds) > 1 else "holds"
     given = "name" if area.code is None else "code"
     some = " The figures here cover only those listed." if held != area.councils else ""
     return _choose(
         held,
-        f"That is the {given} of {kinds}, which {holds} {len(area.councils)} local "
-        f"authorities. This describes one at a time.{some} Ask which one is "
-        "meant, then call again with its code.",
+        f"That is the {given} of {kinds_holding(area)}.{parts_note(area)} This "
+        f"describes one at a time.{some} Ask which one is meant, then call again "
+        "with its code.",
     )
 
 
@@ -611,6 +609,21 @@ def _neighbourhood_domain_table(row: dict[str, Any], index: Index) -> dict[str, 
         "rows": sorted(table_rows, key=lambda r: r["rank"]),
         "detail": False,
     }
+
+
+def _describe_council_named(text: str, code: str) -> dict[str, Any]:
+    """Describe the council a name finds, warning of a wider area named alike.
+
+    Dorset is the council, though Dorset's police force area holds Bournemouth,
+    Christchurch and Poole too.
+    """
+    answer = _describe_authorities(_by_authority_code(code), "name")
+    also = also_named(text) if "place" in answer else None
+    if also is not None:
+        answer.setdefault("warnings", []).append(
+            f"{also.said} Ask for {also.them} by name to describe {also.them} too."
+        )
+    return answer
 
 
 def _describe_council_code(code: str) -> dict[str, Any]:
