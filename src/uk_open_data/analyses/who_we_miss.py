@@ -14,7 +14,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import date
 from functools import lru_cache
-from itertools import pairwise
+from itertools import dropwhile, pairwise
 from pathlib import Path
 from typing import Any
 
@@ -121,11 +121,12 @@ NOT_KNOWN = frozenset(
         "recorded",
     }
 )
-# Words that say a person is disabled. "Limited" is the census's word, as in
-# "Day-to-day activities limited a lot". A label that names a condition without
-# saying it disables, such as "Deaf" or "Mental health condition", is not
-# matched: the census counts people whose condition does not limit them as not
-# disabled, and the charity says where such a label belongs in `groups`.
+# Words that say a person is disabled, in English and Welsh. "Limited" is the
+# census's word, as in "Day-to-day activities limited a lot", and counts only
+# as the census uses it (LIMITED_BEFORE). A label that names a condition
+# without saying it disables, such as "Deaf" or "Mental health condition", is
+# not matched: the census counts people whose condition does not limit them as
+# not disabled, and the charity says where such a label belongs in `groups`.
 DISABLED_WORDS = frozenset(
     {
         "disabled",
@@ -135,11 +136,63 @@ DISABLED_WORDS = frozenset(
         "impairment",
         "impairments",
         "impaired",
+        "anabl",
+        "anabledd",
+        "anableddau",
     }
 )
-# Words that turn a word for disability round when they come before it, as in
-# "Not disabled", "No disability" or "I don't have a disability".
-NEGATIONS = frozenset({"no", "non", "not", "without", "never", "don", "doesn", "isn"})
+# "Limited" says disabled when it ends a label or comes before one of these, as
+# in "Not limited" or "Limited a lot", but not as in "Limited English".
+LIMITED_BEFORE = frozenset({"a", "in"})
+# Words that turn a word for disability round, as in "Not disabled", "No
+# disability", "I don't have a disability" or "Ddim yn anabl".
+NEGATIONS = frozenset(
+    {
+        "no",
+        "non",
+        "not",
+        "without",
+        "never",
+        "don",
+        "doesn",
+        "isn",
+        "dim",
+        "ddim",
+        "heb",
+        "nid",
+    }
+)
+# The small words that may stand between a negation and the word it turns
+# round, as in "I do not consider myself to have a disability". Any other word
+# between them, as in "Not registered disabled", leaves the label unclear.
+BETWEEN = frozenset(
+    {
+        "t",
+        "a",
+        "an",
+        "any",
+        "have",
+        "has",
+        "had",
+        "be",
+        "been",
+        "am",
+        "is",
+        "are",
+        "to",
+        "as",
+        "consider",
+        "considered",
+        "myself",
+        "themselves",
+        "yourself",
+        "longer",
+        "yn",
+        "n",
+        "yw",
+        "wyf",
+    }
+)
 # "No known disability": the code HESA and UCAS use for a person not disabled.
 NO_KNOWN = ("no", "known")
 # The census's answer for a condition that does not limit day-to-day activities.
@@ -847,13 +900,17 @@ def _match(label: str, characteristic: _Characteristic) -> str | None:
     matched when it does not.
     """
     found = re.findall(r"[a-z]+", label)
+    if characteristic is DISABILITY:
+        found = _as_the_census_says_limited(found)
+        if NO_KNOWN in pairwise(found):
+            return "Not disabled"
     words = frozenset(found)
-    if characteristic is DISABILITY and NO_KNOWN in pairwise(found):
-        return "Not disabled"
     if not words or words & (NOT_KNOWN | characteristic.not_known):
         return None
-    if characteristic is DISABILITY and _says_not_disabled(found):
-        return "Not disabled"
+    if characteristic is DISABILITY:
+        said = _says_of_disability(found)
+        if said is not None:
+            return said or None
     named = [group.key for group in characteristic.groups if words & group.words]
     if len(named) == 1:
         return named[0]
@@ -864,21 +921,65 @@ def _match(label: str, characteristic: _Characteristic) -> str | None:
     return "Other" if "other" in words else None
 
 
-def _says_not_disabled(found: list[str]) -> bool:
-    """Whether a label says a person is not disabled, though it may name disability.
+def _as_the_census_says_limited(found: list[str]) -> list[str]:
+    """A label's words, without a "limited" that does not say disabled.
 
-    A word such as "not" before a word for disability does, as in "Not
-    disabled", "I don't have a disability" or "Not limited". So does a label
-    that ends in "no" or "none", as in "Disability: No", and "Not at all", the
-    census's answer for a condition that does not limit a person's day-to-day
-    activities. "Disabled without support" does not.
+    "Limited" says disabled when it ends the label or comes before a word in
+    :data:`LIMITED_BEFORE`, as in "Not limited" or "Limited a lot". In "Limited
+    English" or "Limited mobility" it does not, and is dropped.
     """
-    at = next((i for i, word in enumerate(found) if word in DISABLED_WORDS), None)
-    return (
-        (at is not None and not NEGATIONS.isdisjoint(found[:at]))
+    return [
+        word
+        for word, after in zip(found, [*found[1:], ""], strict=True)
+        if word != "limited" or not after or after in LIMITED_BEFORE
+    ]
+
+
+def _says_of_disability(found: list[str]) -> str | None:
+    """What a label says of disability before its group words are counted.
+
+    Returns:
+        "Not disabled" when it says so, "" when it is unclear and matches no
+        group, and None when its group words decide.
+
+    A label says "Not disabled" when a negation turns round its first word
+    for disability (see :func:`_turned_round`), when it ends in "no" or
+    "none", as in "Disability: No", or when it holds "Not at all", the
+    census's answer for a condition that does not limit a person's day-to-day
+    activities. It is unclear when it holds both "yes" and "no", as in
+    "Yes/No".
+    """
+    if {"yes", "no"} <= set(found):
+        return ""
+    turned = _turned_round(found)
+    if turned is None:
+        return ""
+    if (
+        turned
         or found[-1:] in (["no"], ["none"])
         or NOT_AT_ALL in zip(found, found[1:], found[2:], strict=False)
-    )
+    ):
+        return "Not disabled"
+    return None
+
+
+def _turned_round(found: list[str]) -> bool | None:
+    """Whether a negation turns round a label's first word for disability.
+
+    It does when only words in :data:`BETWEEN` stand between them, as in "I
+    don't have a disability". When other words stand between, as in "Not
+    registered disabled" or "No support needs but disabled", it is unclear
+    whether the person is disabled, and None is returned. "Disabled without
+    support" has no negation before its word for disability, and is not
+    turned round.
+    """
+    at = next((i for i, word in enumerate(found) if word in DISABLED_WORDS), None)
+    if at is None:
+        return False
+    rest = list(dropwhile(BETWEEN.__contains__, reversed(found[:at])))
+    if rest and rest[0] in NEGATIONS:
+        return True
+    return None if not NEGATIONS.isdisjoint(rest) else False
 
 
 @dataclass(frozen=True)
@@ -1418,8 +1519,10 @@ def _checks(
             ),
             why=(
                 "Labels were matched by their wording, which can be wrong for "
-                "codes and short forms. Compare the counts with your own, and "
-                f"set any label in {said('groups')}."
+                "codes and short forms. Labels that match no group are left "
+                "out of both shares, so if most of them belong to one group, "
+                "its share comes out too low. Compare the counts with your "
+                f"own, and set any label in {said('groups')}."
             ),
         ),
         *characteristic.checks,

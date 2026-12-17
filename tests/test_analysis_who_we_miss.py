@@ -855,6 +855,26 @@ def test_people_can_be_grouped_by_disability(nomis):
         ("Disability: No", "Not disabled"),
         ("Disability: Yes", "Disabled"),
         ("Disabled - no support needed", None),
+        ("I do not consider myself to have a disability", "Not disabled"),
+        ("No longer disabled", "Not disabled"),
+        # A negation further back than the words about disability leaves it
+        # unclear whether the person is disabled.
+        ("Not registered disabled", None),
+        ("Not registered as disabled", None),
+        ("No support needs but disabled", None),
+        ("No, but I have a disability", None),
+        ("Yes/No", None),
+        # "Limited" says disabled only as the census uses it.
+        ("Day-to-day activities limited a little", "Disabled"),
+        ("Limited English", None),
+        ("Limited mobility", None),
+        # Welsh.
+        ("Anabl", "Disabled"),
+        ("Anabledd dysgu", "Disabled"),
+        ("Ddim yn anabl", "Not disabled"),
+        ("Dim anabledd", "Not disabled"),
+        ("Heb anabledd", "Not disabled"),
+        ("Nid yw'n anabl", "Not disabled"),
         # A condition named without saying it disables is set in `groups`.
         ("Deaf", None),
         ("Colour blind", None),
@@ -878,6 +898,12 @@ def test_disability_labels_are_matched_by_their_wording(nomis, label, group):
     assert gained == {
         key: 1000 if key == group else 0 for key in ("Disabled", "Not disabled")
     }
+
+
+def test_the_labels_check_says_unmatched_people_can_skew_the_shares(nomis):
+    result = _run(DISABILITY_CLIENTS, options=BY_DISABILITY)
+    (check,) = [c for c in result.checks if c.id == "labels_matched"]
+    assert "left out of both shares" in check.why
 
 
 def test_grouping_by_disability_asks_what_a_yes_meant(nomis):
