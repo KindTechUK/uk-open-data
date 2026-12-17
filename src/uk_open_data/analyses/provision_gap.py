@@ -78,6 +78,7 @@ from uk_open_data.analyses._steps import (
     Trail,
     bad_counts,
     before_rounding,
+    note_wider_areas,
     percent,
     place_postcodes,
     plural,
@@ -180,7 +181,8 @@ INFO = AnalysisInfo(
             label=LABELS["catchment"],
             description=(
                 "The area you serve, with the places in it that you do not "
-                "reach yet: a list of local authority names or codes, or "
+                "reach yet: a list of local authority names or codes, or of wider "
+                "areas such as Kent, or "
                 "'England', 'Wales' or 'England and Wales'. Left empty, every "
                 "local authority the need figures cover is compared."
             ),
@@ -289,7 +291,9 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
             postcodes, amounts, use_postcode_table(options), trail
         )
     located = _keep_listed(volumes, need, trail, measure)
-    compared = choose_compared(options.get("catchment"), need, measure)
+    wanted = options.get("catchment")
+    compared = choose_compared(wanted, need, measure)
+    note_wider_areas(trail, wanted)
     words = measure.words
     rows = _rows(located, authorities, compared, words, trail)
     figures = _figures(supplied, sum(located.values()), rows, words, measure)
@@ -729,6 +733,7 @@ def _map_spec(words: NeedWords, rows: list[_Row]) -> MapSpec:
                     "nothing." + few_places(provided, len(PROVISION_BANDS) - 1)
                 ),
                 categories=PROVISION_BANDS,
+                about="you",
             ),
             MapLayer(
                 id="need",

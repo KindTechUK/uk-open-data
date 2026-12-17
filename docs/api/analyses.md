@@ -155,12 +155,19 @@ When a public data source the analysis needs cannot be reached, the
 `requests.RequestException` is let out. Its text holds the whole web address
 that was asked for, which can hold a postcode, so show a message of your own
 rather than the text. The command line names the site alone, and says
-whether the source could not be reached, answered with an error, or answered
-that it does not hold what was asked for, which asking again will not change.
-A source of need figures that answers that its page or file is not there, as
-when a publisher moves its tables, is different: asking again will not help,
-so the analysis raises an `AnalysisInputError` about `need` that says where
-the figures are published. An analysis needs no network when the public
+whether the source could not be reached, answered with an error, turned the
+request away, or answered that it does not hold what was asked for. Only the
+first two may change if you ask again.
+A Nomis table named in `need` that Nomis answers is not there, or whose
+filters it does not take, is different: it is the person's to change, so the
+analysis raises an `AnalysisInputError` about `need` that says what to check.
+A built-in need's source that refuses the request is let out like any other,
+since no option the person set would mend it, and so is a named table that
+Nomis turns away for another reason, such as refusing whoever asks. When a
+built-in need's figures come but cannot be read, as when a publisher changes a
+table's layout or Nomis no longer has a table, the analysis raises an
+`AnalysisInputError` about no option, which says where the figures are
+published. An analysis needs no network when the public
 figures it uses are kept on your machine:
 [`download_datasets()`](datasets.md#keeping-the-datasets-on-this-machine) keeps
 them all.
@@ -224,8 +231,10 @@ lowest band includes zero. Hover over an area in a browser to see its name and
 value. The colours adapt to a dark page.
 
 A picture shows one layer, and its title says what the colour shows: "People
-reached, by neighbourhood". The first layer of a map is drawn in blue and the
-second in orange, so two pictures of one result do not look like the same
+reached, by neighbourhood". A layer about the place, such as deprivation or
+need, is drawn in blue. A layer about your own work, such as people reached
+or provision, is drawn in orange. So a measure keeps its colour from one
+analysis to the next, and two pictures of one result do not look like the same
 measure. The shaded areas sit in a frame with a scale line. Up to twelve
 local authorities are named one by one; neighbourhoods are named by the local
 authority they are in. A name that would cover most of a small place is
@@ -274,7 +283,10 @@ svg = render_map(result, boundaries=boundaries)
 Portal. Only the public area codes of the area you serve, and of the local
 authorities near it, are sent. To draw without the network, pass `boundaries=`
 a GeoJSON FeatureCollection you already have; `load_map_boundaries(result)`
-fetches one you can save and reuse.
+fetches one you can save and reuse. An outline that does not come leaves a
+hole. When none comes because the portal refused every request, as it does
+when its outlines have moved, both let out the `requests.RequestException`,
+since asking again would be refused the same way.
 
 `load_map_boundaries` fetches the places around the map as well, and lists
 under `"focus"` the local authorities that hold a map's neighbourhoods. A map
@@ -541,7 +553,7 @@ against the share of residents of the area you serve.
 | --- | --- | --- |
 | `suppress_below` | `5` | Counts above zero and below this are hidden |
 | `postcode_lookup` | `"auto"` | `"offline"` uses the table on your machine and fails without one, `"online"` uses postcodes.io, `"auto"` uses the table when it is installed |
-| `catchment` | worked out | A local authority name or code, a list of them in one nation, or `"England"` or `"Wales"`. A council's code from any year finds it, as in [need against reach](#need-against-reach) |
+| `catchment` | worked out | A local authority name or code, a wider area such as Kent, a list of them in one nation, or `"England"` or `"Wales"`. A council's code from any year finds it, as in [need against reach](#need-against-reach) |
 | `catchment_min_share` | `0.05` | The share a local authority needs to join a worked-out area |
 
 ```python
@@ -620,7 +632,7 @@ against the share of residents of the area you serve.
 | `suppress_below` | `5` | Counts above zero and below this are hidden |
 | `postcode_lookup` | `"auto"` | As in reach against deprivation |
 | `mode` | `"public_transport"` | The way of travelling the neighbourhoods are ranked by |
-| `catchment` | worked out | A local authority name or code, or a list of them, in England and Wales, or `"England"`, `"Wales"` or `"England and Wales"` |
+| `catchment` | worked out | A local authority name or code, a wider area such as Kent, or a list of them, in England and Wales, or `"England"`, `"Wales"` or `"England and Wales"` |
 | `catchment_min_share` | `0.05` | The share a local authority needs to join a worked-out area |
 
 ```python
@@ -834,7 +846,15 @@ every built-in need at once, with everything else the analyses use, and
 `clear_caches()` forgets what every dataset fetched.
 
 The area you serve should hold the places you do not reach yet as well. Name it with `catchment`: a
-list of local authorities, or a country. When you leave it out, the analysis
+list of local authorities, or a country. An entry can also be a wider area: a
+region, a county, a police force area or a combined authority, such as
+"Kent", "Merseyside" or "Greater Manchester". It stands for those of its local
+authorities the figures list, and the result names them and cites ONS's
+lookups. Areas of the same name are one, so "Kent" adds Medway, which its
+police force covers, but "Kent County Council" is the county's districts alone.
+A council's own name is matched first, so "North Yorkshire" is the council, not
+the police force area that adds York. A wider area none of whose local authorities the figures
+list is an input problem that says why, as for a council. When you leave it out, the analysis
 works the area out as the first analysis does: each local authority that holds
 at least 5% of the people located (`catchment_min_share`). When none does,
 every local authority the need figures cover is compared.
@@ -915,7 +935,7 @@ that a run kept off the network stays off it.
 | `suppress_below` | `5` | Counts above zero and below this are hidden |
 | `postcode_lookup` | `"auto"` | As for the first analysis |
 | `need` | `"unemployed"` | The need to compare your reach with |
-| `catchment` | worked out | A local authority name or code, a list of them, or `"England"`, `"Wales"` or `"England and Wales"` |
+| `catchment` | worked out | A local authority name or code, a wider area such as Kent, a list of them, or `"England"`, `"Wales"` or `"England and Wales"` |
 | `catchment_min_share` | `0.05` | The share a local authority needs to join a worked-out area |
 | `top` | `10` | How many places to list, from 1 to 50 |
 
@@ -993,10 +1013,18 @@ long-term physical or mental health condition limits their day-to-day
 activities a little or a lot. Its answers match: "Yes, a lot" and "Yes, a
 little" are Disabled, and "Not at all" and "No" are Not disabled.
 
-- **Labels that say disabled, disability, impairment or limited** match, such as "Disabled", "Learning disability" or "Visually impaired".
-- **A "no" before that word** makes the label Not disabled, as in "Not disabled", "No known disability" or "I don't have a disability".
-- **A label that ends in "No"** is Not disabled too, as in "Disability: No".
-- **A condition named on its own** matches nothing, such as "Deaf" or "Mental health condition", because the census counts people whose condition does not limit them as not disabled. Set where such labels belong with `groups`, as for single letters such as "Y" and "N".
+- **Labels that say disabled, disability or impairment** match, such as "Disabled", "Learning disability" or "Visually impaired". So do the Welsh "anabl" and "anabledd".
+- **"Limited" matches as the census uses it**, as in "Limited a lot", "Not limited" or "Not limited by my condition". "Limited English" or "Limited mobility" matches nothing.
+- **A "no" just before that word** makes the label Not disabled, as in "Not disabled", "No known disability", "I haven't got a disability", "Disability: Not disabled" or "Ddim yn anabl". Only small words such as "have a" may stand between them. A label with other words between, such as "Not registered disabled", "No support needs but disabled" or "No physical disability", matches nothing, because it does not say clearly whether the person is disabled.
+- **A label that ends in "No"** is Not disabled too, as in "Disability: No", and so is one that names disability and ends in a Welsh "no", as in "Anabl: Nac oes". So is one that holds the census's "Not at all", as in "Not at all limited". One that holds both "Yes" and "No", such as "Yes/No", matches nothing.
+- **A condition named on its own** matches nothing, such as "Deaf" or "Mental health condition", because the census counts people whose condition does not limit them as not disabled. Set where such labels belong with `groups`, as for single letters such as "Y" and "N", and for Welsh answers such as "Oes" and "Nac oes".
+
+People whose labels match nothing are left out of both shares. When most of
+them belong to one group, that group's share comes out too low. Codes that
+list kinds of disability, such as HESA's, show how: a code for a physical
+impairment matches Disabled, but codes for a learning difference, a long-term
+illness or a mental health condition match nothing. If your records use such
+codes, set the ones that match nothing in `groups`.
 
 A plain "Yes" is read as an answer to "Are you disabled?". If your form asked
 whether people have "a disability or a long-term health condition", a yes also
@@ -1084,7 +1112,7 @@ group against the share of residents.
 | `postcode_lookup` | `"auto"` | As for the first analysis |
 | `characteristic` | `"ethnic_group"` | What the group column holds |
 | `groups` | none | Your label to census group, for labels the wording does not settle |
-| `catchment` | worked out from postcodes | A local authority name or code, a list of them, or `"England"`, `"Wales"` or `"England and Wales"`. Needed when there are no postcodes. A council's code or name from any year is taken as today's, as in [need against reach](#need-against-reach) |
+| `catchment` | worked out from postcodes | A local authority name or code, a wider area such as Kent, a list of them, or `"England"`, `"Wales"` or `"England and Wales"`. Needed when there are no postcodes. A council's code or name from any year is taken as today's, as in [need against reach](#need-against-reach) |
 | `catchment_min_share` | `0.05` | The share a local authority needs to join a worked-out area |
 | `under_represented_below` | `0.8` | A group is under-represented below this fraction of its share of residents |
 
@@ -1167,7 +1195,7 @@ on provision.
 | --- | --- | --- |
 | `postcode_lookup` | `"auto"` | As for the first analysis |
 | `need` | none, must be given | The people to set your provision against |
-| `catchment` | England and Wales | A local authority name or code, a list of them, or `"England"`, `"Wales"` or `"England and Wales"` |
+| `catchment` | England and Wales | A local authority name or code, a wider area such as Kent, a list of them, or `"England"`, `"Wales"` or `"England and Wales"` |
 | `top` | `10` | How many places to list, from 1 to 50 |
 
 ```python
@@ -1321,7 +1349,7 @@ two layers, `distance` and `need`.
 | --- | --- | --- |
 | `postcode_lookup` | `"auto"` | How site postcodes are placed. See the table above |
 | `need` | `"residents"` | The people to measure distance for |
-| `catchment` | England and Wales | A local authority name or code, a list of them, or `"England"`, `"Wales"` or `"England and Wales"`. A council's code or name from any year is taken as today's, as in [need against reach](#need-against-reach) |
+| `catchment` | England and Wales | A local authority name or code, a wider area such as Kent, a list of them, or `"England"`, `"Wales"` or `"England and Wales"`. A council's code or name from any year is taken as today's, as in [need against reach](#need-against-reach) |
 | `within_km` | `10` | How many kilometres from a site counts as within reach |
 | `top` | `10` | How many places to list, from 1 to 50 |
 

@@ -28,14 +28,18 @@ RETRY_STATUS = frozenset({429, 500, 502, 503, 504})
 # Answers that say what was asked for is not there, Not Found and Gone. Unlike
 # those above, they will be the same next time.
 GONE = frozenset({404, 410})
+# The answers that refuse a request (4xx) but say to come back: Request
+# Timeout, and Too Many Requests. Every other one will be the same next time.
+COME_BACK = frozenset({408, 429})
 TIMEOUT = 60
 HOME = "https://github.com/KindTechUK/uk-open-data"
 # Names the package and its version, so a source can tell who is asking.
 HEADERS = {"User-Agent": f"uk-open-data/{__version__} (+{HOME})"}
 # Failures that come and go: the connection could not be made, or dropped part
-# way through an answer. Those that would only happen again are listed apart.
+# way through an answer. A refused certificate or a failed proxy is not asked
+# again at once, and is listed apart: whether it lasts is for lasting() to say.
 _PASSING = (requests.ConnectionError, requests.exceptions.ChunkedEncodingError)
-_LASTING = (requests.exceptions.SSLError, requests.exceptions.ProxyError)
+_NOT_RETRIED = (requests.exceptions.SSLError, requests.exceptions.ProxyError)
 
 
 def get(
@@ -80,6 +84,20 @@ def gone(error: Exception) -> bool:
     return status(error) in GONE
 
 
+def lasting(error: Exception) -> bool:
+    """Whether asking again would fail the same way.
+
+    A source that refuses a request with a 4xx status, such as Forbidden or
+    Not Found, refuses it again next time, unless the status says to come
+    back. So does a connection whose certificate is refused. A proxy that
+    fails may only be down for a moment, so its failure does not last.
+    """
+    if isinstance(error, requests.exceptions.SSLError):
+        return True
+    answered = status(error)
+    return answered is not None and 400 <= answered < 500 and answered not in COME_BACK
+
+
 def status(error: Exception) -> int | None:
     """The status a source answered with, or ``None`` if it gave no answer."""
     return getattr(getattr(error, "response", None), "status_code", None)
@@ -97,7 +115,7 @@ def _ask(
         wait = WAIT_SECONDS * 2 ** (attempt - 1)
         try:
             response = send(url, headers=HEADERS, **options)
-        except _LASTING:
+        except _NOT_RETRIED:
             raise
         except _PASSING:
             if last:
