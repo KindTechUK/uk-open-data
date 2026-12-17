@@ -197,20 +197,28 @@ class WiderArea:
     Attributes:
         name: The area's name, as ONS gives it, or as the Lieutenancies Act
             1997 names a ceremonial county.
-        kinds: What it is, such as ``"county"`` and ``"police_force_area"``
-            for Kent, in the order of :data:`WIDER_KINDS`, which says each.
-        councils: Its local authorities, code to name, in name order.
-        code: The ONS code it was found by, such as E10000016 for Kent the
-            county; None when it was found by its name.
         parts: The areas it is made of, such as Kent's county, police force area
             and ceremonial county.
+        code: The ONS code it was found by, such as E10000016 for Kent the
+            county; None when it was found by its name.
     """
 
     name: str
-    kinds: tuple[str, ...]
-    councils: Mapping[str, str]
-    code: str | None
     parts: tuple[_Area, ...]
+    code: str | None = None
+
+    @property
+    def kinds(self) -> tuple[str, ...]:
+        """What it is, such as ``"county"`` and ``"police_force_area"`` for Kent.
+
+        In the order of :data:`WIDER_KINDS`, which says each.
+        """
+        return tuple(dict.fromkeys(part.kind for part in self.parts))
+
+    @property
+    def councils(self) -> dict[str, str]:
+        """Its local authorities, code to name, in name order."""
+        return _in_name_order(*(part.councils for part in self.parts))
 
 
 class AlsoNamed(NamedTuple):
@@ -260,24 +268,17 @@ def note_wider_areas(trail: Trail, wanted: Any) -> None:
     """
     entries = [wanted] if isinstance(wanted, str) else wanted or []
     given = {code for entry in entries for code in codes_named(entry)}
-    notes = {entry: how_read(entry, given) for entry in entries}
-    trail.warnings.extend(
-        note
-        for note in dict.fromkeys(notes.values())
-        if note and note not in trail.warnings
-    )
-    # A note may name areas its entry does not stand for, as Dorset's.
-    kinds = {
-        part.kind
-        for entry, note in notes.items()
-        for part in _areas_by_name().get(place_key(entry), [])
-        if note
-    } | {
-        kind
-        for entry in entries
-        if (area := wider_area(entry)) is not None
-        for kind in area.kinds
-    }
+    kinds: set[str] = set()
+    for entry in entries:
+        note = how_read(entry, given)
+        if note and note not in trail.warnings:
+            trail.warnings.append(note)
+        area = wider_area(entry)
+        if area is not None:
+            kinds.update(area.kinds)
+        elif note:
+            # A council's name, as Dorset: its note names the areas that share it.
+            kinds.update(part.kind for part in _areas_by_name()[place_key(entry)])
     used_for = "Finding the local authorities in a wider area named as the area served."
     if kinds & set(AREA_KINDS):
         trail.cite(ONS_LOCAL_AUTHORITY_LOOKUPS, used_for)
@@ -307,8 +308,7 @@ def how_read(place: str, given: Collection[str] = ()) -> str:
         code = "give the area's code or " if also.has_code else ""
         return f"{also.said} To include {them}, {code}name {them} too."
     area = wider_area(place)
-    smaller = "" if area is None else parts_note(area)
-    if area is None or not smaller:
+    if area is None or not (smaller := parts_note(area)):
         return ""
     return (
         f"{area.name} is read as every area of that name: {kinds_holding(area)}."
@@ -388,18 +388,17 @@ def also_named(place: str, given: Collection[str] = ()) -> AlsoNamed | None:
         before=" of that name also",
     )
     added = _in_name_order(*(area.councils for area in trimmed))
-    split = any(
+    read = f"{local_authorities()[council]} is read as the council. {held}."
+    if any(
         area.kind == "ceremonial_county" and SPLIT_COUNCIL in area.councils
         for area in trimmed
-    )
-    part = (
-        f" The ceremonial county holds only part of {added[SPLIT_COUNCIL]}, but "
-        "figures are for the whole council."
-        if split
-        else ""
-    )
+    ):
+        read += (
+            f" The ceremonial county holds only part of {added[SPLIT_COUNCIL]}, but "
+            "figures are for the whole council."
+        )
     return AlsoNamed(
-        f"{local_authorities()[council]} is read as the council. {held}.{part}",
+        read,
         added,
         any(area.code and area.councils.keys() == added.keys() for area in trimmed),
     )
@@ -478,14 +477,7 @@ def wider_area(place: str) -> WiderArea | None:
     if area is None or not _COUNTY_COUNCIL.search(place):
         return area
     county = tuple(part for part in area.parts if part.kind == "county")
-    if not county:
-        return area
-    return replace(
-        area,
-        kinds=("county",),
-        councils=_in_name_order(county[0].councils),
-        parts=county,
-    )
+    return replace(area, parts=county) if county else area
 
 
 @cache
@@ -504,30 +496,21 @@ def wider_areas() -> dict[str, WiderArea]:
     """
     by_name = _areas_by_name()
     by_code = {
-        name_key(area.code): WiderArea(
-            area.name, (area.kind,), _in_name_order(area.councils), area.code, (area,)
-        )
+        name_key(area.code): WiderArea(area.name, (area,), area.code)
         for areas in by_name.values()
         for area in areas
         if area.code
     }
     named = _councils_by_key()
-    wider = {key: _merged(areas) for key, areas in by_name.items() if key not in named}
+    wider = {
+        key: WiderArea(areas[0].name, tuple(areas))
+        for key, areas in by_name.items()
+        if key not in named
+    }
     for also, name in ALSO_CALLED.items():
         if name_key(name) in wider:
             wider[name_key(also)] = replace(wider[name_key(name)], name=also)
     return wider | by_code
-
-
-def _merged(areas: list[_Area]) -> WiderArea:
-    """One wider area of the areas that share a name, with the councils of each."""
-    return WiderArea(
-        areas[0].name,
-        tuple(dict.fromkeys(area.kind for area in areas)),
-        _in_name_order(*(area.councils for area in areas)),
-        None,
-        tuple(areas),
-    )
 
 
 @cache
@@ -535,7 +518,7 @@ def _areas_by_name() -> dict[str, list[_Area]]:
     """The areas of several councils, by the words that name them.
 
     A name a council has too is here, though :func:`wider_areas` leaves it out,
-    so :func:`how_read` can say what else the name holds.
+    so :func:`also_named` can say what else the name holds.
     """
     by_name: dict[str, list[_Area]] = {}
     for area in _areas_of_several():

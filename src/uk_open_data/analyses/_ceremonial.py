@@ -8,8 +8,6 @@ the Local Government Act 1972, such as Tyne and Wear.
 
 from __future__ import annotations
 
-from functools import cache
-
 from uk_open_data.areas import current_code, local_authorities, local_authority_lookup
 
 # Each county's local authorities, by today's ONS codes, in the Act's words. A
@@ -17,9 +15,9 @@ from uk_open_data.areas import current_code, local_authorities, local_authority_
 # of the Act's table, in its order, then the Local Government Act 1972's, then
 # Greater London and the City of London. Stockton-on-Tees is in two, because the
 # Act splits it at the River Tees. A county that shares a council's name, such as
-# Dorset, is never named, because the council's name wins, and "Greater London"
-# is London's 33 councils, the City's too. They are here so the table can be
-# checked to hold every English council.
+# Dorset, is named only in the warning that the name was read as the council's.
+# "Greater London" is never named, because that is London's 33 councils, the
+# City's too: it is here so the table can be checked to hold every English council.
 CEREMONIAL_COUNTIES: dict[str, tuple[str, ...]] = {
     # Bedford, Central Bedfordshire and Luton.
     "Bedfordshire": ("E06000055", "E06000056", "E06000032"),
@@ -159,7 +157,6 @@ CEREMONIAL_COUNTIES: dict[str, tuple[str, ...]] = {
 SPLIT_COUNCIL = "E06000004"
 
 
-@cache
 def ceremonial_councils() -> dict[str, dict[str, str]]:
     """Each ceremonial county's local authorities, code to name.
 

@@ -17,6 +17,7 @@ postcodes.io when not; the answer says which.
 
 import logging
 import re
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from datetime import date, timedelta
 from functools import lru_cache
@@ -257,16 +258,8 @@ def _describe(text: str) -> dict[str, Any]:
 
 
 def _choose_in_area(area: WiderArea) -> dict[str, Any]:
-    """Ask which of an area's councils is meant, of those the index holds.
-
-    A copy of the index kept on this machine may hold only some councils, and
-    one it does not hold would not be found when asked for by its code.
-    """
-    held = {
-        code: name
-        for code, name in area.councils.items()
-        if code in _authority_names(code[:1])
-    }
+    """Ask which of an area's councils is meant, of those the index holds."""
+    held = _held(area.councils)
     if not held:
         return _not_found()
     given = "name" if area.code is None else "code"
@@ -277,6 +270,19 @@ def _choose_in_area(area: WiderArea) -> dict[str, Any]:
         f"describes one at a time.{some} Ask which one is meant, then call again "
         "with its code.",
     )
+
+
+def _held(councils: Mapping[str, str]) -> dict[str, str]:
+    """Those of these councils, code to name, that their nation's index holds.
+
+    A copy of the index kept on this machine may hold only some councils, and
+    one it does not hold would not be found when asked for.
+    """
+    return {
+        code: name
+        for code, name in councils.items()
+        if code in _authority_names(code[:1])
+    }
 
 
 def _cut_short(matched: int) -> str:
@@ -627,19 +633,12 @@ def _describe_council_named(text: str, code: str) -> dict[str, Any]:
 
 
 def _ask_for(also: AlsoNamed) -> str:
-    """Say how to describe the councils a larger area adds, of those held.
-
-    A copy of the index kept on this machine may hold only some councils, and
-    one it does not hold would not be found when asked for by name.
-    """
-    missing = [
-        name
-        for code, name in also.added.items()
-        if code not in _authority_names(code[:1])
-    ]
-    if len(missing) == len(also.added):
+    """Say how to describe the councils a larger area adds, of those held."""
+    held = _held(also.added)
+    if not held:
         return f"The figures here do not cover {also.them}."
     ask = f"Ask for {also.them} by name to describe {also.them} too."
+    missing = [name for code, name in also.added.items() if code not in held]
     if not missing:
         return ask
     return f"{ask} The figures here do not cover {names(missing, 'or', len(missing))}."
