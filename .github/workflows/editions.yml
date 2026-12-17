@@ -1,10 +1,8 @@
 name: Pinned editions
 
-# Every Monday, after the sources check, ask each publisher whether it has a
-# newer edition of a dataset the package pins to one edition. What it finds is
-# kept in one issue: opened when something is newer or could not be checked,
-# updated when that changes, and closed when every pin is the newest again. A
-# newer edition is not a fault, so it never fails the run.
+# Every Monday, after the sources check, ask each publisher whether a dataset
+# the package pins to one edition has a newer one, and keep one issue up to
+# date. "Noticing newer editions" in DEVELOPERS.md says more.
 
 on:
   schedule:
@@ -22,6 +20,7 @@ jobs:
   check:
     name: Every pinned dataset is on its newest edition
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       issues: write
@@ -40,7 +39,7 @@ jobs:
 
       - name: Ask each publisher for its newest edition
         run: |
-          uv run --group dev python -m uk_open_data._editions > report.md
+          uv run --no-dev python -m uk_open_data._editions > report.md
           cat report.md
 
       # Only the weekly run keeps the issue: a run started by hand, to try a

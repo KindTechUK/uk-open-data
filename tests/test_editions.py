@@ -25,7 +25,8 @@ from uk_open_data.postcodes.offline import PUBLISHED_TABLE, SOURCE_NAME
 # The postcode lookup's title, with an edition in brackets before "Lookup".
 LOOKUP = SOURCE_NAME.replace(" Lookup in the UK", " ({}) Lookup in the UK")
 PINNED_LOOKUP = (PUBLISHED_TABLE or {})["edition"]
-FUEL_POVERTY = content_url(_editions.FUEL_POVERTY_COLLECTION)
+# The file of the edition _search("May 2099") lists.
+NEWER_LOOKUP_FILE = f"{_editions.PORTAL_ITEMS}/item-May-2099/data"
 ENGLISH_INDICES = content_url(_editions.ENGLISH_INDEX_COLLECTION)
 ENGLISH_INDEX_2025 = content_url(_editions.ENGLISH_INDEX_2025_PAGE)
 CONNECTIVITY = content_url(CONNECTIVITY_PAGE)
@@ -63,6 +64,13 @@ def _lookup_file(*council_codes: str, unplaced: str = "") -> bytes:
     return file.getvalue()
 
 
+def _found_on_govuk(*titles_and_paths: tuple[str, str]) -> dict[str, Any]:
+    """gov.uk's search, finding these pages."""
+    return {
+        "results": [{"title": title, "link": path} for title, path in titles_and_paths]
+    }
+
+
 def _documents(*titles_and_paths: tuple[str, str]) -> dict[str, Any]:
     """A gov.uk collection listing these documents."""
     return {
@@ -91,7 +99,7 @@ PINNED_FUEL_POVERTY = (
 )
 CURRENT: dict[str, Any] = {
     _editions.PORTAL_SEARCH: _search(PINNED_LOOKUP, "May 2020"),
-    FUEL_POVERTY: _documents(
+    _editions.GOVUK_SEARCH: _found_on_govuk(
         PINNED_FUEL_POVERTY,
         ("Sub-regional fuel poverty report 2026 (2024 data)", "/report"),
         ("Sub-regional fuel poverty data 2025 (2023 data)", "/older"),
@@ -125,15 +133,16 @@ CURRENT: dict[str, Any] = {
 }
 
 
-def _serve(monkeypatch: pytest.MonkeyPatch, **changed: Any) -> mock.MagicMock:
+def _serve(
+    monkeypatch: pytest.MonkeyPatch, changed: dict[str, Any] | None = None
+) -> mock.MagicMock:
     """Answer as the publishers do, with some answers changed by address.
 
     Args:
-        changed: Answers in place of the current ones, keyed by a name in
-            :data:`CURRENT`'s place: give them with ``_serve(mp, **{url: x})``.
-            A dict is JSON, a str is a page and bytes are a file.
+        changed: Answers in place of the current ones, by address. A dict is
+            JSON, a str is a page, bytes are a file and an exception is raised.
     """
-    answers = {**CURRENT, **changed}
+    answers = CURRENT | (changed or {})
 
     def get(url: str, **_: Any) -> mock.MagicMock:
         if url not in answers:
@@ -186,11 +195,9 @@ def test_a_newer_postcode_lookup_is_found_with_its_council_codes_checked(
 ) -> None:
     _serve(
         monkeypatch,
-        **{
+        {
             _editions.PORTAL_SEARCH: _search("May 2099", PINNED_LOOKUP),
-            f"{_editions.PORTAL_ITEMS}/item-May-2099/data": _lookup_file(
-                "E09000023", "W06000015", "S12000099"
-            ),
+            NEWER_LOOKUP_FILE: _lookup_file("E09000023", "W06000015", "S12000099"),
         },
     )
 
@@ -206,69 +213,41 @@ def test_a_newer_postcode_lookup_is_found_with_its_council_codes_checked(
     )
 
 
-def test_new_council_codes_in_a_newer_postcode_lookup_are_named(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize(
+    ("file", "note"),
+    [
+        pytest.param(
+            _lookup_file("E09000023", "E06000099", "W06000099"),
+            "New council codes: E06000099, W06000099. Councils were reorganised, "
+            "so moving to this edition also moves CODES_YEAR, the maps' outlines "
+            "and the workspace: a release of its own.",
+            id="new codes",
+        ),
+        pytest.param(
+            _lookup_file("E09000023", unplaced="E99999999"),
+            "",
+            id="a postcode with no neighbourhood",
+        ),
+        pytest.param(
+            requests.Timeout("the portal took too long"),
+            "Its council codes could not be checked (Timeout: the publisher "
+            "could not be reached), so check them before moving to it.",
+            id="its file cannot be read",
+        ),
+    ],
+)
+def test_a_newer_postcode_lookups_council_codes_are_noted(
+    monkeypatch: pytest.MonkeyPatch, file: bytes | Exception, note: str
 ) -> None:
     _serve(
         monkeypatch,
-        **{
-            _editions.PORTAL_SEARCH: _search("May 2099"),
-            f"{_editions.PORTAL_ITEMS}/item-May-2099/data": _lookup_file(
-                "E09000023", "E06000099", "W06000099"
-            ),
-        },
+        {_editions.PORTAL_SEARCH: _search("May 2099"), NEWER_LOOKUP_FILE: file},
     )
 
     found = _newer("ons-postcode-lookup")
 
     assert found is not None
-    assert found.note == (
-        "New council codes: E06000099, W06000099. Councils were reorganised, so "
-        "moving to this edition also moves CODES_YEAR, the maps' outlines and "
-        "the workspace: a release of its own."
-    )
-
-
-def test_a_postcode_with_no_neighbourhood_is_not_a_new_council(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _serve(
-        monkeypatch,
-        **{
-            _editions.PORTAL_SEARCH: _search("May 2099"),
-            f"{_editions.PORTAL_ITEMS}/item-May-2099/data": _lookup_file(
-                "E09000023", unplaced="E99999999"
-            ),
-        },
-    )
-
-    found = _newer("ons-postcode-lookup")
-
-    assert found is not None
-    assert found.note == ""
-
-
-def test_a_newer_postcode_lookup_is_reported_when_its_codes_cannot_be_read(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _serve(
-        monkeypatch,
-        **{
-            _editions.PORTAL_SEARCH: _search("May 2099"),
-            f"{_editions.PORTAL_ITEMS}/item-May-2099/data": requests.Timeout(
-                "the portal took too long"
-            ),
-        },
-    )
-
-    found = _newer("ons-postcode-lookup")
-
-    assert found is not None
-    assert found.found == "May 2099"
-    assert found.note == (
-        "Its council codes could not be checked (Timeout: the publisher could "
-        "not be reached), so check them before moving to it."
-    )
+    assert (found.found, found.note) == ("May 2099", note)
 
 
 def test_the_newest_item_of_an_edition_is_the_one_reported(
@@ -284,7 +263,7 @@ def test_the_newest_item_of_an_edition_is_the_one_reported(
     }
     _serve(
         monkeypatch,
-        **{
+        {
             _editions.PORTAL_SEARCH: answer,
             f"{_editions.PORTAL_ITEMS}/corrected/data": _lookup_file("E09000023"),
         },
@@ -299,7 +278,7 @@ def test_the_newest_item_of_an_edition_is_the_one_reported(
 def test_an_older_postcode_lookup_is_not_newer(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _serve(monkeypatch, **{_editions.PORTAL_SEARCH: _search("February 2020")})
+    _serve(monkeypatch, {_editions.PORTAL_SEARCH: _search("February 2020")})
 
     assert _newer("ons-postcode-lookup") is None
 
@@ -317,7 +296,7 @@ def test_an_older_postcode_lookup_is_not_newer(
 def test_a_postcode_lookup_not_found_by_its_title_may_have_been_renamed(
     monkeypatch: pytest.MonkeyPatch, answer: dict[str, Any]
 ) -> None:
-    _serve(monkeypatch, **{_editions.PORTAL_SEARCH: answer})
+    _serve(monkeypatch, {_editions.PORTAL_SEARCH: answer})
 
     assert "may have renamed the lookup" in _unchecked("ons-postcode-lookup")
 
@@ -325,9 +304,16 @@ def test_a_postcode_lookup_not_found_by_its_title_may_have_been_renamed(
 # --- gov.uk ----------------------------------------------------------------
 
 
-def test_newer_fuel_poverty_data_is_found(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_newer_fuel_poverty_data_is_found_by_searching_gov_uk(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # DESNZ's collection does not always list its latest release, so gov.uk's
+    # search is asked instead: here the collection would not list it at all.
     newer = ("Sub-regional fuel poverty data 2099 (2097 data)", "/government/x")
-    _serve(monkeypatch, **{FUEL_POVERTY: _documents(newer, PINNED_FUEL_POVERTY)})
+    _serve(
+        monkeypatch,
+        {_editions.GOVUK_SEARCH: _found_on_govuk(newer, PINNED_FUEL_POVERTY)},
+    )
 
     assert _newer("desnz-fuel-poverty") == Newer(
         dataset="desnz-fuel-poverty",
@@ -360,7 +346,7 @@ def test_newer_fuel_poverty_data_is_found(monkeypatch: pytest.MonkeyPatch) -> No
 def test_another_file_of_the_same_connectivity_edition_is_not_newer(
     monkeypatch: pytest.MonkeyPatch, files: dict[str, Any]
 ) -> None:
-    _serve(monkeypatch, **{CONNECTIVITY: files})
+    _serve(monkeypatch, {CONNECTIVITY: files})
 
     assert _newer("dft-connectivity-2025") is None
 
@@ -384,7 +370,7 @@ def test_another_file_of_the_same_connectivity_edition_is_not_newer(
 def test_a_new_connectivity_file_is_found(
     monkeypatch: pytest.MonkeyPatch, files: dict[str, Any]
 ) -> None:
-    _serve(monkeypatch, **{CONNECTIVITY: files})
+    _serve(monkeypatch, {CONNECTIVITY: files})
 
     found = _newer("dft-connectivity-2025")
 
@@ -402,7 +388,7 @@ def test_a_revised_file_7_of_the_english_index_is_found(
     revised = "https://assets/File_7_IoD2025_v2.csv"
     _serve(
         monkeypatch,
-        **{ENGLISH_INDEX_2025: _files(("File 7: All ranks, revised", revised))},
+        {ENGLISH_INDEX_2025: _files(("File 7: All ranks, revised", revised))},
     )
 
     assert _newer("iod-2025") == Newer(
@@ -419,7 +405,7 @@ def test_file_7_in_another_format_is_not_a_revision(
 ) -> None:
     _serve(
         monkeypatch,
-        **{
+        {
             ENGLISH_INDEX_2025: _files(
                 ("File 7: All ranks, scores, deciles", "https://assets/File_7.xlsx"),
                 ("File 7: All ranks, scores, deciles", ENGLAND_IMD_2025_URL),
@@ -433,7 +419,7 @@ def test_file_7_in_another_format_is_not_a_revision(
 def test_a_newer_english_index_is_found(monkeypatch: pytest.MonkeyPatch) -> None:
     _serve(
         monkeypatch,
-        **{
+        {
             ENGLISH_INDICES: _documents(
                 ("English indices of deprivation 2099", "/statistics/iod-2099"),
                 ("English indices of deprivation 2025", "/statistics/iod-2025"),
@@ -453,33 +439,39 @@ def test_a_newer_english_index_is_found(monkeypatch: pytest.MonkeyPatch) -> None
 # --- indices published every few years -------------------------------------
 
 
+# The page each index's publisher names its editions on.
+INDEX_PAGES = {
+    "wimd-2025": _editions.WALES_INDEX_PAGE,
+    "simd-2020": _editions.SCOTLAND_INDEX_SEARCH,
+    "nimdm-2017": _editions.NORTHERN_IRELAND_INDEX_PAGE,
+}
+
+
 @pytest.mark.parametrize(
-    ("dataset", "page", "newer", "found"),
+    ("dataset", "newer", "found"),
     [
         (
             "wimd-2025",
-            _editions.WALES_INDEX_PAGE,
             "Welsh Index of Multiple Deprivation 2099",
             "Welsh Index of Multiple Deprivation 2099",
         ),
         (
             "simd-2020",
-            _editions.SCOTLAND_INDEX_SEARCH,
             "scottish index of multiple deprivation 2099",
             "Scottish Index of Multiple Deprivation 2099",
         ),
         (
             "nimdm-2017",
-            _editions.NORTHERN_IRELAND_INDEX_PAGE,
             "Northern Ireland Multiple Deprivation Measure 2099",
             "Northern Ireland Multiple Deprivation Measure 2099",
         ),
     ],
 )
 def test_a_newer_index_named_on_its_publishers_page_is_found(
-    monkeypatch: pytest.MonkeyPatch, dataset: str, page: str, newer: str, found: str
+    monkeypatch: pytest.MonkeyPatch, dataset: str, newer: str, found: str
 ) -> None:
-    _serve(monkeypatch, **{page: f"{CURRENT[page]}<a>{newer}</a>"})
+    page = INDEX_PAGES[dataset]
+    _serve(monkeypatch, {page: f"{CURRENT[page]}<a>{newer}</a>"})
 
     edition = _newer(dataset)
 
@@ -488,46 +480,37 @@ def test_a_newer_index_named_on_its_publishers_page_is_found(
 
 
 @pytest.mark.parametrize(
-    ("dataset", "page", "mention"),
+    ("dataset", "mention"),
     [
         (
             "wimd-2025",
-            _editions.WALES_INDEX_PAGE,
             "<p>Welsh Index of Multiple Deprivation 2099 will be published in "
             "the autumn.</p>",
         ),
         (
             "simd-2020",
-            _editions.SCOTLAND_INDEX_SEARCH,
             "<a>Scottish Index of Multiple Deprivation 2099: development update</a>",
         ),
         (
             "nimdm-2017",
-            _editions.NORTHERN_IRELAND_INDEX_PAGE,
             "<a>Northern Ireland Multiple Deprivation Measure 2099: Consultation</a>",
         ),
     ],
 )
 def test_a_later_year_only_mentioned_on_a_page_is_not_newer(
-    monkeypatch: pytest.MonkeyPatch, dataset: str, page: str, mention: str
+    monkeypatch: pytest.MonkeyPatch, dataset: str, mention: str
 ) -> None:
-    _serve(monkeypatch, **{page: f"{CURRENT[page]}{mention}"})
+    page = INDEX_PAGES[dataset]
+    _serve(monkeypatch, {page: f"{CURRENT[page]}{mention}"})
 
     assert _newer(dataset) is None
 
 
-@pytest.mark.parametrize(
-    ("dataset", "page"),
-    [
-        ("wimd-2025", _editions.WALES_INDEX_PAGE),
-        ("simd-2020", _editions.SCOTLAND_INDEX_SEARCH),
-        ("nimdm-2017", _editions.NORTHERN_IRELAND_INDEX_PAGE),
-    ],
-)
+@pytest.mark.parametrize("dataset", INDEX_PAGES)
 def test_a_page_that_names_no_edition_is_not_checked(
-    monkeypatch: pytest.MonkeyPatch, dataset: str, page: str
+    monkeypatch: pytest.MonkeyPatch, dataset: str
 ) -> None:
-    _serve(monkeypatch, **{page: "<p>This page has moved.</p>"})
+    _serve(monkeypatch, {INDEX_PAGES[dataset]: "<p>This page has moved.</p>"})
 
     assert "names no edition" in _unchecked(dataset)
 
@@ -540,7 +523,7 @@ def test_a_watch_that_fails_leaves_the_others_reported(
 ) -> None:
     _serve(
         monkeypatch,
-        **{
+        {
             CONNECTIVITY: requests.ConnectionError(
                 "HTTPSConnectionPool(host='www.gov.uk', port=443): Max retries "
                 "exceeded (Caused by NewConnectionError('<urllib3.connection."

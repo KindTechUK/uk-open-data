@@ -81,9 +81,8 @@ Every dataset in `list_datasets()` needs a check in `PROBES` in
 ## Noticing newer editions
 
 Most loaders find the newest edition themselves. Some read one edition the
-package pins, because a publisher's next edition can change its layout: the
-postcode lookup, fuel poverty, DfT connectivity and the four nations' indices
-of deprivation. For each of these, `src/uk_open_data/_editions.py` asks the
+package pins, because a publisher's next edition can change its layout. For
+each of these, a watch in `WATCHES` in `src/uk_open_data/_editions.py` asks the
 publisher's own list which edition is the newest:
 
 ```bash
@@ -99,9 +98,9 @@ council codes mean councils were reorganised, which is a release of its own.
 `.github/workflows/editions.yml` runs it every Monday and keeps one issue,
 "Newer editions of pinned datasets", up to date: opened when something is newer
 or could not be checked, updated when that changes, and closed when every pin
-is the newest again. A newer edition never fails a run. Moving to it is a
-person's job, because layouts change. For the postcode lookup, that means
-building a new postcode table from it before a release.
+is the newest again. A newer edition is not a fault, so it never fails a run.
+Moving to it is a person's job, because layouts change. For the postcode
+lookup, that means building a new postcode table from it before a release.
 
 A loader that pins an edition needs a watch in `WATCHES` in `_editions.py`.
 

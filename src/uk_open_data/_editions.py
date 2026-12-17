@@ -1,26 +1,22 @@
 """Notice when a dataset the package pins to one edition has a newer one.
 
-Most loaders find the newest edition themselves. These read one edition,
-because a publisher's next edition can change its layout, so moving to it is a
-person's job. Each watch here asks the publisher's own list which edition is
-the newest and compares it with the one the package pins.
-
-A weekly job (``.github/workflows/editions.yml``) runs this and keeps one
-issue up to date with what it finds:
-
-    uv run python -m uk_open_data._editions
+Each watch asks the publisher's own list which edition is the newest and
+compares it with the one the package pins. "Noticing newer editions" in
+DEVELOPERS.md says how it is run and what to do with what it finds.
 """
 
 from __future__ import annotations
 
+import calendar
 import re
 import sys
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from functools import partial
 from pathlib import Path
+from typing import Any
 from urllib.parse import urljoin
 
 import requests
@@ -29,6 +25,7 @@ from uk_open_data import _govuk, _http
 from uk_open_data.areas import local_authorities
 from uk_open_data.connectivity.api import CONNECTIVITY_2025_URL, CONNECTIVITY_PAGE
 from uk_open_data.fuel_poverty.api import RELEASE_PAGE
+from uk_open_data.geo.api import _ask
 from uk_open_data.imd.api import ENGLAND_IMD_2025_URL
 from uk_open_data.postcodes.offline import (
     _NATIONS_KEPT,
@@ -45,22 +42,13 @@ ONS_ACCOUNT = "ONSGeography_data"
 # The postcode lookup's title puts its edition in brackets before this, as a
 # month in full and a year, such as "(November 2026)".
 _LOOKUP_END = " Lookup in the UK"
-MONTHS = (
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
+_LOOKUP_STEM = SOURCE_NAME.removesuffix(_LOOKUP_END)
+_LOOKUP_TITLE = re.compile(
+    rf"{re.escape(_LOOKUP_STEM)} \((?P<edition>(?:{'|'.join(calendar.month_name[1:])})"
+    rf" \d{{4}})\){re.escape(_LOOKUP_END)}"
 )
 GOVUK = "https://www.gov.uk"
-FUEL_POVERTY_COLLECTION = f"{GOVUK}/government/collections/fuel-poverty-statistics"
+GOVUK_SEARCH = f"{GOVUK}/api/search.json"
 _FUEL_POVERTY_DATA = re.compile(
     r"Sub-regional fuel poverty data (?P<year>\d{4}) \((?P<data>\d{4}) data\)"
 )
@@ -115,7 +103,7 @@ def newer_editions() -> tuple[list[Newer], dict[str, str]]:
     unchecked: dict[str, str] = {}
     for dataset, watch in WATCHES.items():
         try:
-            found = watch()
+            found = watch(dataset)
         except Exception as error:  # Any failure is reported, never raised.
             unchecked[dataset] = _why(error)
             continue
@@ -190,7 +178,7 @@ def _pinned_year(dataset: str) -> int:
 # --- the postcode lookup ---------------------------------------------------
 
 
-def _postcode_lookup() -> Newer | None:
+def _postcode_lookup(dataset: str) -> Newer | None:
     """The newest edition of ONS's postcode lookup, when it is newer.
 
     It is found on the Open Geography Portal by the title the package knows,
@@ -204,27 +192,22 @@ def _postcode_lookup() -> Newer | None:
         msg = "The package pins no postcode table (PUBLISHED_TABLE is None)."
         raise ValueError(msg)
     pinned = PUBLISHED_TABLE["edition"]
-    stem = SOURCE_NAME.removesuffix(_LOOKUP_END)
-    title = re.compile(
-        rf"{re.escape(stem)} \((?P<month>{'|'.join(MONTHS)}) (?P<year>\d{{4}})\)"
-        rf"{re.escape(_LOOKUP_END)}"
-    )
-    answer = _http.get(
+    answer = _ask(
         PORTAL_SEARCH,
-        params={
-            "q": f'title:"{stem}" AND owner:{ONS_ACCOUNT}',
+        {
+            "q": f'title:"{_LOOKUP_STEM}" AND owner:{ONS_ACCOUNT}',
             "sortField": "created",
             "sortOrder": "desc",
             "num": 100,
             "f": "json",
         },
-    ).json()
+    )
     # The portal lists the newest first, so an edition published twice, as a
     # correction, is the item it lists first.
     editions: dict[date, tuple[str, str]] = {}
     for item in answer.get("results") or []:
-        if match := title.fullmatch(str(item.get("title") or "")):
-            edition = f"{match['month']} {match['year']}"
+        if match := _LOOKUP_TITLE.fullmatch(str(item.get("title") or "")):
+            edition = match["edition"]
             editions.setdefault(_month(edition), (edition, str(item.get("id"))))
     if not editions:
         msg = (
@@ -238,7 +221,7 @@ def _postcode_lookup() -> Newer | None:
         return None
     found, item = editions[newest]
     return Newer(
-        dataset="ons-postcode-lookup",
+        dataset=dataset,
         pinned=pinned,
         found=found,
         url=f"{PORTAL_ITEM_PAGE}{item}",
@@ -272,8 +255,7 @@ def _council_codes_note(item: str) -> str:
 
 def _month(edition: str) -> date:
     """The month an edition such as "November 2026" names."""
-    month, year = edition.split()
-    return date(int(year), MONTHS.index(month) + 1, 1)
+    return datetime.strptime(edition, "%B %Y").date()
 
 
 def _new_council_codes(item: str) -> list[str]:
@@ -298,24 +280,32 @@ def _new_council_codes(item: str) -> list[str]:
 # --- gov.uk ----------------------------------------------------------------
 
 
-def _fuel_poverty() -> Newer | None:
+def _fuel_poverty(dataset: str) -> Newer | None:
     """The newest sub-regional fuel poverty data on gov.uk, when it is newer.
 
+    gov.uk's search is asked, not DESNZ's collection, which does not always
+    list the latest release.
+
     Raises:
-        ValueError: If the collection lists no sub-regional fuel poverty data.
+        ValueError: If the search finds no sub-regional fuel poverty data.
     """
-    collection = _govuk.page(FUEL_POVERTY_COLLECTION)
+    answer = _http.get(
+        GOVUK_SEARCH,
+        params={
+            "q": '"Sub-regional fuel poverty data"',
+            "order": "-public_timestamp",
+            "count": 20,
+            "fields": "title,link",
+        },
+    ).json()
     releases = {
-        (int(match["year"]), int(match["data"])): (
-            str(document.get("title")),
-            urljoin(GOVUK, str(document.get("base_path") or "")),
+        (int(match["year"]), int(match["data"])): (match[0], url)
+        for match, url in _titled(
+            answer.get("results") or [], _FUEL_POVERTY_DATA, "link"
         )
-        for document in _govuk.listed(collection, "links", "documents")
-        if isinstance(document, dict)
-        and (match := _FUEL_POVERTY_DATA.fullmatch(str(document.get("title") or "")))
     }
     if not releases:
-        msg = f"{FUEL_POVERTY_COLLECTION} lists no sub-regional fuel poverty data."
+        msg = "gov.uk's search finds no sub-regional fuel poverty data."
         raise ValueError(msg)
     found, url = releases[max(releases)]
     if url == RELEASE_PAGE:
@@ -325,7 +315,7 @@ def _fuel_poverty() -> Newer | None:
         RELEASE_PAGE,
     )
     return Newer(
-        dataset="desnz-fuel-poverty",
+        dataset=dataset,
         pinned=pinned,
         found=found,
         url=url,
@@ -333,7 +323,7 @@ def _fuel_poverty() -> Newer | None:
     )
 
 
-def _connectivity() -> Newer | None:
+def _connectivity(dataset: str) -> Newer | None:
     """A later edition on DfT's connectivity page, or the pinned file gone from it.
 
     A later edition is a data file whose title names a year after the pinned
@@ -344,7 +334,7 @@ def _connectivity() -> Newer | None:
         ValueError: If the page has no data file attached.
     """
     files = _data_files(CONNECTIVITY_PAGE)
-    pinned_year = _pinned_year("dft-connectivity-2025")
+    pinned_year = _pinned_year(dataset)
     later = [
         (title, url)
         for title, url in files
@@ -355,7 +345,7 @@ def _connectivity() -> Newer | None:
         return None
     found, url = (later or files)[0]
     return Newer(
-        dataset="dft-connectivity-2025",
+        dataset=dataset,
         pinned=CONNECTIVITY_2025_URL.rsplit("/", 1)[-1],
         found=found,
         url=url,
@@ -363,7 +353,7 @@ def _connectivity() -> Newer | None:
     )
 
 
-def _english_index() -> Newer | None:
+def _english_index(dataset: str) -> Newer | None:
     """A newer English index of deprivation, or a revised File 7 of the 2025 one.
 
     Raises:
@@ -372,19 +362,21 @@ def _english_index() -> Newer | None:
     """
     collection = _govuk.page(ENGLISH_INDEX_COLLECTION)
     indices = {
-        int(match["year"]): urljoin(GOVUK, str(document.get("base_path") or ""))
-        for document in _govuk.listed(collection, "links", "documents")
-        if isinstance(document, dict)
-        and (match := _ENGLISH_INDEX.fullmatch(str(document.get("title") or "")))
+        int(match["year"]): url
+        for match, url in _titled(
+            _govuk.listed(collection, "links", "documents"),
+            _ENGLISH_INDEX,
+            "base_path",
+        )
     }
     if not indices:
         msg = f"{ENGLISH_INDEX_COLLECTION} lists no English indices of deprivation."
         raise ValueError(msg)
     newest = max(indices)
-    pinned_year = _pinned_year("iod-2025")
+    pinned_year = _pinned_year(dataset)
     if newest > pinned_year:
         return Newer(
-            dataset="iod-2025",
+            dataset=dataset,
             pinned=f"English indices of deprivation {pinned_year}",
             found=f"English indices of deprivation {newest}",
             url=indices[newest],
@@ -402,12 +394,30 @@ def _english_index() -> Newer | None:
     if ENGLAND_IMD_2025_URL in file_7:
         return None
     return Newer(
-        dataset="iod-2025",
-        pinned=f"2025, {_FILE_7} as the package reads it",
-        found=f"2025, {_FILE_7} revised",
+        dataset=dataset,
+        pinned=f"{pinned_year}, {_FILE_7} as the package reads it",
+        found=f"{pinned_year}, {_FILE_7} revised",
         url=file_7[0],
         change="`ENGLAND_IMD_2025_URL` in imd/api.py",
     )
+
+
+def _titled(
+    entries: list[Any], title: re.Pattern[str], path: str
+) -> list[tuple[re.Match[str], str]]:
+    """The gov.uk entries whose whole title matches, each with its address.
+
+    Args:
+        entries: A collection's documents or the search's results.
+        title: The pattern a title must match in full.
+        path: The key of an entry's path on gov.uk.
+    """
+    return [
+        (match, urljoin(GOVUK, str(entry.get(path) or "")))
+        for entry in entries
+        if isinstance(entry, dict)
+        and (match := title.fullmatch(str(entry.get("title") or "")))
+    ]
 
 
 def _data_files(page: str) -> list[tuple[str, str]]:
@@ -430,7 +440,7 @@ def _data_files(page: str) -> list[tuple[str, str]]:
 # --- indices published every few years -------------------------------------
 
 
-def _year_on_page(dataset: str, page: str, edition: str, change: str) -> Newer | None:
+def _year_on_page(page: str, edition: str, change: str, dataset: str) -> Newer | None:
     """The latest edition a publisher's page names, when it is newer.
 
     Only an edition named as a whole title counts, such as a link reading
@@ -439,12 +449,12 @@ def _year_on_page(dataset: str, page: str, edition: str, change: str) -> Newer |
     of a consultation or an update about the next edition, is not an edition.
 
     Args:
-        dataset: The dataset's id, which ends in the year of its edition, such
-            as "wimd-2025".
         page: The publisher's page that names its editions.
         edition: An edition's name with "{year}" for its year, such as "Welsh
             Index of Multiple Deprivation {year}".
         change: What a person changes to move to a newer edition.
+        dataset: The dataset's id, which ends in the year of its edition, such
+            as "wimd-2025".
 
     Raises:
         ValueError: If the page names no edition.
@@ -469,29 +479,26 @@ def _year_on_page(dataset: str, page: str, edition: str, change: str) -> Newer |
     )
 
 
-# One watch for each pinned dataset, by its id.
-WATCHES: dict[str, Callable[[], Newer | None]] = {
+# One watch for each pinned dataset, by its id, which each is given.
+WATCHES: dict[str, Callable[[str], Newer | None]] = {
     "ons-postcode-lookup": _postcode_lookup,
     "desnz-fuel-poverty": _fuel_poverty,
     "dft-connectivity-2025": _connectivity,
     "iod-2025": _english_index,
     "wimd-2025": partial(
         _year_on_page,
-        "wimd-2025",
         WALES_INDEX_PAGE,
         "Welsh Index of Multiple Deprivation {year}",
         "`WALES_WIMD_2025_DATASET` in imd/api.py",
     ),
     "simd-2020": partial(
         _year_on_page,
-        "simd-2020",
         SCOTLAND_INDEX_SEARCH,
         "Scottish Index of Multiple Deprivation {year}",
         "`SCOTLAND_SIMD_2020_URL` in imd/api.py",
     ),
     "nimdm-2017": partial(
         _year_on_page,
-        "nimdm-2017",
         NORTHERN_IRELAND_INDEX_PAGE,
         "Northern Ireland Multiple Deprivation Measure {year}",
         "`NI_NIMDM_2017_URL` in imd/api.py",
