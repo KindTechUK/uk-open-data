@@ -207,8 +207,9 @@ def test_a_newer_postcode_lookup_is_found_with_its_council_codes_checked(
         found="May 2099",
         url="https://www.arcgis.com/home/item.html?id=item-May-2099",
         change=(
-            "Build a postcode table from it, and pin it in `PUBLISHED_TABLE` in "
-            "postcodes/offline.py"
+            "The steps in [How is the postcode table refreshed?](https://github.com/"
+            "KindTechUK/uk-open-data/blob/main/DEVELOPERS.md"
+            "#how-is-the-postcode-table-refreshed)"
         ),
     )
 

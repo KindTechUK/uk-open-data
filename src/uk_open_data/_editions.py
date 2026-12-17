@@ -42,6 +42,10 @@ ONS_ACCOUNT = "ONSGeography_data"
 # The postcode lookup's title puts its edition in brackets before this, as a
 # month in full and a year, such as "(November 2026)".
 _LOOKUP_END = " Lookup in the UK"
+# How a person moves the package to a newer edition of the lookup.
+POSTCODE_REFRESH = (
+    f"{_http.HOME}/blob/main/DEVELOPERS.md#how-is-the-postcode-table-refreshed"
+)
 _LOOKUP_STEM = SOURCE_NAME.removesuffix(_LOOKUP_END)
 _LOOKUP_TITLE = re.compile(
     rf"{re.escape(_LOOKUP_STEM)} \((?P<edition>(?:{'|'.join(calendar.month_name[1:])})"
@@ -225,8 +229,9 @@ def _postcode_lookup(dataset: str) -> Newer | None:
         pinned=pinned,
         found=found,
         url=f"{PORTAL_ITEM_PAGE}{item}",
-        change="Build a postcode table from it, and pin it in `PUBLISHED_TABLE` "
-        "in postcodes/offline.py",
+        change=(
+            f"The steps in [How is the postcode table refreshed?]({POSTCODE_REFRESH})"
+        ),
         note=_council_codes_note(item),
     )
 

@@ -100,7 +100,8 @@ council codes mean councils were reorganised, which is a release of its own.
 or could not be checked, updated when that changes, and closed when every pin
 is the newest again. A newer edition is not a fault, so it never fails a run.
 Moving to it is a person's job, because layouts change. For the postcode
-lookup, that means building a new postcode table from it before a release.
+lookup, follow [How is the postcode table refreshed?](#how-is-the-postcode-table-refreshed)
+before a release. The weekly job has already done its council-code check.
 
 A loader that pins an edition needs a watch in `WATCHES` in `_editions.py`.
 
