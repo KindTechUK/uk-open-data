@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 import pandas as pd
 import pytest
 import requests
-from connector_fakes import LAD_FIELD
+from connector_fakes import LAD_FIELD, square_outlines
 from working_checks import check_working
 
 from uk_open_data.analyses import (
@@ -855,6 +855,15 @@ def test_map_can_be_drawn(kept):
             title.text for title in root.iter("{http://www.w3.org/2000/svg}title")
         ]
         assert any(text.startswith("Lewisham: ") for text in titles[1:])
+
+
+def test_map_is_orange_for_distance_and_blue_for_need(kept):
+    result = _run()
+    boundaries = square_outlines(result)
+    own = render_map(result, layer="distance", boundaries=boundaries)
+    need = render_map(result, layer="need", boundaries=boundaries)
+    assert "#752b12" in own and "#1d3c6a" not in own
+    assert "#1d3c6a" in need and "#752b12" not in need
 
 
 def test_the_map_credits_the_boundaries_once(kept):

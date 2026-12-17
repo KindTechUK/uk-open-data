@@ -13,7 +13,7 @@ from collections.abc import Mapping
 
 import pandas as pd
 import pytest
-from connector_fakes import LAD_FIELD
+from connector_fakes import LAD_FIELD, square_outlines
 from working_checks import check_working, worked_out
 
 from uk_open_data.analyses import (
@@ -866,6 +866,28 @@ def test_catchment_can_name_local_authorities(nomis):
     assert "Adur, Greenwich, Lewisham" in check.question
 
 
+def test_a_wider_area_served_is_its_local_authorities(nomis):
+    result = _run(
+        _counts(Hartlepool=30, Darlington=20, Lewisham=10),
+        options={"catchment": "Tees Valley"},
+    )
+
+    # The combined authority's five councils, all in the need figures.
+    rows = result.table("by_local_authority").rows
+    assert sorted(row["geography_code"] for row in rows) == [
+        "E06000001",
+        "E06000002",
+        "E06000003",
+        "E06000004",
+        "E06000005",
+    ]
+    choice = next(c for c in result.choices if c.id == "catchment")
+    # In code order, as a list of councils is named.
+    assert choice.value == (
+        "Hartlepool, Middlesbrough, Redcar and Cleveland, Stockton-on-Tees, Darlington"
+    )
+
+
 def test_catchment_can_be_a_country(nomis):
     wales = _run(_counts(Cardiff=10), options={"catchment": "Wales"})
     assert _names(wales.table("by_local_authority")) == ["Cardiff"]
@@ -1412,6 +1434,15 @@ def test_map_can_be_drawn(nomis):
         assert {texts[name] for name in ("Lewisham", "Greenwich", "Adur")} == {"name"}
         label = next(item.label for item in result.map.layers if item.id == layer)
         assert f"{label}, by local authority" in texts
+
+
+def test_map_is_orange_for_reach_and_blue_for_need(nomis):
+    result = _run(_counts(Lewisham=60, Greenwich=30, Adur=10))
+    boundaries = square_outlines(result)
+    own = render_map(result, layer="reach", boundaries=boundaries)
+    need = render_map(result, layer="need", boundaries=boundaries)
+    assert "#752b12" in own and "#1d3c6a" not in own
+    assert "#1d3c6a" in need and "#752b12" not in need
 
 
 def test_map_of_a_few_authorities_is_fetched_in_fine_detail(nomis):
