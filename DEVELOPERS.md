@@ -127,7 +127,8 @@ housing estates.
        name = next(n for n in archive.namelist() if n.lower().endswith(".csv"))
        rows = csv.reader(io.TextIOWrapper(archive.open(name), encoding="utf-8-sig"))
        column = [heading.strip().lower() for heading in next(rows)].index("ladcd")
-       codes = {row[column] for row in rows if row[column].startswith(("E", "W"))}
+       councils = {row[column].strip() for row in rows}
+   codes = {code for code in councils if code.startswith(("E", "W"))}
    print(len(codes), "council codes, new:", sorted(codes - local_authorities().keys()))
    PY
    ```
