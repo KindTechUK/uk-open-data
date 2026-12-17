@@ -289,7 +289,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
         supplied = len(postcodes)
     wanted = options.get("catchment")
     compared = choose_compared(wanted, need, measure)
-    note_wider_areas(trail, wanted)
+    note_wider_areas(trail, wanted, authorities)
     rows = _rows(sites, authorities, centres, compared, within, trail)
     figures = _figures(supplied, len(sites), rows, measure, within)
     tables = (

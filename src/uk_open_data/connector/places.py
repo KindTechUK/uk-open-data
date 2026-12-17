@@ -17,6 +17,7 @@ postcodes.io when not; the answer says which.
 
 import logging
 import re
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from datetime import date, timedelta
 from functools import lru_cache
@@ -27,7 +28,6 @@ import requests
 
 from uk_open_data import _caches
 from uk_open_data._nations import nations_label
-from uk_open_data.analyses._answers import names
 from uk_open_data.analyses._deprivation import (
     COVERAGE,
     INDICES,
@@ -37,9 +37,11 @@ from uk_open_data.analyses._deprivation import (
     todays_council,
 )
 from uk_open_data.analyses._steps import (
-    WIDER_KINDS,
     WiderArea,
+    also_named,
+    kinds_holding,
     name_key,
+    parts_note,
     place_key,
     places_by_key,
     wider_area,
@@ -153,15 +155,16 @@ def describe_place(place: str) -> dict[str, Any]:
 
     Args:
         place: A local authority name (``"Lewisham"``) or code
-            (``"E09000023"``), a 2021 LSOA code (``"E01003189"``) or a
+            (``"E09000023"``), a wider area's name (``"Kent"``) or code
+            (``"E10000016"``), a 2021 LSOA code (``"E01003189"``) or a
             postcode district (``"SE13"``). Not a full postcode and not a
             street address.
 
     Returns:
         A dict of plain JSON types. ``status`` is one of ``found``, ``choose``
         (several places match, an area with several councils is named, such
-        as London, Kent or Merseyside, or a name is only part of a council's,
-        such as Berkshire; ``matches`` lists them), ``not_found``,
+        as London, Kent or Berkshire, or a name is only part of a council's,
+        such as Tyneside; ``matches`` lists them), ``not_found``,
         ``not_covered`` (outside England and Wales), ``not_accepted`` (a full
         postcode or a street address, which is never looked up or repeated) or
         ``unavailable`` (a data source could not be reached, turned the request
@@ -228,7 +231,7 @@ def _describe(text: str) -> dict[str, Any]:
     if code is not None:
         if code[:1] not in INDICES:
             return _not_covered()
-        return _describe_authorities(_by_authority_code(code), "name")
+        return _describe_council_named(text, code)
     # An area of several councils, such as Kent, is answered with a choice of
     # them, not with a council whose name holds it, as South Gloucestershire's
     # holds "Gloucestershire".
@@ -242,7 +245,7 @@ def _describe(text: str) -> dict[str, Any]:
     in_full = _named_in_full(codes, text)
     if in_full:
         return _describe_authorities(in_full, "name")
-    # Only part of a council's name, so it may mean a wider area, as Berkshire.
+    # Only part of a council's name, so it may mean a wider area, as Tyneside.
     if codes:
         return _choose_from(
             codes, PART_OF_A_NAME + _cut_short(len(codes)) + _wider_named(text)
@@ -253,27 +256,31 @@ def _describe(text: str) -> dict[str, Any]:
 
 
 def _choose_in_area(area: WiderArea) -> dict[str, Any]:
-    """Ask which of an area's councils is meant, of those the index holds.
-
-    A copy of the index kept on this machine may hold only some councils, and
-    one it does not hold would not be found when asked for by its code.
-    """
-    held = {
-        code: name
-        for code, name in area.councils.items()
-        if code in _authority_names(code[:1])
-    }
+    """Ask which of an area's councils is meant, of those the index holds."""
+    held = _held(area.councils)
     if not held:
         return _not_found()
-    kinds = names([WIDER_KINDS[kind] for kind in area.kinds])
-    holds = "together hold" if len(area.kinds) > 1 else "holds"
+    given = "name" if area.code is None else "code"
     some = " The figures here cover only those listed." if held != area.councils else ""
     return _choose(
         held,
-        f"That is the name of {kinds}, which {holds} {len(area.councils)} local "
-        f"authorities. This describes one at a time.{some} Ask which one is "
-        "meant, then call again with its code.",
+        f"That is the {given} of {kinds_holding(area)}.{parts_note(area)} This "
+        f"describes one at a time.{some} Ask which one is meant, then call again "
+        "with its code.",
     )
+
+
+def _held(councils: Mapping[str, str]) -> dict[str, str]:
+    """Those of these councils, code to name, that their nation's index holds.
+
+    A copy of the index kept on this machine may hold only some councils, and
+    one it does not hold would not be found when asked for.
+    """
+    return {
+        code: name
+        for code, name in councils.items()
+        if code in _authority_names(code[:1])
+    }
 
 
 def _cut_short(matched: int) -> str:
@@ -292,7 +299,9 @@ def _wider_named(text: str) -> str:
     if not wanted:
         return ""
     named = sorted(
-        area.name for key, area in wider_areas().items() if _holds_words(key, wanted)
+        area.name
+        for key, area in wider_areas().items()
+        if area.code is None and _holds_words(key, wanted)
     )
     if not named:
         return ""
@@ -606,6 +615,22 @@ def _neighbourhood_domain_table(row: dict[str, Any], index: Index) -> dict[str, 
         "rows": sorted(table_rows, key=lambda r: r["rank"]),
         "detail": False,
     }
+
+
+def _describe_council_named(text: str, code: str) -> dict[str, Any]:
+    """Describe the council a name finds, warning of a wider area named alike.
+
+    Dorset is the council, though Dorset's police force area holds Bournemouth,
+    Christchurch and Poole too.
+    """
+    answer = _describe_authorities(_by_authority_code(code), "name")
+    also = also_named(text) if "place" in answer else None
+    if also is not None:
+        ask = f"Ask for {also.them} by name to describe {also.them} too."
+        answer.setdefault("warnings", []).append(
+            f"{also.said} {also.advice(ask, _held(also.added))}"
+        )
+    return answer
 
 
 def _describe_council_code(code: str) -> dict[str, Any]:

@@ -326,7 +326,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     located = _keep_listed(given.counts, need, threshold, measure)
     wanted = options.get("catchment")
     compared = _choose_area(wanted, located, need, min_share, measure)
-    note_wider_areas(trail, wanted)
+    note_wider_areas(trail, wanted, authorities)
     # Nothing that counts people is written until the totals that would give
     # away a few people left out are known.
     privacy = _left_out(given, located, compared, threshold)
