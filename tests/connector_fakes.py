@@ -84,6 +84,8 @@ _WIDER = (
     "Merseyside",
     "Liverpool City Region",
     "North East",
+    "Berkshire",
+    "Tyne and Wear",
 )
 _LISTED = {
     code: name

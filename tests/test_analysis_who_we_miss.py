@@ -449,7 +449,8 @@ def test_answer_names_groups_with_nobody_last_and_says_so():
 def test_answer_when_no_group_is_reached_less_than_its_share():
     rows = [_group("A", 0.9), _group("B", 1.2), _group("C", None)]
     assert who_we_miss._answer(rows) == (
-        AGAINST + "none of the 2 groups less than its share. One more group has "
+        "Set against the people who live in the area you serve, you do not "
+        "reach any of the 2 groups less than its share. One more group has "
         "a hidden count and is not judged."
     )
 
@@ -866,10 +867,25 @@ def test_people_can_be_grouped_by_disability(nomis):
         ("No longer disabled", "Not disabled"),
         ("Disability: Not disabled", "Not disabled"),
         ("No known disability", "Not disabled"),
+        (
+            "No known impairment, health condition or learning difference",
+            "Not disabled",
+        ),
         # A label that ends in no, or holds "not at all".
         ("None", "Not disabled"),
         ("Disability: No", "Not disabled"),
         ("Not at all limited", "Not disabled"),
+        # A label that says a person has no condition at all.
+        ("No long term physical or mental health conditions", "Not disabled"),
+        ("No long-term condition", "Not disabled"),
+        ("None of the above", "Not disabled"),
+        # A no to something else, or to one kind of condition only.
+        ("No reply", None),
+        ("No comment", None),
+        ("No support needs", None),
+        ("No mental health condition", None),
+        ("No known physical disability", None),
+        ("Physical disability, no known learning disability", None),
         # Unclear: a negation further back, or both a yes and a no.
         ("Not registered disabled", None),
         ("Not registered as disabled", None),
@@ -913,6 +929,7 @@ def test_people_can_be_grouped_by_disability(nomis):
         ("Do not wish to disclose disability", None),
         ("Don't know if disabled", None),
         ("Unsure whether disabled", None),
+        ("No known disability / Prefer not to say", None),
     ],
 )
 def test_disability_labels_are_matched_by_their_wording(nomis, label, group):
@@ -925,7 +942,31 @@ def test_disability_labels_are_matched_by_their_wording(nomis, label, group):
 def test_the_labels_check_says_unmatched_people_can_skew_the_shares(nomis):
     result = _run(DISABILITY_CLIENTS, options=BY_DISABILITY)
     (check,) = [c for c in result.checks if c.id == "labels_matched"]
-    assert "left out of both shares" in check.why
+    assert (
+        "Labels that match no group are left out of every share. If a group is "
+        "more common among them than among the people matched, its share comes "
+        "out too low."
+    ) in check.why
+
+
+def test_the_label_none_is_not_repeated_when_no_group_is_missed(nomis):
+    # The connector withholds a result that holds a label anywhere in its text.
+    result = _run(_counts(Yes=30, None_=170), options=BY_DISABILITY)
+    assert not any(row["under_represented"] for row in _rows(result).values())
+    assert find_row_values(result.to_dict(), ["None"]) == []
+
+
+def test_the_code_reads_the_label_none_as_a_label(nomis, tmp_path, monkeypatch, capsys):
+    # pandas reads a cell that says "None" as empty, so code that read the
+    # table with it left these people out and gave other figures.
+    (tmp_path / "your-table.csv").write_text("group,count\nYes,30\nNone,170\n")
+    monkeypatch.chdir(tmp_path)
+    rows = [{"group": "Yes", "count": 30}, {"group": "None", "count": 170}]
+    result = run_analysis(ANALYSIS_ID, rows, options=BY_DISABILITY)
+    assert result.figure("people_matched").value == 200
+    code = result.code.replace('"group": ""', '"group": "group"')
+    exec(code.replace('"count": ""', '"count": "count"'), {})
+    assert "People matched to a census group 200" in capsys.readouterr().out
 
 
 def test_grouping_by_disability_asks_what_a_yes_meant(nomis):

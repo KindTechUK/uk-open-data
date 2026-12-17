@@ -353,6 +353,18 @@ ONS_LOCAL_AUTHORITY_LOOKUPS = Source(
         "authorities and regions, they name the councils in a wider area."
     ),
 )
+LIEUTENANCIES_ACT = Source(
+    id="lieutenancies-act-1997",
+    name="Lieutenancies Act 1997, Schedule 1: the counties of England",
+    publisher="The National Archives, legislation.gov.uk",
+    url="https://www.legislation.gov.uk/ukpga/1997/23/schedule/1",
+    licence=OGL,
+    edition="As amended to 18 March 2022",
+    used_for=(
+        "The councils in each of England's ceremonial counties, such as "
+        "Berkshire, to name the councils in a wider area."
+    ),
+)
 
 DFE_EDUCATION_STATISTICS = Source(
     id="dfe-education-statistics",

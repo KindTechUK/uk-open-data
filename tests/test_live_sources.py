@@ -9,16 +9,21 @@ that answers with nothing fails too.
 """
 
 import json
+import xml.etree.ElementTree as ET
 from collections.abc import Callable, Iterator
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 import narwhals as nw
 import pytest
 
+from uk_open_data import _http
 from uk_open_data.analyses import clear_caches, list_datasets
+from uk_open_data.analyses._ceremonial import CEREMONIAL_COUNTIES
 from uk_open_data.analyses.access_distance import download_centres
 from uk_open_data.analyses.need_reach import download_need_figures
+from uk_open_data.analyses.sources import LIEUTENANCIES_ACT
 from uk_open_data.analyses.who_we_miss import download_residents
 from uk_open_data.areas import AREA_KINDS, local_authorities, local_authority_lookup
 from uk_open_data.areas._ingestion import (
@@ -149,6 +154,35 @@ def _crime() -> list[int | None]:
     return [table[column].count() or None for column in offences]
 
 
+def _ceremonial_counties() -> list[str]:
+    """The Act's table of counties, which the package's must still follow.
+
+    The package keeps the table, so a change to the Act shows here: the
+    counties in its table, or the date of its latest amendment.
+    """
+    answer = _http.get(f"{LIEUTENANCIES_ACT.url}/data.xml")
+    root = ET.fromstring(answer.content)
+    xhtml = "{http://www.w3.org/1999/xhtml}"
+    named = [
+        " ".join("".join(cell.itertext()).split())
+        for row in root.iter(f"{xhtml}tr")
+        if (cell := row.find(f"{xhtml}td")) is not None
+    ]
+    # The 25 the Act's table lists come first in the package's table.
+    if named != list(CEREMONIAL_COUNTIES)[:25]:
+        msg = f"The Act's table of counties has changed: {named}."
+        raise AssertionError(msg)
+    valid = root.findtext(".//{http://purl.org/dc/terms/}valid", "")
+    if not valid:
+        msg = "legislation.gov.uk no longer says when the Act was last amended."
+        raise AssertionError(msg)
+    amended = date.fromisoformat(valid)
+    if LIEUTENANCIES_ACT.edition != f"As amended to {amended.day} {amended:%B %Y}":
+        msg = f"The Act was amended on {valid}: check the ceremonial counties."
+        raise AssertionError(msg)
+    return named
+
+
 def _council_codes() -> list[str]:
     """ONS's newest council codes, which the shipped table must hold."""
     if not code_history_answers():
@@ -220,6 +254,7 @@ PROBES: dict[str, Callable[[], Any]] = {
     "mhclg-homelessness": _homelessness,
     "ons-code-history": _council_codes,
     "ons-local-authority-lookups": _area_lookups,
+    "lieutenancies-act-1997": _ceremonial_counties,
     "desnz-fuel-poverty": _fuel_poverty,
     "dfe-education-statistics": _education,
     "dwp-children-low-income": _low_income,
