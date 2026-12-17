@@ -91,8 +91,6 @@ NO_DOMAINS = (
 
 _LSOA_CODE = re.compile(r"^[EW]01\d{6}$")
 _AUTHORITY_CODE = re.compile(r"^(?:E0[6-9]|W06)\d{6}$")
-# The code of a wider area, such as E10000016 for Kent the county.
-_AREA_CODE = re.compile(r"^[EW]\d{8}$")
 # Every council in the UK, by the keys its code, its name and its older names
 # give, so a council named in full is matched as the analyses match it.
 _COUNCILS = places_by_key(local_authorities())
@@ -237,7 +235,7 @@ def _describe(text: str) -> dict[str, Any]:
     # holds "Gloucestershire".
     area = wider_area(text)
     if area is not None:
-        return _choose_in_area(area, "code" if _AREA_CODE.match(text) else "name")
+        return _choose_in_area(area)
     codes = _by_part_of_name(text, "E")
     if _names_part_of(text, _WELSH_KEYS):
         codes += _by_part_of_name(text, "W")
@@ -255,15 +253,11 @@ def _describe(text: str) -> dict[str, Any]:
     return _not_found(_wider_named(text))
 
 
-def _choose_in_area(area: WiderArea, given: str) -> dict[str, Any]:
+def _choose_in_area(area: WiderArea) -> dict[str, Any]:
     """Ask which of an area's councils is meant, of those the index holds.
 
     A copy of the index kept on this machine may hold only some councils, and
     one it does not hold would not be found when asked for by its code.
-
-    Args:
-        area: The wider area named.
-        given: What named it: "name" or "code".
     """
     held = {
         code: name
@@ -275,6 +269,7 @@ def _choose_in_area(area: WiderArea, given: str) -> dict[str, Any]:
     # Every kind is named, as the West Midlands' four are.
     kinds = names([WIDER_KINDS[kind] for kind in area.kinds], most=len(WIDER_KINDS))
     holds = "together hold" if len(area.kinds) > 1 else "holds"
+    given = "name" if area.code is None else "code"
     some = " The figures here cover only those listed." if held != area.councils else ""
     return _choose(
         held,
@@ -300,7 +295,9 @@ def _wider_named(text: str) -> str:
     if not wanted:
         return ""
     named = sorted(
-        area.name for key, area in wider_areas().items() if _holds_words(key, wanted)
+        area.name
+        for key, area in wider_areas().items()
+        if area.code is None and _holds_words(key, wanted)
     )
     if not named:
         return ""

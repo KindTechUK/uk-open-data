@@ -13,7 +13,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import cache
 from operator import itemgetter
-from typing import Any
+from typing import Any, NamedTuple
 
 import narwhals as nw
 
@@ -191,12 +191,25 @@ class WiderArea:
         councils: Its local authorities, code to name, in name order.
         county: Those of the county of that name, as for ``councils``, which its
             county council serves; empty if no county has that name.
+        code: The ONS code it was found by, such as E10000016 for Kent the
+            county; None when it was found by its name.
     """
 
     name: str
     kinds: tuple[str, ...]
     councils: Mapping[str, str]
     county: Mapping[str, str]
+    code: str | None = None
+
+
+class _Area(NamedTuple):
+    """An area of several councils, as a lookup or the Act's table lists it."""
+
+    kind: str
+    name: str
+    councils: dict[str, str]
+    # A ceremonial county has no ONS code.
+    code: str | None = None
 
 
 # The kinds of wider area, as an answer says each, in the order they are named.
@@ -273,20 +286,23 @@ def wider_areas() -> dict[str, WiderArea]:
     area's ONS code is that one area, so E10000016 is Kent the county, without
     Medway.
     """
+    areas = _areas_of_several()
+    by_code = {
+        name_key(area.code): WiderArea(
+            area.name, (area.kind,), _in_name_order(area.councils), {}, area.code
+        )
+        for area in areas
+        if area.code
+    }
     named = _councils_by_key()
-    by_code: dict[str, WiderArea] = {}
     # Each area's name as first found, and its councils by kind of area.
     merged: dict[str, tuple[str, dict[str, dict[str, str]]]] = {}
-    for kind, code, area, councils in _areas_of_several():
-        if code:
-            in_order = _in_name_order(councils)
-            county = in_order if kind == "county" else {}
-            by_code[name_key(code)] = WiderArea(area, (kind,), in_order, county)
-        key = name_key(area)
+    for area in areas:
+        key = name_key(area.name)
         if key in named:
             continue
-        by_kind = merged.setdefault(key, (area, {}))[1]
-        by_kind.setdefault(kind, {}).update(councils)
+        by_kind = merged.setdefault(key, (area.name, {}))[1]
+        by_kind.setdefault(area.kind, {}).update(area.councils)
     wider = {
         key: WiderArea(
             found,
@@ -302,25 +318,28 @@ def wider_areas() -> dict[str, WiderArea]:
     return wider | by_code
 
 
-def _areas_of_several() -> list[tuple[str, str, str, dict[str, str]]]:
-    """Each area of several councils: its kind, code, name and councils.
+def _areas_of_several() -> list[_Area]:
+    """Each area of several councils, from ONS's lookups and the Act's table.
 
-    A ceremonial county has no ONS code, so its code is empty. An area of one
-    council is that council, as the City of London is, so it is left out.
+    An area of one council is that council, as the City of London is, so it is
+    left out.
     """
-    looked_up: dict[tuple[str, str], tuple[str, dict[str, str]]] = {}
+    looked_up: dict[tuple[str, str], _Area] = {}
     for kind in [kind for kind in WIDER_KINDS if kind in AREA_KINDS]:
         for part in local_authority_lookup(kind):
-            area = looked_up.setdefault((kind, part.area_code), (part.area_name, {}))
-            area[1][part.lad_code] = part.lad_name
+            area = looked_up.setdefault(
+                (kind, part.area_code),
+                _Area(kind, part.area_name, {}, part.area_code),
+            )
+            area.councils[part.lad_code] = part.lad_name
     areas = [
-        (kind, code, name, councils)
-        for (kind, code), (name, councils) in looked_up.items()
-    ] + [
-        ("ceremonial_county", "", county, councils)
-        for county, councils in ceremonial_councils().items()
+        *looked_up.values(),
+        *(
+            _Area("ceremonial_county", county, councils)
+            for county, councils in ceremonial_councils().items()
+        ),
     ]
-    return [area for area in areas if len(area[3]) > 1]
+    return [area for area in areas if len(area.councils) > 1]
 
 
 def _in_name_order(*parts: Mapping[str, str]) -> dict[str, str]:
