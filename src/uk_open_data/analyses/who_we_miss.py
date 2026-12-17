@@ -74,6 +74,7 @@ from uk_open_data.analyses._steps import (
     named_areas,
     note_moved_codes,
     note_placed,
+    note_wider_areas,
     percent,
     read_min_share,
     read_threshold,
@@ -343,7 +344,8 @@ INFO = AnalysisInfo(
             name="catchment",
             label=LABELS["catchment"],
             description=(
-                "The area you serve: a list of local authority names or codes, "
+                "The area you serve: a list of local authority names or codes, or "
+                "of wider areas such as Kent, "
                 "or 'England', 'Wales' or 'England and Wales'. With postcodes "
                 "it can be left empty, and the analysis uses the local authorities "
                 "where most of your people live. Without postcodes it must be "
@@ -439,9 +441,9 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
             LOCAL_AUTHORITY,
         )
     places = None if placed is None else placed.codes
-    catchment = _catchment(
-        options.get("catchment"), residents, places, weights, min_share
-    )
+    wanted = options.get("catchment")
+    catchment = _catchment(wanted, residents, places, weights, min_share)
+    note_wider_areas(trail, wanted)
     if places is not None:
         weights = _keep_catchment(places, weights, catchment)
     groups = _count_groups(labels, weights, characteristic, by_hand, threshold)
@@ -1001,7 +1003,8 @@ def _catchment(
     if places is None:
         msg = (
             f"Fill in {said('catchment')}: a list of local authority names or "
-            "codes, or 'England', 'Wales' or 'England and Wales'. Without "
+            "codes, or of wider areas such as Kent, or 'England', 'Wales' or "
+            "'England and Wales'. Without "
             "postcodes the analysis cannot work it out."
         )
         raise AnalysisInputError(msg, option="catchment")

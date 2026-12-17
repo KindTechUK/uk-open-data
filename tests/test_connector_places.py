@@ -173,6 +173,128 @@ def test_a_name_only_part_of_a_councils_asks_which_is_meant() -> None:
     assert "figures" not in answer
 
 
+@pytest.mark.parametrize(
+    ("name", "councils", "kind"),
+    [
+        (
+            "Merseyside",
+            ["Knowsley", "Liverpool", "Sefton", "St. Helens", "Wirral"],
+            "a police force area, which holds 5",
+        ),
+        (
+            "Liverpool City Region",
+            ["Halton", "Knowsley", "Liverpool", "Sefton", "St. Helens", "Wirral"],
+            "a combined authority, which holds 6",
+        ),
+        (
+            # The county's districts, and Medway, which its police force covers.
+            "Kent",
+            [
+                "Ashford",
+                "Canterbury",
+                "Dartford",
+                "Dover",
+                "Folkestone and Hythe",
+                "Gravesham",
+                "Maidstone",
+                "Medway",
+                "Sevenoaks",
+                "Swale",
+                "Thanet",
+                "Tonbridge and Malling",
+                "Tunbridge Wells",
+            ],
+            "a county and a police force area, which together hold 13",
+        ),
+        (
+            # The region, which holds the combined authority of that name.
+            "North East",
+            [
+                "County Durham",
+                "Darlington",
+                "Gateshead",
+                "Hartlepool",
+                "Middlesbrough",
+                "Newcastle upon Tyne",
+                "North Tyneside",
+                "Northumberland",
+                "Redcar and Cleveland",
+                "South Tyneside",
+                "Stockton-on-Tees",
+                "Sunderland",
+            ],
+            "a region and a combined authority, which together hold 12",
+        ),
+    ],
+)
+def test_a_wider_area_asks_which_of_its_councils(
+    name: str, councils: list[str], kind: str
+) -> None:
+    answer = describe_place(name)
+
+    assert answer["status"] == "choose"
+    assert [match["name"] for match in answer["matches"]] == councils
+    assert answer["message"] == (
+        f"That is the name of {kind} local authorities. This describes one at a "
+        "time. Ask which one is meant, then call again with its code."
+    )
+    assert "figures" not in answer
+
+
+def test_a_county_council_is_its_districts_without_the_police_force_area() -> None:
+    # Kent County Council serves the county's districts, not Medway.
+    answer = describe_place("Kent County Council")
+
+    assert answer["status"] == "choose"
+    assert [match["name"] for match in answer["matches"]] == [
+        "Ashford",
+        "Canterbury",
+        "Dartford",
+        "Dover",
+        "Folkestone and Hythe",
+        "Gravesham",
+        "Maidstone",
+        "Sevenoaks",
+        "Swale",
+        "Thanet",
+        "Tonbridge and Malling",
+        "Tunbridge Wells",
+    ]
+    assert answer["message"] == (
+        "That is the name of a county, which holds 12 local authorities. This "
+        "describes one at a time. Ask which one is meant, then call again with "
+        "its code."
+    )
+
+
+def test_a_name_in_wider_areas_names_them() -> None:
+    answer = describe_place("Midlands")
+
+    assert answer["status"] == "not_found"
+    assert answer["message"] == (
+        "No local authority in England or Wales matched. Try the council's name, "
+        "a postcode district such as SE13, or an area code. These wider areas "
+        "have that in their name: East Midlands, West Midlands. Ask for one by "
+        "name to list its local authorities."
+    )
+
+
+def test_a_list_cut_short_says_how_many_matched() -> None:
+    answer = describe_place("North")
+
+    assert answer["status"] == "choose"
+    assert len(answer["matches"]) == 10
+    assert answer["message"] == (
+        "That is part of the name of each local authority listed, so it may mean "
+        "one of them or a wider area, such as a county. This describes one local "
+        "authority at a time. Ask which one is meant, then call again with its "
+        "code. 14 local authorities have that in their name, and the first 10 are "
+        "listed: ask for more of the name to narrow it. These wider areas have "
+        "that in their name: North East, North Wales, North West, York and North "
+        "Yorkshire. Ask for one by name to list its local authorities."
+    )
+
+
 def test_unknown_name_is_not_found_and_not_repeated() -> None:
     answer = describe_place("Atlantis-on-Sea")
 
@@ -413,6 +535,29 @@ def test_a_source_that_does_not_hold_the_figures_is_not_asked_again(
     )
 
 
+@pytest.mark.parametrize(
+    "error", [fakes.refused(403), requests.exceptions.SSLError("certificate refused")]
+)
+def test_a_failure_that_will_happen_again_is_not_asked_again(
+    error: Exception, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A source that turns the request away does so next time too (#249)."""
+
+    def refuse(*args: object, **kwargs: object) -> object:
+        raise error
+
+    monkeypatch.setattr(_deprivation, "load_imd", refuse)
+
+    answer = describe_place("Lewisham")
+
+    assert answer["status"] == "unavailable"
+    assert answer["message"] == (
+        "A data source turned the request away, or could not be reached safely. "
+        "Asking again will not help: this is a fault on the server or the "
+        "source, not in what you asked."
+    )
+
+
 def test_empty_place() -> None:
     assert describe_place("   ")["status"] == "not_found"
 
@@ -486,4 +631,9 @@ def test_damaged_postcode_table_is_reported_plainly(
     answer = describe_place("ZZ99")
 
     assert answer["status"] == "unavailable"
+    # Asking again would read the same table (#249).
+    assert answer["message"] == (
+        "The postcode table kept on this server could not be read. This is a "
+        "fault on the server, not in what you asked."
+    )
     assert "ZZ99" not in json.dumps(answer).upper()

@@ -350,7 +350,8 @@ def _layer_url(service_url: str) -> str:
     neighbourhoods at full extent hold only layer 3. A service is asked for
     its layers once and the answer is kept. When it cannot be asked, or
     lists no layer, layer 0 is tried and nothing is kept, so the next call
-    asks again.
+    asks again. A service that cannot be reached, or answers that it is down
+    or busy, is not tried at layer 0: its failure is raised.
     """
     if service_url not in _LAYERS:
         layer = _first_layer(service_url)
@@ -368,6 +369,11 @@ def _first_layer(service_url: str) -> int | None:
         # The service cannot be reached: asking for layer 0 would wait again.
         raise
     except (requests.exceptions.RequestException, ValueError) as error:
+        if _http.status(error) is not None and not _http.lasting(error):
+            # The service is down or busy. Layer 0 may not be its layer, and a
+            # refusal there would seem to last, though asking again could
+            # find the layer.
+            raise
         logger.warning("Could not list the layers of %s: %s", service_url, error)
         return None
     number = layers[0].get("id") if layers else None
@@ -384,18 +390,25 @@ def _ask(url: str, params: dict[str, Any]) -> dict[str, Any]:
     """Ask a boundary service, raising when it answers with an error.
 
     The service can answer 200 with an error in the body, so that is checked
-    as well as the status.
+    as well as the status. The error raised carries the code in the body as
+    its status, so 499 for a service that has gone is known to last.
 
     Raises:
         requests.RequestException: If the service cannot be reached, or
             answers with an error.
     """
-    answer = _http.get(url, params=params).json()
+    reply = _http.get(url, params=params)
+    answer = reply.json()
     if isinstance(answer, dict) and answer.get("error"):
         error = answer["error"]
-        reason = error.get("message") if isinstance(error, dict) else error
-        msg = f"The boundary service answered with an error: {reason}"
-        raise requests.HTTPError(msg)
+        details = error if isinstance(error, dict) else {"message": error}
+        code = details.get("code")
+        response = None
+        if isinstance(code, int):
+            reply.status_code = code
+            response = reply
+        msg = f"The boundary service answered with an error: {details.get('message')}"
+        raise requests.HTTPError(msg, response=response)
     return answer
 
 
