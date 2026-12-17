@@ -2317,8 +2317,10 @@ nothing the result does not already hold. People are shown in bands, and the
 lowest band includes zero. Hover over an area in a browser to see its name and
 value. The colours adapt to a dark page.</p>
 <p>A picture shows one layer, and its title says what the colour shows: "People
-reached, by neighbourhood". The first layer of a map is drawn in blue and the
-second in orange, so two pictures of one result do not look like the same
+reached, by neighbourhood". A layer about the place, such as deprivation or
+need, is drawn in blue. A layer about your own work, such as people reached
+or provision, is drawn in orange. So a measure keeps its colour from one
+analysis to the next, and two pictures of one result do not look like the same
 measure. The shaded areas sit in a frame with a scale line. Up to twelve
 local authorities are named one by one; neighbourhoods are named by the local
 authority they are in. A name that would cover most of a small place is
@@ -2665,7 +2667,7 @@ against the share of residents of the area you serve.</p>
 <tr>
 <td><code>catchment</code></td>
 <td>worked out</td>
-<td>A local authority name or code, a list of them in one nation, or <code>"England"</code> or <code>"Wales"</code>. A council's code from any year finds it, as in <a href="#need-against-reach">need against reach</a></td>
+<td>A local authority name or code, a wider area such as Kent, a list of them in one nation, or <code>"England"</code> or <code>"Wales"</code>. A council's code from any year finds it, as in <a href="#need-against-reach">need against reach</a></td>
 </tr>
 <tr>
 <td><code>catchment_min_share</code></td>
@@ -2808,7 +2810,7 @@ against the share of residents of the area you serve.</p>
 <tr>
 <td><code>catchment</code></td>
 <td>worked out</td>
-<td>A local authority name or code, or a list of them, in England and Wales, or <code>"England"</code>, <code>"Wales"</code> or <code>"England and Wales"</code></td>
+<td>A local authority name or code, a wider area such as Kent, or a list of them, in England and Wales, or <code>"England"</code>, <code>"Wales"</code> or <code>"England and Wales"</code></td>
 </tr>
 <tr>
 <td><code>catchment_min_share</code></td>
@@ -3072,7 +3074,15 @@ with the note the copy was kept with.
 every built-in need at once, with everything else the analyses use, and
 <code>clear_caches()</code> forgets what every dataset fetched.</p>
 <p>The area you serve should hold the places you do not reach yet as well. Name it with <code>catchment</code>: a
-list of local authorities, or a country. When you leave it out, the analysis
+list of local authorities, or a country. An entry can also be a wider area: a
+region, a county, a police force area or a combined authority, such as
+"Kent", "Merseyside" or "Greater Manchester". It stands for those of its local
+authorities the figures list, and the result names them and cites ONS's
+lookups. Areas of the same name are one, so "Kent" adds Medway, which its
+police force covers, but "Kent County Council" is the county's districts alone.
+A council's own name is matched first, so "North Yorkshire" is the council, not
+the police force area that adds York. A wider area none of whose local authorities the figures
+list is an input problem that says why, as for a council. When you leave it out, the analysis
 works the area out as the first analysis does: each local authority that holds
 at least 5% of the people located (<code>catchment_min_share</code>). When none does,
 every local authority the need figures cover is compared.</p>
@@ -3215,7 +3225,7 @@ that a run kept off the network stays off it.</p>
 <tr>
 <td><code>catchment</code></td>
 <td>worked out</td>
-<td>A local authority name or code, a list of them, or <code>"England"</code>, <code>"Wales"</code> or <code>"England and Wales"</code></td>
+<td>A local authority name or code, a wider area such as Kent, a list of them, or <code>"England"</code>, <code>"Wales"</code> or <code>"England and Wales"</code></td>
 </tr>
 <tr>
 <td><code>catchment_min_share</code></td>
@@ -3337,11 +3347,18 @@ long-term physical or mental health condition limits their day-to-day
 activities a little or a lot. Its answers match: "Yes, a lot" and "Yes, a
 little" are Disabled, and "Not at all" and "No" are Not disabled.</p>
 <ul>
-<li><strong>Labels that say disabled, disability, impairment or limited</strong> match, such as "Disabled", "Learning disability" or "Visually impaired".</li>
-<li><strong>A "no" before that word</strong> makes the label Not disabled, as in "Not disabled", "No known disability" or "I don't have a disability".</li>
-<li><strong>A label that ends in "No"</strong> is Not disabled too, as in "Disability: No".</li>
-<li><strong>A condition named on its own</strong> matches nothing, such as "Deaf" or "Mental health condition", because the census counts people whose condition does not limit them as not disabled. Set where such labels belong with <code>groups</code>, as for single letters such as "Y" and "N".</li>
+<li><strong>Labels that say disabled, disability or impairment</strong> match, such as "Disabled", "Learning disability" or "Visually impaired". So do the Welsh "anabl" and "anabledd".</li>
+<li><strong>"Limited" matches as the census uses it</strong>, as in "Limited a lot", "Not limited" or "Not limited by my condition". "Limited English" or "Limited mobility" matches nothing.</li>
+<li><strong>A "no" just before that word</strong> makes the label Not disabled, as in "Not disabled", "No known disability", "I haven't got a disability", "Disability: Not disabled" or "Ddim yn anabl". Only small words such as "have a" may stand between them. A label with other words between, such as "Not registered disabled", "No support needs but disabled" or "No physical disability", matches nothing, because it does not say clearly whether the person is disabled.</li>
+<li><strong>A label that ends in "No"</strong> is Not disabled too, as in "Disability: No", and so is one that names disability and ends in a Welsh "no", as in "Anabl: Nac oes". So is one that holds the census's "Not at all", as in "Not at all limited". One that holds both "Yes" and "No", such as "Yes/No", matches nothing.</li>
+<li><strong>A condition named on its own</strong> matches nothing, such as "Deaf" or "Mental health condition", because the census counts people whose condition does not limit them as not disabled. Set where such labels belong with <code>groups</code>, as for single letters such as "Y" and "N", and for Welsh answers such as "Oes" and "Nac oes".</li>
 </ul>
+<p>People whose labels match nothing are left out of both shares. When most of
+them belong to one group, that group's share comes out too low. Codes that
+list kinds of disability, such as HESA's, show how: a code for a physical
+impairment matches Disabled, but codes for a learning difference, a long-term
+illness or a mental health condition match nothing. If your records use such
+codes, set the ones that match nothing in <code>groups</code>.</p>
 <p>A plain "Yes" is read as an answer to "Are you disabled?". If your form asked
 whether people have "a disability or a long-term health condition", a yes also
 takes in people the census counts as not disabled, so set where your answers
@@ -3486,7 +3503,7 @@ group against the share of residents.</p>
 <tr>
 <td><code>catchment</code></td>
 <td>worked out from postcodes</td>
-<td>A local authority name or code, a list of them, or <code>"England"</code>, <code>"Wales"</code> or <code>"England and Wales"</code>. Needed when there are no postcodes. A council's code or name from any year is taken as today's, as in <a href="#need-against-reach">need against reach</a></td>
+<td>A local authority name or code, a wider area such as Kent, a list of them, or <code>"England"</code>, <code>"Wales"</code> or <code>"England and Wales"</code>. Needed when there are no postcodes. A council's code or name from any year is taken as today's, as in <a href="#need-against-reach">need against reach</a></td>
 </tr>
 <tr>
 <td><code>catchment_min_share</code></td>
@@ -3662,7 +3679,7 @@ on provision.</p>
 <tr>
 <td><code>catchment</code></td>
 <td>England and Wales</td>
-<td>A local authority name or code, a list of them, or <code>"England"</code>, <code>"Wales"</code> or <code>"England and Wales"</code></td>
+<td>A local authority name or code, a wider area such as Kent, a list of them, or <code>"England"</code>, <code>"Wales"</code> or <code>"England and Wales"</code></td>
 </tr>
 <tr>
 <td><code>top</code></td>
@@ -3902,7 +3919,7 @@ two layers, <code>distance</code> and <code>need</code>.</p>
 <tr>
 <td><code>catchment</code></td>
 <td>England and Wales</td>
-<td>A local authority name or code, a list of them, or <code>"England"</code>, <code>"Wales"</code> or <code>"England and Wales"</code>. A council's code or name from any year is taken as today's, as in <a href="#need-against-reach">need against reach</a></td>
+<td>A local authority name or code, a wider area such as Kent, a list of them, or <code>"England"</code>, <code>"Wales"</code> or <code>"England and Wales"</code>. A council's code or name from any year is taken as today's, as in <a href="#need-against-reach">need against reach</a></td>
 </tr>
 <tr>
 <td><code>within_km</code></td>
