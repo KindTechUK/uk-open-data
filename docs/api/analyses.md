@@ -387,11 +387,12 @@ print(result.code)
 # uk-open-data 0.2.0. This runs it again with
 # the same settings. No row or heading of your table is written
 # here: put the name of your own column beside each role.
-import pandas as pd
+import csv
 
 from uk_open_data.analyses import run_analysis
 
-data = pd.read_csv("your-table.csv")
+with open("your-table.csv", newline="", encoding="utf-8-sig") as file:
+    data = list(csv.DictReader(file))
 result = run_analysis(
     "reach-deprivation",
     data,
@@ -979,8 +980,8 @@ It accepts three shapes of data:
 | `group_counts` | `group`, `count` | Already totalled by group |
 | `people` | `group` | One row per person, with their group and no location |
 
-The `group` column holds each person's ethnic group, or their sex, in your own
-words. The analysis matches each label to a group the 2021 Census publishes,
+The `group` column holds each person's ethnic group, their sex, or whether
+they are disabled, in your own words. The analysis matches each label to a group the 2021 Census publishes,
 counts your people by group, and sets each group's share of your people
 against its share of the residents of **the area you serve**. A group is
 **under-represented** when its share of your people is below four fifths of
@@ -992,6 +993,7 @@ Choose what the column holds with the `characteristic` option:
 | --- | --- | --- |
 | `"ethnic_group"` (default) | Asian, Black, Mixed, White, Other | TS021 |
 | `"sex"` | Female, Male | TS008 |
+| `"disability"` | Disabled, Not disabled | TS038 |
 
 Labels are matched by their wording. "Black Caribbean" is Black, "White and
 Black Caribbean" is Mixed, "Any other ethnic group" is Other, and "Not stated"
@@ -1011,9 +1013,38 @@ result = run_analysis(
 result.table("by_group").to_frame()
 ```
 
+The census counts a person as disabled under the Equality Act 2010 when a
+long-term physical or mental health condition limits their day-to-day
+activities a little or a lot. Its answers match: "Yes, a lot" and "Yes, a
+little" are Disabled, and "Not at all" and "No" are Not disabled.
+
+- **Labels that say disabled, disability or impairment** match, such as "Disabled", "Learning disability" or "Visually impaired". So do the Welsh "anabl" and "anabledd".
+- **"Limited" matches as the census uses it**, as in "Limited a lot", "Not limited" or "Not limited by my condition". "Limited English" or "Limited mobility" matches nothing.
+- **A "no" just before that word** makes the label Not disabled, as in "Not disabled", "No known disability", "I haven't got a disability", "Disability: Not disabled" or "Ddim yn anabl". Only small words such as "have a" may stand between them. A label with other words between, such as "Not registered disabled", "No support needs but disabled" or "No physical disability", matches nothing, because it does not say clearly whether the person is disabled.
+- **A label that ends in "No"** is Not disabled too, as in "Disability: No", and so is one that names disability and ends in a Welsh "no", as in "Anabl: Nac oes". So is one that holds the census's "Not at all", as in "Not at all limited". One that holds both "Yes" and "No", such as "Yes/No", matches nothing.
+- **A label that rules out every condition** is Not disabled, as in the census's "No long term physical or mental health conditions", "No long-term condition" or "None of the above". One that rules out one kind only, such as "No mental health condition" or "No known physical disability", matches nothing. Nor does a "no" to something else, such as "No reply" or "No support needs".
+- **A condition named on its own** matches nothing, such as "Deaf" or "Mental health condition", because the census counts people whose condition does not limit them as not disabled. Set where such labels belong with `groups`, as for single letters such as "Y" and "N", and for Welsh answers such as "Oes" and "Nac oes".
+
+If you read your file with pandas, pass `keep_default_na=False` to `read_csv` or
+`read_excel`. Otherwise pandas reads the label "None" as an empty cell, and those
+people are left out. The command line keeps the label.
+
+People whose labels match nothing are left out of both shares. When a group is
+more common among them than among the people matched, its share comes out too
+low. Codes that list kinds of disability, such as HESA's, show how: a code for
+a physical impairment matches Disabled, but codes for a learning difference, a
+long-term illness or a mental health condition match nothing. If your records
+use such codes, set the ones that match nothing in `groups`.
+
+A plain "Yes" is read as an answer to "Are you disabled?". If your form asked
+whether people have "a disability or a long-term health condition", a yes also
+takes in people the census counts as not disabled, so set where your answers
+belong with `groups`. The result asks about this in its checks.
+
 The result names the census groups. It never repeats one of your own labels.
-The `group` role lists the census group names as its `reported_values`,
-because a label of yours can be the same as one of them.
+The `group` role lists the census group names, and the names of the
+characteristics such as "Disability", as its `reported_values`, because a
+label of yours can be the same as one of them.
 
 With postcodes the analysis works out the area you serve as the first analysis does: the
 local authorities that each hold at least 5% of the people it could place.
