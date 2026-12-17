@@ -954,6 +954,19 @@ def test_the_label_none_is_not_repeated_when_no_group_is_missed(nomis):
     assert find_row_values(result.to_dict(), ["None"]) == []
 
 
+def test_the_code_reads_the_label_none_as_a_label(nomis, tmp_path, monkeypatch, capsys):
+    # pandas reads a cell that says "None" as empty, so code that read the
+    # table with it left these people out and gave other figures.
+    (tmp_path / "your-table.csv").write_text("group,count\nYes,30\nNone,170\n")
+    monkeypatch.chdir(tmp_path)
+    rows = [{"group": "Yes", "count": 30}, {"group": "None", "count": 170}]
+    result = run_analysis(ANALYSIS_ID, rows, options=BY_DISABILITY)
+    assert result.figure("people_matched").value == 200
+    code = result.code.replace('"group": ""', '"group": "group"')
+    exec(code.replace('"count": ""', '"count": "count"'), {})
+    assert "People matched to a census group 200" in capsys.readouterr().out
+
+
 def test_grouping_by_disability_asks_what_a_yes_meant(nomis):
     by_disability = _run(DISABILITY_CLIENTS, options=BY_DISABILITY)
     (check,) = [c for c in by_disability.checks if c.id == "disability_question"]
