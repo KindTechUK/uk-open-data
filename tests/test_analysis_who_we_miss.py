@@ -864,9 +864,18 @@ def test_people_can_be_grouped_by_disability(nomis):
         ("No support needs but disabled", None),
         ("No, but I have a disability", None),
         ("Yes/No", None),
+        ("Not disabled - learning disability", None),
+        # A negation may turn round any word for disability in the label.
+        ("Disability: Not disabled", "Not disabled"),
+        ("I don't have a disability or impairment", "Not disabled"),
+        ("I have not got a disability", "Not disabled"),
+        ("I haven't got a disability", "Not disabled"),
+        ("Not at all limited", "Not disabled"),
+        ("Not limited by my condition", "Not disabled"),
         # "Limited" says disabled only as the census uses it.
         ("Day-to-day activities limited a little", "Disabled"),
         ("Limited English", None),
+        ("Limited in English", None),
         ("Limited mobility", None),
         # Welsh.
         ("Anabl", "Disabled"),
@@ -875,6 +884,11 @@ def test_people_can_be_grouped_by_disability(nomis):
         ("Dim anabledd", "Not disabled"),
         ("Heb anabledd", "Not disabled"),
         ("Nid yw'n anabl", "Not disabled"),
+        ("Anabledd: Dim", "Not disabled"),
+        ("Anabl: Nac oes", "Not disabled"),
+        ("Ydych chi'n anabl? Nac ydw", "Not disabled"),
+        # Welsh yes and no on their own are set in `groups`.
+        ("Nac oes", None),
         # A condition named without saying it disables is set in `groups`.
         ("Deaf", None),
         ("Colour blind", None),

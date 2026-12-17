@@ -1013,9 +1013,9 @@ activities a little or a lot. Its answers match: "Yes, a lot" and "Yes, a
 little" are Disabled, and "Not at all" and "No" are Not disabled.
 
 - **Labels that say disabled, disability or impairment** match, such as "Disabled", "Learning disability" or "Visually impaired". So do the Welsh "anabl" and "anabledd".
-- **"Limited" matches as the census uses it**, as in "Limited a lot" or "Not limited". "Limited English" or "Limited mobility" matches nothing.
-- **A "no" just before that word** makes the label Not disabled, as in "Not disabled", "No known disability", "I don't have a disability" or "Ddim yn anabl". Only small words such as "have a" may stand between them. A label with other words between, such as "Not registered disabled" or "No support needs but disabled", matches nothing, because it does not say clearly whether the person is disabled.
-- **A label that ends in "No"** is Not disabled too, as in "Disability: No". One that holds both "Yes" and "No", such as "Yes/No", matches nothing.
+- **"Limited" matches as the census uses it**, as in "Limited a lot", "Not limited" or "Not limited by my condition". "Limited English" or "Limited mobility" matches nothing.
+- **A "no" just before that word** makes the label Not disabled, as in "Not disabled", "No known disability", "I haven't got a disability", "Disability: Not disabled" or "Ddim yn anabl". Only small words such as "have a" may stand between them. A label with other words between, such as "Not registered disabled", "No support needs but disabled" or "No physical disability", matches nothing, because it does not say clearly whether the person is disabled.
+- **A label that ends in "No"** is Not disabled too, as in "Disability: No", and so is one that names disability and ends in a Welsh "no", as in "Anabl: Nac oes". So is one that holds the census's "Not at all", as in "Not at all limited". One that holds both "Yes" and "No", such as "Yes/No", matches nothing.
 - **A condition named on its own** matches nothing, such as "Deaf" or "Mental health condition", because the census counts people whose condition does not limit them as not disabled. Set where such labels belong with `groups`, as for single letters such as "Y" and "N", and for Welsh answers such as "Oes" and "Nac oes".
 
 People whose labels match nothing are left out of both shares. When most of
