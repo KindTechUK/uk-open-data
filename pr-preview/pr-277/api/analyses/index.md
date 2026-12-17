@@ -847,13 +847,18 @@ every built-in need at once, with everything else the analyses use, and
 
 The area you serve should hold the places you do not reach yet as well. Name it with `catchment`: a
 list of local authorities, or a country. An entry can also be a wider area: a
-region, a county, a police force area or a combined authority, such as
-"Kent", "Merseyside" or "Greater Manchester". It stands for those of its local
-authorities the figures list, and the result names them and cites ONS's
-lookups. Areas of the same name are one, so "Kent" adds Medway, which its
+region, a county, a police force area, a combined authority or a ceremonial
+county, such as "Kent", "Merseyside", "Greater Manchester" or "Berkshire". It
+stands for those of its local authorities the figures list, and the result
+names them and cites ONS's lookups, or the Lieutenancies Act 1997 for a
+ceremonial county. Areas of the same name are one, so "Kent" adds Medway, which its
 police force covers, but "Kent County Council" is the county's districts alone.
+An area's ONS code is that one area, so E10000016 is Kent the county too.
 A council's own name is matched first, so "North Yorkshire" is the council, not
-the police force area that adds York. A wider area none of whose local authorities the figures
+the police force area that adds York. When a name could be read another way, a
+warning says how it was read: that "Kent" is all three of its areas, of which the
+county holds 12 councils, or that "Dorset" is the council, though Dorset's police
+force area also holds Bournemouth, Christchurch and Poole. A wider area none of whose local authorities the figures
 list is an input problem that says why, as for a council. When you leave it out, the analysis
 works the area out as the first analysis does: each local authority that holds
 at least 5% of the people located (`catchment_min_share`). When none does,
