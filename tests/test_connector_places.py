@@ -317,8 +317,21 @@ def test_a_council_named_like_a_wider_area_says_what_else_it_holds() -> None:
     assert (
         "County Durham is read as the council. A police force area of that name "
         "also holds Darlington (E23000008), and a ceremonial county Darlington, "
-        "Hartlepool and Stockton-on-Tees. Ask for them by name to describe them too."
+        "Hartlepool and Stockton-on-Tees. The ceremonial county holds only part of "
+        "Stockton-on-Tees, but figures are for the whole council. Ask for them by "
+        "name to describe them too."
     ) in answer["warnings"]
+
+
+def test_a_council_the_index_does_not_hold_is_not_offered_by_name() -> None:
+    # The small England of the tests holds North Yorkshire but not York, which
+    # would not be found when asked for by name.
+    [warning] = describe_place("North Yorkshire")["warnings"]
+
+    assert warning.endswith(
+        "Ask for them by name to describe them too. The figures here do not cover York."
+    )
+    assert describe_place("York")["status"] == "not_found"
 
 
 # Kent County Council serves the county's districts, not Medway, and the

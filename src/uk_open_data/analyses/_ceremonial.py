@@ -154,6 +154,10 @@ CEREMONIAL_COUNTIES: dict[str, tuple[str, ...]] = {
     "City of London": ("E09000001",),
 }
 
+# Stockton-on-Tees, the one council the Act splits: north of the River Tees is in
+# Durham and the rest in North Yorkshire.
+SPLIT_COUNCIL = "E06000004"
+
 
 @cache
 def ceremonial_councils() -> dict[str, dict[str, str]]:

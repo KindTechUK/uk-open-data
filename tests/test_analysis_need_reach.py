@@ -902,6 +902,21 @@ def test_a_name_of_several_areas_warns_how_it_was_read(nomis):
     ) in result.warnings
 
 
+def test_a_code_is_offered_only_when_it_adds_every_council_named(nomis):
+    # Durham's police force area has a code, but adds only Darlington.
+    need = (*NEED, ("E06000047", "County Durham", 900))
+    with mock.patch(f"{__name__}.NEED", need):
+        result = _run(_counts(County_Durham=30), options={"catchment": "Durham"})
+
+    assert (
+        "County Durham is read as the council. A police force area of that name "
+        "also holds Darlington (E23000008), and a ceremonial county Darlington, "
+        "Hartlepool and Stockton-on-Tees. The ceremonial county holds only part of "
+        "Stockton-on-Tees, but figures are for the whole council. To include them, "
+        "name them too."
+    ) in result.warnings
+
+
 def test_a_ceremonial_county_served_cites_the_act(nomis):
     # Cheshire's ceremonial county and police force area are its four councils,
     # of which the need figures list Halton and Warrington.

@@ -19,7 +19,7 @@ import narwhals as nw
 
 from uk_open_data._nations import NATIONS, nations_label
 from uk_open_data.analyses._answers import names, sentence_case
-from uk_open_data.analyses._ceremonial import ceremonial_councils
+from uk_open_data.analyses._ceremonial import SPLIT_COUNCIL, ceremonial_councils
 from uk_open_data.analyses._inputs import is_blank, tidy_postcode, to_count
 from uk_open_data.analyses._labels import LABELS, said
 from uk_open_data.analyses._model import (
@@ -221,13 +221,20 @@ class AlsoNamed(NamedTuple):
             for Dorset: "Dorset is read as the council. A police force area and a
             ceremonial county of that name also hold Bournemouth, Christchurch
             and Poole (E23000039)."
-        them: "it" when they add one council, else "them".
-        has_code: Whether one of the areas has an ONS code a person can give.
+        added: The councils the areas add, code to name, in name order.
+        has_code: Whether an area that adds them all has an ONS code a person
+            can give. Durham's police force area has one, but adds only
+            Darlington of the three its ceremonial county does.
     """
 
     said: str
-    them: str
+    added: Mapping[str, str]
     has_code: bool
+
+    @property
+    def them(self) -> str:
+        """How to say the councils added: "it" for one, else "them"."""
+        return "it" if len(self.added) == 1 else "them"
 
 
 # The kinds of wider area, as an answer says each, in the order they are named.
@@ -380,11 +387,21 @@ def also_named(place: str, given: Collection[str] = ()) -> AlsoNamed | None:
         ],
         before=" of that name also",
     )
-    added = {code for area in trimmed for code in area.councils}
+    added = _in_name_order(*(area.councils for area in trimmed))
+    split = any(
+        area.kind == "ceremonial_county" and SPLIT_COUNCIL in area.councils
+        for area in trimmed
+    )
+    part = (
+        f" The ceremonial county holds only part of {added[SPLIT_COUNCIL]}, but "
+        "figures are for the whole council."
+        if split
+        else ""
+    )
     return AlsoNamed(
-        f"{local_authorities()[council]} is read as the council. {held}.",
-        "it" if len(added) == 1 else "them",
-        any(area.code for area in trimmed),
+        f"{local_authorities()[council]} is read as the council. {held}.{part}",
+        added,
+        any(area.code and area.councils.keys() == added.keys() for area in trimmed),
     )
 
 
