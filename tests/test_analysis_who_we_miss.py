@@ -829,51 +829,54 @@ def test_people_can_be_grouped_by_disability(nomis):
 @pytest.mark.parametrize(
     ("label", "group"),
     [
-        ("Disabled", "Disabled"),
-        ("Yes", "Disabled"),
+        # The census's own answers.
         ("Yes, a lot", "Disabled"),
         ("Yes, a little", "Disabled"),
+        ("Day-to-day activities limited a little", "Disabled"),
+        ("Not at all", "Not disabled"),
+        ("No", "Not disabled"),
+        # Words for disability, and a plain yes.
+        ("Disabled", "Disabled"),
+        ("Yes", "Disabled"),
         ("Has a disability", "Disabled"),
         ("Learning disabilities", "Disabled"),
-        ("No", "Not disabled"),
-        ("None", "Not disabled"),
+        ("Physical impairment", "Disabled"),
+        ("Visually impaired", "Disabled"),
+        ("Limited a lot", "Disabled"),
+        ("Disability: Yes", "Disabled"),
+        ("Disabled without support", "Disabled"),
+        # A negation just before a word for disability, with only small words
+        # between them.
         ("Not disabled", "Not disabled"),
         ("Non-disabled", "Not disabled"),
         ("No disability", "Not disabled"),
-        ("Not at all", "Not disabled"),
-        ("Without a disability", "Not disabled"),
-        ("Not limited", "Not disabled"),
-        ("Limited a lot", "Disabled"),
-        ("Disabled without support", "Disabled"),
-        ("Physical impairment", "Disabled"),
-        ("Visually impaired", "Disabled"),
         ("No impairment", "Not disabled"),
+        ("Not limited", "Not disabled"),
+        ("Not limited by my condition", "Not disabled"),
+        ("Without a disability", "Not disabled"),
         ("I do not have a disability", "Not disabled"),
         ("I don't have a disability", "Not disabled"),
-        ("Does not consider themselves disabled", "Not disabled"),
-        ("No known disability", "Not disabled"),
-        ("Disability: No", "Not disabled"),
-        ("Disability: Yes", "Disabled"),
-        ("Disabled - no support needed", None),
+        ("I don't have a disability or impairment", "Not disabled"),
+        ("I have not got a disability", "Not disabled"),
+        ("I haven't got a disability", "Not disabled"),
         ("I do not consider myself to have a disability", "Not disabled"),
+        ("Does not consider themselves disabled", "Not disabled"),
         ("No longer disabled", "Not disabled"),
-        # A negation further back than the words about disability leaves it
-        # unclear whether the person is disabled.
+        ("Disability: Not disabled", "Not disabled"),
+        ("No known disability", "Not disabled"),
+        # A label that ends in no, or holds "not at all".
+        ("None", "Not disabled"),
+        ("Disability: No", "Not disabled"),
+        ("Not at all limited", "Not disabled"),
+        # Unclear: a negation further back, or both a yes and a no.
         ("Not registered disabled", None),
         ("Not registered as disabled", None),
         ("No support needs but disabled", None),
         ("No, but I have a disability", None),
-        ("Yes/No", None),
         ("Not disabled - learning disability", None),
-        # A negation may turn round any word for disability in the label.
-        ("Disability: Not disabled", "Not disabled"),
-        ("I don't have a disability or impairment", "Not disabled"),
-        ("I have not got a disability", "Not disabled"),
-        ("I haven't got a disability", "Not disabled"),
-        ("Not at all limited", "Not disabled"),
-        ("Not limited by my condition", "Not disabled"),
-        # "Limited" says disabled only as the census uses it.
-        ("Day-to-day activities limited a little", "Disabled"),
+        ("Disabled - no support needed", None),
+        ("Yes/No", None),
+        # "Limited" as the census would not use it.
         ("Limited English", None),
         ("Limited in English", None),
         ("Limited mobility", None),
@@ -887,12 +890,17 @@ def test_people_can_be_grouped_by_disability(nomis):
         ("Anabledd: Dim", "Not disabled"),
         ("Anabl: Nac oes", "Not disabled"),
         ("Ydych chi'n anabl? Nac ydw", "Not disabled"),
-        # Welsh yes and no on their own are set in `groups`.
+        ("Anabl: Oes/Nac oes", None),
+        ("Anabl? Oes / Nac oes", None),
+        # A Welsh yes or no on its own is set in `groups`.
         ("Nac oes", None),
         # A condition named without saying it disables is set in `groups`.
         ("Deaf", None),
         ("Colour blind", None),
+        ("Long-term health condition", None),
+        ("Mental health condition", None),
         ("Y", None),
+        # Answers that are not known.
         ("Prefer not to say", None),
         ("Not known", None),
         ("Don't know", None),
@@ -903,8 +911,6 @@ def test_people_can_be_grouped_by_disability(nomis):
         ("Do not wish to disclose disability", None),
         ("Don't know if disabled", None),
         ("Unsure whether disabled", None),
-        ("Long-term health condition", None),
-        ("Mental health condition", None),
     ],
 )
 def test_disability_labels_are_matched_by_their_wording(nomis, label, group):
