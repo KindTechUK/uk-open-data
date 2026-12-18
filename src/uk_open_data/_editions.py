@@ -27,12 +27,7 @@ from uk_open_data.connectivity.api import CONNECTIVITY_2025_URL, CONNECTIVITY_PA
 from uk_open_data.fuel_poverty.api import RELEASE_PAGE
 from uk_open_data.geo.api import _ask
 from uk_open_data.imd.api import ENGLAND_IMD_2025_URL
-from uk_open_data.postcodes.offline import (
-    _NATIONS_KEPT,
-    PUBLISHED_TABLE,
-    SOURCE_NAME,
-    _source_rows,
-)
+from uk_open_data.postcodes.offline import PUBLISHED_TABLE, SOURCE_NAME, _kept_rows
 
 # The Open Geography Portal's search, and the account ONS publishes from.
 PORTAL_SEARCH = "https://www.arcgis.com/sharing/rest/search"
@@ -206,33 +201,32 @@ def _postcode_lookup(dataset: str) -> Newer | None:
             "f": "json",
         },
     )
-    # The portal lists the newest first, so an edition published twice, as a
-    # correction, is the item it lists first.
-    editions: dict[date, tuple[str, str]] = {}
-    for item in answer.get("results") or []:
-        if match := _LOOKUP_TITLE.fullmatch(str(item.get("title") or "")):
-            edition = match["edition"]
-            editions.setdefault(_month(edition), (edition, str(item.get("id"))))
-    if not editions:
+    # Each edition's item on the portal, by the edition's name. The portal
+    # lists the newest first, so an edition published twice, as a correction,
+    # is the item it lists first.
+    items: dict[str, str] = {}
+    for result in answer.get("results") or []:
+        if match := _LOOKUP_TITLE.fullmatch(str(result.get("title") or "")):
+            items.setdefault(match["edition"], str(result.get("id")))
+    if not items:
         msg = (
             f"The Open Geography Portal lists no edition of '{SOURCE_NAME}'. ONS "
             "may have renamed the lookup: find its new title and change "
             "SOURCE_NAME in postcodes/offline.py."
         )
         raise ValueError(msg)
-    newest = max(editions)
-    if newest <= _month(pinned):
+    found = max(items, key=_month)
+    if _month(found) <= _month(pinned):
         return None
-    found, item = editions[newest]
     return Newer(
         dataset=dataset,
         pinned=pinned,
         found=found,
-        url=f"{PORTAL_ITEM_PAGE}{item}",
+        url=f"{PORTAL_ITEM_PAGE}{items[found]}",
         change=(
             f"The steps in [How is the postcode table refreshed?]({POSTCODE_REFRESH})"
         ),
-        note=_council_codes_note(item),
+        note=_council_codes_note(items[found]),
     )
 
 
@@ -266,23 +260,17 @@ def _month(edition: str) -> date:
 def _new_council_codes(item: str) -> list[str]:
     """The English and Welsh council codes in an edition the package doesn't know.
 
-    The edition's file is downloaded and read as the table is built from it:
-    only postcodes placed in a neighbourhood of England or Wales count, so a
-    pseudo code for a postcode ONS cannot place is not a council.
+    The edition's file is downloaded and read as the table is built from it,
+    so only the councils of the postcodes the table keeps count.
 
     Raises:
         ValueError: If no postcode in the file is placed in England or Wales,
             so there are no codes to check, not merely no new ones.
     """
-    content = _http.get(f"{PORTAL_ITEMS}/{item}/data").content
     with tempfile.TemporaryDirectory() as folder:
         source = Path(folder) / "lookup.zip"
-        source.write_bytes(content)
-        codes = {
-            row["ladcd"].strip()
-            for row in _source_rows(source)
-            if row["lsoa21cd"].strip().startswith(_NATIONS_KEPT)
-        }
+        source.write_bytes(_http.get(f"{PORTAL_ITEMS}/{item}/data").content)
+        codes = {council for _, _, council in _kept_rows(source)}
     if not codes:
         msg = "The lookup places no postcode in England or Wales."
         raise ValueError(msg)
@@ -311,30 +299,29 @@ def _fuel_poverty(dataset: str) -> Newer | None:
             "fields": "title,link",
         },
     ).json()
-    # Each release by its year and the year of its data, with its title and page.
-    releases = [
-        ((int(match["year"]), int(match["data"])), match[0], url)
-        for match, url in _titled(
-            answer.get("results") or [], _FUEL_POVERTY_DATA, "link"
-        )
-    ]
+    releases = _titled(answer.get("results") or [], _FUEL_POVERTY_DATA, "link")
     if not releases:
         msg = "gov.uk's search finds no sub-regional fuel poverty data."
         raise ValueError(msg)
-    pinned = next((release for release in releases if release[2] == RELEASE_PAGE), None)
+    pinned = next((match for match, url in releases if url == RELEASE_PAGE), None)
     if pinned is None:
         msg = f"gov.uk's search does not list the pinned release, {RELEASE_PAGE}."
         raise ValueError(msg)
-    years, found, url = max(releases, key=lambda release: release[0])
-    if years <= pinned[0]:
+    newest, url = max(releases, key=lambda release: _release_years(release[0]))
+    if _release_years(newest) <= _release_years(pinned):
         return None
     return Newer(
         dataset=dataset,
-        pinned=pinned[1],
-        found=found,
+        pinned=pinned[0],
+        found=newest[0],
         url=url,
         change="`RELEASE_PAGE` in fuel_poverty/api.py",
     )
+
+
+def _release_years(release: re.Match[str]) -> tuple[int, int]:
+    """A fuel poverty release's year and its data's year, which order releases."""
+    return int(release["year"]), int(release["data"])
 
 
 def _connectivity(dataset: str) -> Newer | None:
@@ -354,23 +341,17 @@ def _connectivity(dataset: str) -> Newer | None:
     files = _data_files(CONNECTIVITY_PAGE)
     pinned_year = _pinned_year(dataset)
     pinned_there = any(url == CONNECTIVITY_2025_URL for _, url in files)
-    editions = [
-        (year, title, url)
-        for title, url in files
-        if (year := max(map(int, re.findall(r"\d{4}", title)), default=0))
-        >= pinned_year
-    ]
     # The first file the page lists of the latest edition.
-    latest = max(editions, key=lambda edition: edition[0], default=None)
-    if pinned_there and (latest is None or latest[0] == pinned_year):
+    found, url = max(files, key=lambda file: _year_named(file[0]))
+    year = _year_named(found)
+    if pinned_there and year <= pinned_year:
         return None
-    if latest is None:
+    if year < pinned_year:
         msg = (
             f"{CONNECTIVITY_PAGE} no longer has the pinned file, and no file "
             "there names its edition or a later one."
         )
         raise ValueError(msg)
-    _, found, url = latest
     return Newer(
         dataset=dataset,
         pinned=CONNECTIVITY_2025_URL.rsplit("/", 1)[-1],
@@ -378,6 +359,11 @@ def _connectivity(dataset: str) -> Newer | None:
         url=url,
         change="`CONNECTIVITY_2025_URL` in connectivity/api.py",
     )
+
+
+def _year_named(title: str) -> int:
+    """The latest year a title names, or 0 when it names none."""
+    return max(map(int, re.findall(r"\d{4}", title)), default=0)
 
 
 def _english_index(dataset: str) -> Newer | None:

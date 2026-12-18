@@ -429,14 +429,8 @@ def build_postcode_table(source: Path, output: Path, edition: str) -> dict[str, 
     """
     areas: dict[tuple[str, str], int] = {}
     records: list[tuple[bytes, int]] = []
-    for row in _source_rows(source):
-        lsoa = row["lsoa21cd"].strip()
-        if not lsoa.startswith(_NATIONS_KEPT):
-            continue
-        key = _key(row["pcd7"])
-        if key is None:
-            continue
-        area = areas.setdefault((lsoa, row["ladcd"].strip()), len(areas))
+    for key, lsoa, council in _kept_rows(source):
+        area = areas.setdefault((lsoa, council), len(areas))
         records.append((key, area))
     if not records:
         msg = "The source holds no postcodes in England or Wales."
@@ -482,6 +476,22 @@ def _source_name(edition: str) -> str:
     except ValueError:
         return SOURCE_NAME
     return _EARLIER_SOURCE_NAME if published < _RENAMED else SOURCE_NAME
+
+
+def _kept_rows(source: Path) -> Iterator[tuple[bytes, str, str]]:
+    """Yield the postcodes the table keeps, each with its neighbourhood and council.
+
+    A postcode is kept when it is placed in a neighbourhood of England or Wales
+    and reads as a postcode, so a pseudo code for a postcode ONS cannot place
+    is never a council.
+    """
+    for row in _source_rows(source):
+        lsoa = row["lsoa21cd"].strip()
+        if not lsoa.startswith(_NATIONS_KEPT):
+            continue
+        key = _key(row["pcd7"])
+        if key is not None:
+            yield key, lsoa, row["ladcd"].strip()
 
 
 def _source_rows(source: Path) -> Iterator[dict[str, str]]:
