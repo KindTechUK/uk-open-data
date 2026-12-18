@@ -5868,7 +5868,10 @@ cannot be reused, and some are already planned.
    from one published file, such as two needs, first add a test that keeping
    them fetches it once, as `test_keeping_both_needs_fetches_ukhsa_once` in
    `tests/test_vaccination_needs.py` does.
-7. Run [the checks](index.md#the-checks), then open a pull request.
+7. If the loader reads one edition, rather than finding the newest itself, add
+   a watch for it to `WATCHES` in `src/uk_open_data/_editions.py`. It asks the
+   publisher's list for the newest edition, so a weekly job notices a newer one.
+8. Run [the checks](index.md#the-checks), then open a pull request.
 
 ## Checklist
 
@@ -5887,6 +5890,7 @@ Copy this into your pull request and tick each line.
 - [ ] If it can be kept, its entry has `downloads`
 - [ ] If several files are kept from one published file, a test shows it is fetched once
 - [ ] Anything its loader holds in memory is forgotten by `clear_caches()`
+- [ ] If it reads one pinned edition, it has a watch in `_editions.py`
 - [ ] Lint, format, types, tests and the docs build all pass
 - [ ] Commits are signed off (`git commit -s`)
 - [ ] The pull request says which tools helped, or "None"
