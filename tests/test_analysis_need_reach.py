@@ -508,6 +508,14 @@ def test_built_in_needs_can_be_picked_from_a_list():
             "violence_against_the_person",
             "Violence against the person recorded by the police",
         ),
+        (
+            "helped_under_prevention_duty_wales",
+            "Households in Wales helped under the homelessness prevention duty",
+        ),
+        (
+            "helped_under_relief_duty_wales",
+            "Households in Wales helped under the homelessness relief duty",
+        ),
     ]
 
 
