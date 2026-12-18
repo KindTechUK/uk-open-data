@@ -54,6 +54,7 @@ HEADINGS = {
     "reach_band": "Reach, grouped",
     "representation": "Your share divided by the residents' share",
     "residents": "Residents",
+    "rural_urban_class": "Rural-urban class",
     "share_of_people": "Share of your people",
     "share_of_residents": "Share of residents",
     "suppressed": "Hidden",

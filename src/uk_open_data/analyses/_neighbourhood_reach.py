@@ -1067,7 +1067,10 @@ def reach_answer(
             f"The residents of {area} are not known, so your reach cannot be "
             "set against them."
         )
-    if theirs == 0:
+    # The share before rounding, when it is given: the share shown rounds a few
+    # residents of a large area to 0.0%.
+    exact = {figure.id: figure.exact for figure in figures}
+    if theirs == 0 and not exact[f"catchment_share_{key}"]:
         return (
             f"No neighbourhood in {area} is among {among}, so none of your "
             "people there live in one."

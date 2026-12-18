@@ -9,6 +9,8 @@ import csv
 import io
 import json
 import logging
+import subprocess
+import sys
 import unittest.mock as mock
 from pathlib import Path
 
@@ -277,6 +279,22 @@ def test_list_and_describe_analyses():
     ]
     assert [mode.aggregated for mode in info.input_modes] == [False, True]
     json.dumps(info.to_dict())
+
+
+def test_importing_the_analyses_leaves_logging_to_the_application():
+    # A new process, as this one has imported the analyses already.
+    code = (
+        "import logging, uk_open_data.analyses; "
+        "assert not logging.getLogger().handlers, logging.getLogger().handlers"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
 
 
 def test_amount_roles_are_marked_in_every_analysis():

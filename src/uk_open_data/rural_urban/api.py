@@ -28,10 +28,10 @@ import narwhals.stable.v2 as nw
 from uk_open_data import _caches
 from uk_open_data._frames import dicts_to_frame, get_native_namespace
 from uk_open_data._kept import kept_file, kept_key, read_kept, table_columns, write_kept
-from uk_open_data.geo._ingestion import ARCGIS_BASE_URL
+from uk_open_data.geo._catalog import get_service_url
 from uk_open_data.geo.api import _query_arcgis_service
 
-RURAL_URBAN_SERVICE = f"{ARCGIS_BASE_URL}/LSOA21_RUC21_EW_LU/FeatureServer"
+RURAL_URBAN_SERVICE = get_service_url("LSOA21_RUC21_EW_LU")
 RURAL_URBAN_PAGE = (
     "https://geoportal.statistics.gov.uk/datasets/9dbf7613cbb147b8bb8627ddb3568cff"
 )
@@ -182,7 +182,9 @@ def _problem(row: dict[str, Any]) -> str | None:
     if not isinstance(code, str) or not code:
         return "a neighbourhood has no code"
     named = (row["ruc_name"], row["urban_rural"])
-    if CLASSES.get(row["ruc_code"]) != named:
+    # A kept copy changed by hand can hold a list here, which no dict can look up.
+    ruc_code = row["ruc_code"]
+    if not isinstance(ruc_code, str) or CLASSES.get(ruc_code) != named:
         found = ", ".join(repr(value) for value in (row["ruc_code"], *named))
         return f"it has a class this does not know: {found}"
     return None

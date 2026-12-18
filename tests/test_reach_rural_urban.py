@@ -10,6 +10,7 @@ import json
 from typing import Any
 
 import connector_fakes as fakes
+import pandas as pd
 import pytest
 from working_checks import check_working
 
@@ -17,6 +18,7 @@ from uk_open_data._kept import kept_file, table_columns, write_kept
 from uk_open_data.analyses import (
     AnalysisInputError,
     AnalysisResult,
+    _deprivation,
     reach_rural_urban,
     run_analysis,
 )
@@ -191,6 +193,54 @@ def test_an_area_with_no_rural_neighbourhood_says_so() -> None:
     )
 
 
+def test_a_few_rural_residents_of_a_large_area_are_not_called_none(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Lewisham's two urban neighbourhoods hold 4,000,000 people, its rural two
+    # 1,500: 0.0375% of them, which the share shown rounds to 0.0%.
+    residents = {
+        "E01000001": 2_000_000.0,
+        "E01000002": 2_000_000.0,
+        "E01000003": 1_000.0,
+        "E01000004": 500.0,
+    }
+
+    def load_imd(nation: str = "UK", year: int | None = None) -> pd.DataFrame:
+        frame = fakes.load_imd(nation, year)
+        frame["population"] = [
+            residents.get(code, population)
+            for code, population in zip(
+                frame["geography_code"], frame["population"], strict=True
+            )
+        ]
+        return frame
+
+    monkeypatch.setattr(_deprivation, "load_imd", load_imd)
+
+    result = _run(LEWISHAM)
+
+    assert _value(result, "catchment_share_rural") == 0.0
+    assert result.answer == (
+        "Of your people in the area you serve, 20.0% live in rural "
+        "neighbourhoods. Of everyone who lives in that area, 0.0% do, so you "
+        "reach those neighbourhoods more than their share."
+    )
+
+
+def test_every_column_has_a_plain_heading() -> None:
+    result = _run(LEWISHAM)
+
+    assert result.table("by_class").headings["rural_urban_class"] == (
+        "Rural-urban class"
+    )
+    assert not [
+        column
+        for table in result.tables
+        for column in table.columns
+        if table.headings[column] == column
+    ]
+
+
 def test_people_in_an_unclassed_neighbourhood_are_left_out(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -347,6 +397,10 @@ def _kept_columns(**changed: list[Any]) -> str:
         pytest.param(
             _kept_columns(ruc_code=["XX1"] * len(fakes.RURAL_URBAN)),
             id="a class ONS does not have",
+        ),
+        pytest.param(
+            _kept_columns(ruc_code=[["UN1"]] * len(fakes.RURAL_URBAN)),
+            id="a class that is not a code",
         ),
         pytest.param(_kept_columns(geography_code=None), id="no codes"),
         pytest.param(_kept_columns(ruc_code=["UN1"]), id="a short column"),
