@@ -1347,8 +1347,10 @@ lowest band includes zero. Hover over an area in a browser to see its name and
 value. The colours adapt to a dark page.
 
 A picture shows one layer, and its title says what the colour shows: "People
-reached, by neighbourhood". The first layer of a map is drawn in blue and the
-second in orange, so two pictures of one result do not look like the same
+reached, by neighbourhood". A layer about the place, such as deprivation or
+need, is drawn in blue. A layer about your own work, such as people reached
+or provision, is drawn in orange. So a measure keeps its colour from one
+analysis to the next, and two pictures of one result do not look like the same
 measure. The shaded areas sit in a frame with a scale line. Up to twelve
 local authorities are named one by one; neighbourhoods are named by the local
 authority they are in. A name that would cover most of a small place is
@@ -1501,11 +1503,12 @@ print(result.code)
 # uk-open-data 0.2.0. This runs it again with
 # the same settings. No row or heading of your table is written
 # here: put the name of your own column beside each role.
-import pandas as pd
+import csv
 
 from uk_open_data.analyses import run_analysis
 
-data = pd.read_csv("your-table.csv")
+with open("your-table.csv", newline="", encoding="utf-8-sig") as file:
+    data = list(csv.DictReader(file))
 result = run_analysis(
     "reach-deprivation",
     data,
@@ -1667,7 +1670,7 @@ against the share of residents of the area you serve.
 | --- | --- | --- |
 | `suppress_below` | `5` | Counts above zero and below this are hidden |
 | `postcode_lookup` | `"auto"` | `"offline"` uses the table on your machine and fails without one, `"online"` uses postcodes.io, `"auto"` uses the table when it is installed |
-| `catchment` | worked out | A local authority name or code, a list of them in one nation, or `"England"` or `"Wales"`. A council's code from any year finds it, as in [need against reach](#need-against-reach) |
+| `catchment` | worked out | A local authority name or code, a wider area such as Kent, a list of them in one nation, or `"England"` or `"Wales"`. A council's code from any year finds it, as in [need against reach](#need-against-reach) |
 | `catchment_min_share` | `0.05` | The share a local authority needs to join a worked-out area |
 
 ```python
@@ -1746,7 +1749,7 @@ against the share of residents of the area you serve.
 | `suppress_below` | `5` | Counts above zero and below this are hidden |
 | `postcode_lookup` | `"auto"` | As in reach against deprivation |
 | `mode` | `"public_transport"` | The way of travelling the neighbourhoods are ranked by |
-| `catchment` | worked out | A local authority name or code, or a list of them, in England and Wales, or `"England"`, `"Wales"` or `"England and Wales"` |
+| `catchment` | worked out | A local authority name or code, a wider area such as Kent, or a list of them, in England and Wales, or `"England"`, `"Wales"` or `"England and Wales"` |
 | `catchment_min_share` | `0.05` | The share a local authority needs to join a worked-out area |
 
 ```python
@@ -1823,7 +1826,7 @@ against the share of residents of the area you serve.
 | --- | --- | --- |
 | `suppress_below` | `5` | Counts above zero and below this are hidden |
 | `postcode_lookup` | `"auto"` | As in reach against deprivation |
-| `catchment` | worked out | A local authority name or code, or a list of them, in England and Wales, or `"England"`, `"Wales"` or `"England and Wales"` |
+| `catchment` | worked out | A local authority name or code, a wider area such as Kent, or a list of them, in England and Wales, or `"England"`, `"Wales"` or `"England and Wales"` |
 | `catchment_min_share` | `0.05` | The share a local authority needs to join a worked-out area |
 
 ```python
@@ -2037,7 +2040,20 @@ every built-in need at once, with everything else the analyses use, and
 `clear_caches()` forgets what every dataset fetched.
 
 The area you serve should hold the places you do not reach yet as well. Name it with `catchment`: a
-list of local authorities, or a country. When you leave it out, the analysis
+list of local authorities, or a country. An entry can also be a wider area: a
+region, a county, a police force area, a combined authority or a ceremonial
+county, such as "Kent", "Merseyside", "Greater Manchester" or "Berkshire". It
+stands for those of its local authorities the figures list, and the result
+names them and cites ONS's lookups, or the Lieutenancies Act 1997 for a
+ceremonial county. Areas of the same name are one, so "Kent" adds Medway, which its
+police force covers, but "Kent County Council" is the county's districts alone.
+An area's ONS code is that one area, so E10000016 is Kent the county too.
+A council's own name is matched first, so "North Yorkshire" is the council, not
+the police force area that adds York. When a name could be read another way, a
+warning says how it was read: that "Kent" is all three of its areas, of which the
+county holds 12 councils, or that "Dorset" is the council, though Dorset's police
+force area also holds Bournemouth, Christchurch and Poole. A wider area none of whose local authorities the figures
+list is an input problem that says why, as for a council. When you leave it out, the analysis
 works the area out as the first analysis does: each local authority that holds
 at least 5% of the people located (`catchment_min_share`). When none does,
 every local authority the need figures cover is compared.
@@ -2118,7 +2134,7 @@ that a run kept off the network stays off it.
 | `suppress_below` | `5` | Counts above zero and below this are hidden |
 | `postcode_lookup` | `"auto"` | As for the first analysis |
 | `need` | `"unemployed"` | The need to compare your reach with |
-| `catchment` | worked out | A local authority name or code, a list of them, or `"England"`, `"Wales"` or `"England and Wales"` |
+| `catchment` | worked out | A local authority name or code, a wider area such as Kent, a list of them, or `"England"`, `"Wales"` or `"England and Wales"` |
 | `catchment_min_share` | `0.05` | The share a local authority needs to join a worked-out area |
 | `top` | `10` | How many places to list, from 1 to 50 |
 
@@ -2157,8 +2173,8 @@ It accepts three shapes of data:
 | `group_counts` | `group`, `count` | Already totalled by group |
 | `people` | `group` | One row per person, with their group and no location |
 
-The `group` column holds each person's ethnic group, or their sex, in your own
-words. The analysis matches each label to a group the 2021 Census publishes,
+The `group` column holds each person's ethnic group, their sex, or whether
+they are disabled, in your own words. The analysis matches each label to a group the 2021 Census publishes,
 counts your people by group, and sets each group's share of your people
 against its share of the residents of **the area you serve**. A group is
 **under-represented** when its share of your people is below four fifths of
@@ -2170,6 +2186,7 @@ Choose what the column holds with the `characteristic` option:
 | --- | --- | --- |
 | `"ethnic_group"` (default) | Asian, Black, Mixed, White, Other | TS021 |
 | `"sex"` | Female, Male | TS008 |
+| `"disability"` | Disabled, Not disabled | TS038 |
 
 Labels are matched by their wording. "Black Caribbean" is Black, "White and
 Black Caribbean" is Mixed, "Any other ethnic group" is Other, and "Not stated"
@@ -2189,9 +2206,38 @@ result = run_analysis(
 result.table("by_group").to_frame()
 ```
 
+The census counts a person as disabled under the Equality Act 2010 when a
+long-term physical or mental health condition limits their day-to-day
+activities a little or a lot. Its answers match: "Yes, a lot" and "Yes, a
+little" are Disabled, and "Not at all" and "No" are Not disabled.
+
+- **Labels that say disabled, disability or impairment** match, such as "Disabled", "Learning disability" or "Visually impaired". So do the Welsh "anabl" and "anabledd".
+- **"Limited" matches as the census uses it**, as in "Limited a lot", "Not limited" or "Not limited by my condition". "Limited English" or "Limited mobility" matches nothing.
+- **A "no" just before that word** makes the label Not disabled, as in "Not disabled", "No known disability", "I haven't got a disability", "Disability: Not disabled" or "Ddim yn anabl". Only small words such as "have a" may stand between them. A label with other words between, such as "Not registered disabled", "No support needs but disabled" or "No physical disability", matches nothing, because it does not say clearly whether the person is disabled.
+- **A label that ends in "No"** is Not disabled too, as in "Disability: No", and so is one that names disability and ends in a Welsh "no", as in "Anabl: Nac oes". So is one that holds the census's "Not at all", as in "Not at all limited". One that holds both "Yes" and "No", such as "Yes/No", matches nothing.
+- **A label that rules out every condition** is Not disabled, as in the census's "No long term physical or mental health conditions", "No long-term condition" or "None of the above". One that rules out one kind only, such as "No mental health condition" or "No known physical disability", matches nothing. Nor does a "no" to something else, such as "No reply" or "No support needs".
+- **A condition named on its own** matches nothing, such as "Deaf" or "Mental health condition", because the census counts people whose condition does not limit them as not disabled. Set where such labels belong with `groups`, as for single letters such as "Y" and "N", and for Welsh answers such as "Oes" and "Nac oes".
+
+If you read your file with pandas, pass `keep_default_na=False` to `read_csv` or
+`read_excel`. Otherwise pandas reads the label "None" as an empty cell, and those
+people are left out. The command line keeps the label.
+
+People whose labels match nothing are left out of both shares. When a group is
+more common among them than among the people matched, its share comes out too
+low. Codes that list kinds of disability, such as HESA's, show how: a code for
+a physical impairment matches Disabled, but codes for a learning difference, a
+long-term illness or a mental health condition match nothing. If your records
+use such codes, set the ones that match nothing in `groups`.
+
+A plain "Yes" is read as an answer to "Are you disabled?". If your form asked
+whether people have "a disability or a long-term health condition", a yes also
+takes in people the census counts as not disabled, so set where your answers
+belong with `groups`. The result asks about this in its checks.
+
 The result names the census groups. It never repeats one of your own labels.
-The `group` role lists the census group names as its `reported_values`,
-because a label of yours can be the same as one of them.
+The `group` role lists the census group names, and the names of the
+characteristics such as "Disability", as its `reported_values`, because a
+label of yours can be the same as one of them.
 
 With postcodes the analysis works out the area you serve as the first analysis does: the
 local authorities that each hold at least 5% of the people it could place.
@@ -2254,7 +2300,7 @@ group against the share of residents.
 | `postcode_lookup` | `"auto"` | As for the first analysis |
 | `characteristic` | `"ethnic_group"` | What the group column holds |
 | `groups` | none | Your label to census group, for labels the wording does not settle |
-| `catchment` | worked out from postcodes | A local authority name or code, a list of them, or `"England"`, `"Wales"` or `"England and Wales"`. Needed when there are no postcodes. A council's code or name from any year is taken as today's, as in [need against reach](#need-against-reach) |
+| `catchment` | worked out from postcodes | A local authority name or code, a wider area such as Kent, a list of them, or `"England"`, `"Wales"` or `"England and Wales"`. Needed when there are no postcodes. A council's code or name from any year is taken as today's, as in [need against reach](#need-against-reach) |
 | `catchment_min_share` | `0.05` | The share a local authority needs to join a worked-out area |
 | `under_represented_below` | `0.8` | A group is under-represented below this fraction of its share of residents |
 
@@ -2337,7 +2383,7 @@ on provision.
 | --- | --- | --- |
 | `postcode_lookup` | `"auto"` | As for the first analysis |
 | `need` | none, must be given | The people to set your provision against |
-| `catchment` | England and Wales | A local authority name or code, a list of them, or `"England"`, `"Wales"` or `"England and Wales"` |
+| `catchment` | England and Wales | A local authority name or code, a wider area such as Kent, a list of them, or `"England"`, `"Wales"` or `"England and Wales"` |
 | `top` | `10` | How many places to list, from 1 to 50 |
 
 ```python
@@ -2491,7 +2537,7 @@ two layers, `distance` and `need`.
 | --- | --- | --- |
 | `postcode_lookup` | `"auto"` | How site postcodes are placed. See the table above |
 | `need` | `"residents"` | The people to measure distance for |
-| `catchment` | England and Wales | A local authority name or code, a list of them, or `"England"`, `"Wales"` or `"England and Wales"`. A council's code or name from any year is taken as today's, as in [need against reach](#need-against-reach) |
+| `catchment` | England and Wales | A local authority name or code, a wider area such as Kent, a list of them, or `"England"`, `"Wales"` or `"England and Wales"`. A council's code or name from any year is taken as today's, as in [need against reach](#need-against-reach) |
 | `within_km` | `10` | How many kilometres from a site counts as within reach |
 | `top` | `10` | How many places to list, from 1 to 50 |
 
@@ -2559,9 +2605,9 @@ postcode lookups give today's. So figures from different sources line up only
 once they use the same year's codes.
 
 The `uk_open_data.areas` module brings any council code to today's, and says
-which county, community safety partnership and police force area each council
-is in. It reads small tables that ship with the package, so it needs no
-network.
+which county, community safety partnership, police force area, combined
+authority and region each council is in. It reads small tables that ship with
+the package, so it needs no network.
 
 ```python
 from uk_open_data.areas import bring_forward, current_code
@@ -2584,8 +2630,8 @@ bring_forward({"E07000026": 10, "E07000028": 20, "E07000029": 5})
 | `local_authorities()` | Today's councils across the UK: each code and its name |
 | `code_changes()` | Every retired council code, with its name, the code that took its place and the day it did |
 | `CODES_YEAR` | The year of ONS's council codes that today's codes are: 2025. The codes have not changed since |
-| `local_authority_lookup(to)` | The county, community safety partnership or police force area of each council in England and Wales, with the share of residents in each. See [below](#a-councils-county-partnership-and-police-force-area) |
-| `AREA_KINDS` | What `to` can be: `"county"`, `"community_safety_partnership"` and `"police_force_area"` |
+| `local_authority_lookup(to)` | The county, community safety partnership, police force area, combined authority or region of each council in England and Wales, with the share of residents in each. See [below](#a-councils-county-partnership-and-police-force-area) |
+| `AREA_KINDS` | What `to` can be: `"county"`, `"community_safety_partnership"`, `"police_force_area"`, `"combined_authority"` and `"region"` |
 
 A council whose boundary moved a little, rather than merging, counts whole
 under its successor of the same name. Most of Barnsley stayed Barnsley in
@@ -2617,6 +2663,8 @@ for part in local_authority_lookup("community_safety_partnership"):
 | `"county"` | The county council, or the council itself where there is one tier, as for a unitary council or a London borough. These are England's 153 upper-tier councils, which DfE and UKHSA publish many figures by, and Wales's 22 councils |
 | `"community_safety_partnership"` | The 314 community safety partnerships, which police-recorded crime is published by |
 | `"police_force_area"` | The 43 police force areas |
+| `"combined_authority"` | England's 15 combined authorities, such as Greater Manchester and Liverpool City Region. Most English councils are in none, and have no row |
+| `"region"` | England's 9 regions, such as London and the North East. Welsh councils have no row |
 
 Each row is a `CouncilPart`, the part of a council in one area:
 
@@ -2629,8 +2677,9 @@ Each row is a `CouncilPart`, the part of a council in one area:
 | `share_of_area` | This part's share of the area's residents. An area's shares add up to 1 |
 
 Each council lies whole in one county and one police force area, and most lie
-whole in one partnership. Seven councils are split, because their partnerships
-still follow the districts they were made from:
+whole in one partnership. An English council lies whole in one region, and in
+one combined authority or in none. Seven councils are split, because their
+partnerships still follow the districts they were made from:
 
 - Buckinghamshire and North Northamptonshire have four partnerships each;
 - Cumberland, and Westmorland and Furness, have three each;
@@ -2668,12 +2717,16 @@ It holds the 361 councils of the UK and 100 changes to their codes since 2009.
 Every retired code leads to one of today's councils.
 
 The table of areas is built from ONS's lookups of 2025, from councils
-[to counties](https://geoportal.statistics.gov.uk/datasets/53ec53c55c8949b19970ce8c571b3c08)
-and [to community safety partnerships and police force areas](https://geoportal.statistics.gov.uk/datasets/8f77bda25c124e43aca5f3b90494e405),
+[to counties](https://geoportal.statistics.gov.uk/datasets/53ec53c55c8949b19970ce8c571b3c08),
+[to community safety partnerships and police force areas](https://geoportal.statistics.gov.uk/datasets/8f77bda25c124e43aca5f3b90494e405),
+[to combined authorities](https://geoportal.statistics.gov.uk/datasets/ba77701e67bd4f3e80a97fb9a5fd4885)
+and [to regions](https://geoportal.statistics.gov.uk/datasets/1c17a07ff8fc44218883049f0afa3de1),
 with usual residents from the 2021 Census (table TS001, on Nomis). For the split
 councils it also reads ONS's lookup from 2021 neighbourhoods to councils, the
 neighbourhoods' centres, and the partnerships' outlines of December 2023. The
-partnerships have not changed since.
+partnerships have not changed since. The table uses the newest year ONS has
+every one of these lookups for. ONS has published 2026 lookups for all but the
+regions, and those it has are the same as 2025's.
 
 When ONS publishes new council codes, as it will when Surrey's councils are
 reorganised in April 2027, or new lookups, the weekly check of the public
@@ -3055,12 +3108,38 @@ district or by its council's name or part of it, such as "Glasgow City
 Council" or "Orkney". A council's older name finds the council it is today, as
 in the analyses: Allerdale finds Cumberland. "London" or "Greater London" gives
 `choose`, listing all 33 of London's councils, because the tool describes one
-council at a time. The City of London is found by its own name. A county with
-two tiers of council, such as "Kent" or "Gloucestershire County Council", gives
-`choose` too, listing its districts. So does a name that is only part of a
-council's name, such as "Newcastle" or "Berkshire", listing those councils,
-because it may mean a wider area: no council is called Berkshire, and West
-Berkshire is one of the six councils in that county.
+council at a time. The City of London is found by its own name. Any other area
+of several councils in ONS's lookups gives `choose` too, listing its councils:
+a region, such as "South West", a county with two tiers of council, such as
+"Kent" or "Gloucestershire County Council", a police force area, such as
+"Merseyside" or "Sussex", or a combined authority, such as "Greater Manchester"
+or "Liverpool City Region". So does a ceremonial county, as the Lieutenancies
+Act 1997 sets them out, such as "Berkshire" or "Tyne and Wear", which no ONS
+lookup lists. The message says which of these the area is.
+Areas of the same name are one. Kent is a county, a police force area and a
+ceremonial county, so it lists the county's districts and Medway, which the
+other two also cover. Devon lists Plymouth and Torbay too, which its ceremonial
+county holds. The North East is a region and a combined authority, so it lists
+the region's 12 councils. So the West Midlands is the region's 30 councils, not
+the 7 of its combined authority, police force area and ceremonial county, and
+the message says it is all four. A county council's name is the county alone:
+"Kent County Council" lists the county's 12 districts, without Medway. An
+area's ONS code is that one area: E10000016 is Kent the county, and E23000032
+is Kent's police force area, with Medway. A council's own name wins: "North
+Yorkshire" is the council, not the police force area or ceremonial county that
+adds York.
+When a name could be read another way, the answer says so. For "Kent" the
+message adds that the county holds 12 of the 13, with its code. For "Dorset" a
+warning says Dorset's police force area and ceremonial county also hold
+Bournemouth, Christchurch and Poole, and gives the police force area's code.
+
+A name that is only part of a council's name, such as "Newcastle" or
+"Tyneside", gives `choose` too, listing those councils, because it may mean a
+wider area. When more than ten councils match, the first ten
+are listed and the message says how many matched. When the name is also part
+of a wider area's name, as "Midlands" is of East Midlands and West Midlands,
+the message names those areas, so the person can ask for one, whether or not
+any council matched.
 
 The deprivation index is read from a copy kept on this machine when there is
 one, and the source in the answer then says so. When you host the connector,
@@ -4384,6 +4463,7 @@ Open Geography Portal.
 | [Childhood vaccination coverage statistics (COVER programme)](https://www.gov.uk/government/collections/cover-of-vaccination-evaluated-rapidly-cover-programme-statistics) | `ukhsa-childhood-vaccinations` | UK Health Security Agency | [people](https://www.data.gov.uk/collections/people) | Counties and unitary authorities (2023) | England | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | Yes |
 | [Crime in England and Wales: Police Force Area data tables](https://www.ons.gov.uk/peoplepopulationandcommunity/crimeandjustice/datasets/policeforceareadatatables) | `ons-police-recorded-crime` | Office for National Statistics, from Home Office police recorded crime | [people](https://www.data.gov.uk/collections/people) | Community safety partnerships (2025) | England and Wales | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | Yes |
 | [TS021 - Ethnic group (NM_2041_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2041_1.def.sdmx.json) | `nomis-nm_2041_1` | Office for National Statistics, through Nomis | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2023) | England and Wales | Open Government Licence v3.0 | `who-we-miss` | Yes |
+| [TS038 - Disability (NM_2056_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2056_1.def.sdmx.json) | `nomis-nm_2056_1` | Office for National Statistics, through Nomis | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2023) | England and Wales | Open Government Licence v3.0 | `who-we-miss` | Yes |
 | [postcodes.io](https://postcodes.io) | `postcodes-io` | postcodes.io, built on the ONS Postcode Directory | [land-and-property](https://www.data.gov.uk/collections/land-and-property) | Postcodes | England, Wales, Scotland and Northern Ireland | Open Government Licence v3.0 | `reach-deprivation`, `reach-connectivity`, `reach-rural-urban`, `who-we-miss`, `need-reach`, `provision-gap`, `access-distance` | No |
 | [Postcode to 2021 Census Output Area to Lower Layer Super Output Area to Middle Layer Super Output Area to Local Authority District Lookup in the UK](https://geoportal.statistics.gov.uk) | `ons-postcode-lookup` | Office for National Statistics | [land-and-property](https://www.data.gov.uk/collections/land-and-property) | Postcodes | England and Wales | Open Government Licence v3.0 | `reach-deprivation`, `reach-connectivity`, `reach-rural-urban`, `who-we-miss`, `need-reach`, `provision-gap`, `access-distance` | Yes |
 | [Local Authority Districts (December 2025) Boundaries UK](https://geoportal.statistics.gov.uk/) | `ons-local-authority-centres` | Office for National Statistics, Open Geography Portal | [environment](https://www.data.gov.uk/collections/environment) | Local authority districts (2025) | England and Wales | Open Government Licence v3.0 | `access-distance` | Yes |
@@ -4394,7 +4474,8 @@ Open Geography Portal.
 | [Scottish Index of Multiple Deprivation 2020](https://www.gov.scot/binaries/content/documents/govscot/publications/statistics/2020/01/scottish-index-of-multiple-deprivation-2020-ranks-and-domain-ranks/documents/scottish-index-of-multiple-deprivation-2020-ranks-and-domain-ranks/scottish-index-of-multiple-deprivation-2020-ranks-and-domain-ranks/govscot%3Adocument/SIMD%2B2020v2%2B-%2Branks.xlsx) | `simd-2020` | Scottish Government | [people](https://www.data.gov.uk/collections/people) | Data zones (2011) | Scotland | Open Government Licence v3.0 | Loader only | No |
 | [Northern Ireland Multiple Deprivation Measure 2017](https://admin.opendatani.gov.uk/dataset/e202fde9-7f0b-4d88-8711-e18a8817cff8/resource/60f31f62-53e7-424c-8fb5-d3b1c66ea277/download/nimdm2017-soa.csv) | `nimdm-2017` | Northern Ireland Statistics and Research Agency | [people](https://www.data.gov.uk/collections/people) | Super output areas (2001) | Northern Ireland | Open Government Licence v3.0 | Loader only | No |
 | [Code History Database, with local authority names and codes](https://geoportal.statistics.gov.uk/datasets/e0bc41722b1a4b76a6ecfff14f91cbb4) | `ons-code-history` | Office for National Statistics, Open Geography Portal | [government-and-parliament](https://www.data.gov.uk/collections/government-and-parliament) | Local authorities, by every year's codes | England, Wales, Scotland and Northern Ireland | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance`, `who-we-miss` | No |
-| [Local authority to county, community safety partnership and police force area lookups, with 2021 Census residents](https://geoportal.statistics.gov.uk/) | `ons-local-authority-lookups` | Office for National Statistics, Open Geography Portal and Nomis | [government-and-parliament](https://www.data.gov.uk/collections/government-and-parliament) | Local authority districts (2025), with their counties, community safety partnerships and police force areas | England and Wales | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | No |
+| [Local authority to county, community safety partnership, police force area, combined authority and region lookups, with 2021 Census residents](https://geoportal.statistics.gov.uk/) | `ons-local-authority-lookups` | Office for National Statistics, Open Geography Portal and Nomis | [government-and-parliament](https://www.data.gov.uk/collections/government-and-parliament) | Local authority districts (2025), with their counties, community safety partnerships, police force areas, combined authorities and regions | England and Wales | Open Government Licence v3.0 | `reach-deprivation`, `reach-connectivity`, `reach-rural-urban`, `who-we-miss`, `need-reach`, `provision-gap`, `access-distance` | No |
+| [Lieutenancies Act 1997, Schedule 1: the counties of England](https://www.legislation.gov.uk/ukpga/1997/23/schedule/1) | `lieutenancies-act-1997` | The National Archives, legislation.gov.uk | [government-and-parliament](https://www.data.gov.uk/collections/government-and-parliament) | Local authority districts (2025), by ceremonial county | England | Open Government Licence v3.0 | `reach-deprivation`, `reach-connectivity`, `reach-rural-urban`, `who-we-miss`, `need-reach`, `provision-gap`, `access-distance` | No |
 | [Explore education statistics API](https://api.education.gov.uk/statistics/docs/) | `dfe-education-statistics` | Department for Education | [people](https://www.data.gov.uk/collections/people) | Local authorities (upper tier), and others | England | Open Government Licence v3.0 | Loader only | No |
 <!-- datasets:end -->
 
