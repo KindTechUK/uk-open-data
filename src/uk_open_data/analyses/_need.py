@@ -981,11 +981,9 @@ def _merged(parts: list[CouncilPart], into: Mapping[str, str]) -> list[CouncilPa
 def _note_shared(trail: Trail, measure: Measure, shared: _Shared) -> None:
     """Say how figures for bigger areas were shared out, and cite the lookup."""
     one = _area_word(measure.area)
-    trail.sources.append(
-        replace(
-            ONS_LOCAL_AUTHORITY_LOOKUPS,
-            used_for=f"Sharing need figures for {one}s out to councils, by residents.",
-        )
+    trail.cite(
+        ONS_LOCAL_AUTHORITY_LOOKUPS,
+        f"Sharing need figures for {one}s out to councils, by residents.",
     )
     published = (
         f" The figures of {plural(shared.published, 'council')} are as "

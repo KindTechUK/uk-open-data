@@ -46,6 +46,7 @@ from uk_open_data.analyses._neighbourhood_reach import (
     ROLES,
     area_choices,
     areas_in,
+    authority_names,
     authority_table,
     band_chart,
     band_figures,
@@ -80,6 +81,7 @@ from uk_open_data.analyses._steps import (
     POSTCODE_LOOKUP,
     SUPPRESS_BELOW,
     Trail,
+    note_wider_areas,
     read_min_share,
     read_threshold,
 )
@@ -171,7 +173,8 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     mode = _read_mode(analysis_input.options)
     trail = Trail()
     given = read_people(analysis_input, trail)
-    entries, whole = named_area(analysis_input.options.get("catchment"), COVERED)
+    wanted = analysis_input.options.get("catchment")
+    entries, whole = named_area(wanted, COVERED)
     scores, kept_scores = _load_scores(mode, trail)
     fifths = _fifths(scores)
     least = sum(1 for fifth in fifths.values() if fifth == 1)
@@ -183,6 +186,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     catchment = catchment_in_england_and_wales(
         located, areas, entries, whole, min_share, COVERED
     )
+    note_wider_areas(trail, wanted, authority_names(areas))
     in_catchment = keep_catchment(located, areas, catchment, threshold)
     # Nothing that counts people is written until the totals that would give
     # away a few people left out are known.

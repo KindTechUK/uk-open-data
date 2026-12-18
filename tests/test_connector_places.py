@@ -126,6 +126,8 @@ def test_london_as_a_whole_asks_which_of_its_councils(name: str) -> None:
 
 
 def test_a_county_asks_which_of_its_districts() -> None:
+    # The county's districts, and South Gloucestershire, which its ceremonial
+    # county also holds.
     answer = describe_place("Gloucestershire")
 
     assert answer["status"] == "choose"
@@ -134,6 +136,7 @@ def test_a_county_asks_which_of_its_districts() -> None:
         "Cotswold",
         "Forest of Dean",
         "Gloucester",
+        "South Gloucestershire",
         "Stroud",
         "Tewkesbury",
     ]
@@ -154,15 +157,13 @@ def test_a_county_lists_only_the_districts_the_index_holds() -> None:
 
 
 def test_a_name_only_part_of_a_councils_asks_which_is_meant() -> None:
-    """No council is called Berkshire, so West Berkshire is offered, not described.
-
-    Berkshire is a ceremonial county of six councils, which ONS does not list.
-    """
-    answer = describe_place("Berkshire")
+    """Tyneside names no council or area, so those it is part of are offered."""
+    answer = describe_place("Tyneside")
 
     assert answer["status"] == "choose"
     assert answer["matches"] == [
-        {"kind": "local_authority", "code": "E06000037", "name": "West Berkshire"}
+        {"kind": "local_authority", "code": "E08000022", "name": "North Tyneside"},
+        {"kind": "local_authority", "code": "E08000023", "name": "South Tyneside"},
     ]
     assert answer["message"] == (
         "That is part of the name of each local authority listed, so it may "
@@ -171,6 +172,213 @@ def test_a_name_only_part_of_a_councils_asks_which_is_meant() -> None:
         "its code."
     )
     assert "figures" not in answer
+
+
+# Kent: the county's districts, and Medway, which its police force and its
+# ceremonial county cover.
+_KENT = [
+    "Ashford",
+    "Canterbury",
+    "Dartford",
+    "Dover",
+    "Folkestone and Hythe",
+    "Gravesham",
+    "Maidstone",
+    "Medway",
+    "Sevenoaks",
+    "Swale",
+    "Thanet",
+    "Tonbridge and Malling",
+    "Tunbridge Wells",
+]
+# Kent the county, which Kent County Council serves: the same, without Medway.
+_KENT_COUNTY = [name for name in _KENT if name != "Medway"]
+
+
+# What a name of several areas of different sizes adds, after how many they hold.
+_KENT_NOTE = (
+    " The county holds 12 of them (E10000016). To use the county alone, give its code."
+)
+
+
+@pytest.mark.parametrize(
+    ("place", "councils", "said", "note"),
+    [
+        (
+            "Merseyside",
+            ["Knowsley", "Liverpool", "Sefton", "St. Helens", "Wirral"],
+            "name of a police force area and a ceremonial county, which together "
+            "hold 5",
+            "",
+        ),
+        (
+            "Liverpool City Region",
+            ["Halton", "Knowsley", "Liverpool", "Sefton", "St. Helens", "Wirral"],
+            "name of a combined authority, which holds 6",
+            "",
+        ),
+        (
+            "Kent",
+            _KENT,
+            "name of a county, a police force area and a ceremonial county, which "
+            "together hold 13",
+            _KENT_NOTE,
+        ),
+        (
+            # The region, which holds the combined authority of that name.
+            "North East",
+            [
+                "County Durham",
+                "Darlington",
+                "Gateshead",
+                "Hartlepool",
+                "Middlesbrough",
+                "Newcastle upon Tyne",
+                "North Tyneside",
+                "Northumberland",
+                "Redcar and Cleveland",
+                "South Tyneside",
+                "Stockton-on-Tees",
+                "Sunderland",
+            ],
+            "name of a region and a combined authority, which together hold 12",
+            " The combined authority holds 7 of them (E47000014). To use the "
+            "combined authority alone, give its code.",
+        ),
+        (
+            # A ceremonial county, which no ONS lookup lists.
+            "Berkshire",
+            [
+                "Bracknell Forest",
+                "Reading",
+                "Slough",
+                "West Berkshire",
+                "Windsor and Maidenhead",
+                "Wokingham",
+            ],
+            "name of a ceremonial county, which holds 6",
+            "",
+        ),
+        (
+            "Tyne and Wear",
+            [
+                "Gateshead",
+                "Newcastle upon Tyne",
+                "North Tyneside",
+                "South Tyneside",
+                "Sunderland",
+            ],
+            "name of a ceremonial county, which holds 5",
+            "",
+        ),
+        (
+            # An area's code is that one area, so it says nothing of others.
+            "E23000032",
+            _KENT,
+            "code of a police force area, which holds 13",
+            "",
+        ),
+    ],
+)
+def test_a_wider_area_asks_which_of_its_councils(
+    place: str, councils: list[str], said: str, note: str
+) -> None:
+    answer = describe_place(place)
+
+    assert answer["status"] == "choose"
+    assert [match["name"] for match in answer["matches"]] == councils
+    assert answer["message"] == (
+        f"That is the {said} local authorities.{note} This describes one at a "
+        "time. Ask which one is meant, then call again with its code."
+    )
+    assert "figures" not in answer
+
+
+def test_an_area_of_four_kinds_names_each() -> None:
+    answer = describe_place("West Midlands")
+
+    assert answer["status"] == "choose"
+    assert answer["message"] == (
+        "That is the name of a region, a police force area, a combined authority "
+        "and a ceremonial county, which together hold 30 local authorities. The "
+        "police force area, the combined authority and the ceremonial county hold "
+        "7 of them (E23000014, E47000007). To use the police force area or the "
+        "combined authority alone, give its code. This describes one at a time. "
+        "The figures here cover only those listed. Ask which one is meant, then "
+        "call again with its code."
+    )
+
+
+def test_a_council_named_like_a_wider_area_says_what_else_it_holds() -> None:
+    answer = describe_place("Durham")
+
+    assert answer["status"] == "found"
+    assert answer["place"]["name"] == "County Durham"
+    assert (
+        "County Durham is read as the council. A police force area of that name "
+        "also holds Darlington (E23000008), and a ceremonial county Darlington, "
+        "Hartlepool and Stockton-on-Tees. The ceremonial county holds only part of "
+        "Stockton-on-Tees, but figures are for the whole council. Ask for them by "
+        "name to describe them too."
+    ) in answer["warnings"]
+
+
+def test_a_council_the_index_does_not_hold_is_not_offered_by_name() -> None:
+    # The small England of the tests holds North Yorkshire but not York, which
+    # would not be found when asked for by name.
+    [warning] = describe_place("North Yorkshire")["warnings"]
+
+    assert warning.endswith(
+        "Ask for them by name to describe them too. The figures here do not cover York."
+    )
+    assert describe_place("York")["status"] == "not_found"
+
+
+# Kent County Council serves the county's districts, not Medway, and the
+# county's code is the county alone too.
+@pytest.mark.parametrize(
+    ("place", "given"), [("Kent County Council", "name"), ("E10000016", "code")]
+)
+def test_the_county_alone_is_its_districts_without_the_police_force_area(
+    place: str, given: str
+) -> None:
+    answer = describe_place(place)
+
+    assert answer["status"] == "choose"
+    assert [match["name"] for match in answer["matches"]] == _KENT_COUNTY
+    assert answer["message"] == (
+        f"That is the {given} of a county, which holds 12 local authorities. This "
+        "describes one at a time. Ask which one is meant, then call again with "
+        "its code."
+    )
+
+
+def test_a_name_in_wider_areas_names_them() -> None:
+    answer = describe_place("Midlands")
+
+    assert answer["status"] == "not_found"
+    assert answer["message"] == (
+        "No local authority in England or Wales matched. Try the council's name, "
+        "a postcode district such as SE13, or an area code. These wider areas "
+        "have that in their name: East Midlands, West Midlands. Ask for one by "
+        "name to list its local authorities."
+    )
+
+
+def test_a_list_cut_short_says_how_many_matched() -> None:
+    answer = describe_place("North")
+
+    assert answer["status"] == "choose"
+    assert len(answer["matches"]) == 10
+    assert answer["message"] == (
+        "That is part of the name of each local authority listed, so it may mean "
+        "one of them or a wider area, such as a county. This describes one local "
+        "authority at a time. Ask which one is meant, then call again with its "
+        "code. 14 local authorities have that in their name, and the first 10 are "
+        "listed: ask for more of the name to narrow it. These wider areas have "
+        "that in their name: North East, North Wales, North West, York and North "
+        "Yorkshire. Ask for one by name to list its local authorities."
+    )
 
 
 def test_unknown_name_is_not_found_and_not_repeated() -> None:

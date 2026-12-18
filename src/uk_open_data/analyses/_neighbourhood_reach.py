@@ -129,7 +129,8 @@ CATCHMENT_IN_ENGLAND_AND_WALES = Option(
     name="catchment",
     label=LABELS["catchment"],
     description=(
-        "The area you serve: a list of local authority names or codes in "
+        "The area you serve: a list of local authority names or codes, or "
+        "of wider areas such as Kent, in "
         "England and Wales, or 'England', 'Wales' or 'England and "
         "Wales'. Left empty, the analysis uses the local authorities "
         "where most of your people live."
@@ -847,6 +848,7 @@ def people_layer(threshold: int) -> MapLayer:
             "few people looks the same as one with none."
         ),
         categories=tuple(band_labels(threshold)),
+        about="you",
     )
 
 
