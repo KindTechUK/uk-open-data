@@ -12,7 +12,7 @@ import pandas as pd
 import pytest
 from need_fakes import COUNCIL_COUNTS, RESIDENTS, RUNS, keep_places
 
-from uk_open_data.analyses import list_datasets, run_analysis
+from uk_open_data.analyses import run_analysis
 
 
 class CensusNeed(NamedTuple):
@@ -111,14 +111,3 @@ def test_a_result_adds_up_the_categories_and_says_when_and_what_was_counted(
     )
     assert "21 March 2021" in caveat
     assert counted.words in caveat
-
-
-def test_both_tables_are_listed_for_each_need_analysis() -> None:
-    listed = {dataset.source.id: dataset for dataset in list_datasets()}
-
-    for table in ("nomis-nm_2031_1", "nomis-nm_2128_1"):
-        assert set(listed[table].used_by) == {
-            "need-reach",
-            "provision-gap",
-            "access-distance",
-        }

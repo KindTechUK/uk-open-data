@@ -380,40 +380,6 @@ _AGAINST_HOUSEHOLDS = (
 _HOUSEHOLDS_NOT_PEOPLE = (
     f"{_AGAINST_HOUSEHOLDS} Councils that sent no figures for the quarter are left out."
 )
-# Census 2021 table TS011, households by deprivation dimensions. Categories 4
-# and 5 are households deprived in three and in four of the four dimensions.
-_DEPRIVED = nomis_measure(
-    measure_id="households_deprived_in_three_or_more_dimensions",
-    label="Households deprived in three or more of the census's four dimensions",
-    dataset=CENSUS_DEPRIVATION,
-    filters={"c2021_dep_6": [4, 5]},
-    reason=_CENSUS_REASON,
-    caveat=(
-        "The figures count households, not people, on census day, 21 March "
-        "2021: those deprived in three or four of the census's dimensions of "
-        "education, employment, health and disability, and housing, as ONS "
-        "defines them. These are not the Index of Multiple Deprivation's domains. "
-        "The employment dimension counts unemployment, which the pandemic "
-        f"affected then. {_AGAINST_HOUSEHOLDS}"
-    ),
-    words=HOUSEHOLDS_IN_NEED,
-)
-# Census 2021 table RM028, ethnic group by occupancy rating for bedrooms, counts
-# the people in each household. Ethnic group 0 is everyone, and rating 4 is -1 or
-# less: one bedroom or more too few.
-_OVERCROWDED = nomis_measure(
-    measure_id="people_in_overcrowded_households",
-    label="People in overcrowded households, with fewer bedrooms than they need",
-    dataset=CENSUS_OCCUPANCY,
-    filters={"c2021_eth_8": 0, "c2021_occrat_bedrooms_5": 4},
-    reason=_CENSUS_REASON,
-    caveat=(
-        "The figures count people on census day, 21 March 2021, in households "
-        "with fewer bedrooms than they need for the ages, sexes and "
-        "relationships of the people in them, by the bedroom standard. People "
-        "living in communal establishments, such as care homes, are not counted."
-    ),
-)
 _MHCLG_ADVICE = (
     "MHCLG's tables may have moved or changed. They are listed at "
     f"{homelessness.LIVE_TABLES_PAGE}."
@@ -568,8 +534,47 @@ MEASURES = {
         _unemployed("unemployed_women", "Unemployed women aged 16 to 64", (1,)),
         _unemployed("unemployed_men", "Unemployed men aged 16 to 64", (2,)),
         RESIDENTS,
-        _DEPRIVED,
-        _OVERCROWDED,
+        # Census 2021 table TS011, households by deprivation dimensions.
+        # Categories 4 and 5 are households deprived in three and in four of
+        # the four dimensions.
+        nomis_measure(
+            measure_id="households_deprived_in_three_or_more_dimensions",
+            label=(
+                "Households deprived in three or more of the census's four dimensions"
+            ),
+            dataset=CENSUS_DEPRIVATION,
+            filters={"c2021_dep_6": [4, 5]},
+            reason=_CENSUS_REASON,
+            caveat=(
+                "The figures count households, not people, on census day, 21 "
+                "March 2021: those deprived in three or four of the census's "
+                "dimensions of education, employment, health and disability, "
+                "and housing, as ONS defines them. These are not the Index of "
+                "Multiple Deprivation's domains. The employment dimension "
+                "counts unemployment, which the pandemic affected then. "
+                f"{_AGAINST_HOUSEHOLDS}"
+            ),
+            words=HOUSEHOLDS_IN_NEED,
+        ),
+        # Census 2021 table RM028, ethnic group by occupancy rating for
+        # bedrooms, counts the people in each household. Ethnic group 0 is
+        # everyone, and rating 4 is -1 or less: one bedroom or more too few.
+        nomis_measure(
+            measure_id="people_in_overcrowded_households",
+            label=(
+                "People in overcrowded households, with fewer bedrooms than they need"
+            ),
+            dataset=CENSUS_OCCUPANCY,
+            filters={"c2021_eth_8": 0, "c2021_occrat_bedrooms_5": 4},
+            reason=_CENSUS_REASON,
+            caveat=(
+                "The figures count people on census day, 21 March 2021, in "
+                "households with fewer bedrooms than they need for the ages, "
+                "sexes and relationships of the people in them, by the bedroom "
+                "standard. People living in communal establishments, such as "
+                "care homes, are not counted."
+            ),
+        ),
         council_measure(
             measure_id="owed_a_homelessness_duty",
             label="Households owed a homelessness prevention or relief duty",
