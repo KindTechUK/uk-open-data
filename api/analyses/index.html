@@ -2916,6 +2916,14 @@ is high need.</p>
 <td>Everyone who lives there, of every age, Census 2021. Use it when what you offer is for anyone</td>
 </tr>
 <tr>
+<td><code>"households_deprived_in_three_or_more_dimensions"</code></td>
+<td>Households deprived in three or four of the census's four dimensions: education, employment, health and disability, and housing, Census 2021 (TS011). These are ONS's dimensions, not the Index of Multiple Deprivation's domains</td>
+</tr>
+<tr>
+<td><code>"people_in_overcrowded_households"</code></td>
+<td>People in households with fewer bedrooms than they need under the bedroom standard, an occupancy rating of -1 or less, Census 2021 (RM028). People in communal establishments, such as care homes, are not counted</td>
+</tr>
+<tr>
 <td><code>"owed_a_homelessness_duty"</code></td>
 <td>Households a council assessed as owed a homelessness prevention or relief duty in the latest quarter, England only, from MHCLG</td>
 </tr>
@@ -2986,6 +2994,11 @@ are DESNZ's modelled estimates for one year, by the Low Income Low Energy
 Efficiency measure, and the result cites the year. DESNZ publishes them as
 Official Statistics in Development, for general patterns and to find places of
 particularly high or low fuel poverty, and the result's caveats say so.</p>
+<p>The census need of households deprived in three or more dimensions counts
+<strong>households</strong> in the same way: Nomis has no count of the people in them. The
+overcrowding need counts <strong>people</strong>, everyone in an overcrowded household, so
+the people you helped are set against people. Both describe census day, 21
+March 2021, and count every council, with nothing held back.</p>
 <p>The two low income needs count <strong>children</strong> under 16 in families whose income
 is below 60% of the UK's median that year, so the result says "children in low
 income families" and sets the people you helped per 100 of them. Read that as
@@ -3559,10 +3572,11 @@ to correct. Postcodes are placed as in the first analysis: on your machine when
 the postcode table is installed, and with postcodes.io otherwise. Councils are
 compared in today's codes, as in <a href="#need-against-reach">need against reach</a>.</p>
 <p>The analysis loads a count of people in every local authority from
-<a href="../ons/">Nomis</a>, of households from <a href="../homelessness/">MHCLG</a> or
-<a href="../fuel-poverty/">DESNZ</a>, or of children from <a href="../low-income/">DWP</a>, divides the
+<a href="../ons/">Nomis</a>, of households from Nomis, <a href="../homelessness/">MHCLG</a> or
+<a href="../fuel-poverty/">DESNZ</a>, of children from <a href="../low-income/">DWP</a> or
+<a href="../vaccinations/">UKHSA</a>, or of offences from <a href="../crime/">ONS</a>, divides the
 provision in each one by it, and lists the high-need local authorities with the
-least provision per 1,000 people, households or children. A local authority is high need when its count is in the top quarter
+least provision per 1,000 people, households, children or offences. A local authority is high need when its count is in the top quarter
 of the area you serve, as in the second analysis.</p>
 <p>The <code>need</code> option takes the same values as in the second analysis, and the same
 kept copies (<code>keep_need_figures</code>, <code>download_need_figures</code>) are used. It has
