@@ -384,14 +384,23 @@ def _may_come_back(role: dict[str, Any], value: str) -> bool:
 
     Only a role the analysis marks ``reported`` holds names the result uses too.
     When the role lists ``reported_values``, such as the census ethnic groups,
-    only those values may come back and a charity's own label is still
-    guarded. When it lists none, such as for local authorities, every value
-    is a public name. A value with the shape of a postcode is never one.
+    or a ``reported_pattern``, such as for age bands, only those values, or
+    values the pattern matches in full, may come back, and a charity's own
+    label is still guarded. When it gives neither, such as for local
+    authorities, every value is a public name. A value with the shape of a
+    postcode is never one.
     """
     if not role.get("reported") or looks_like_postcode(value):
         return False
     listed = {str(item).strip().casefold() for item in role.get("reported_values", ())}
-    return not listed or value.strip().casefold() in listed
+    pattern = role.get("reported_pattern", "")
+    if not listed and not pattern:
+        return True
+    # Runs of spaces are read as one, so a long value cannot make a pattern
+    # slow to match.
+    return value.strip().casefold() in listed or bool(
+        pattern and re.fullmatch(pattern, " ".join(value.split()), re.IGNORECASE)
+    )
 
 
 def _input_problem(
