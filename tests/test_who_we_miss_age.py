@@ -140,6 +140,33 @@ def test_people_are_grouped_by_their_own_bands_and_set_against_those_ages():
         ("Under 18s", "Aged under 18"),
         ("16-200", "Aged 16 and over"),
         ("101+", "Aged 100 and over"),
+        ("16 and under", "Aged under 17"),
+        ("16 or younger", "Aged under 17"),
+        ("Up to 16", "Aged under 17"),
+        ("<=16", "Aged under 17"),
+        ("Below 18", "Aged under 18"),
+        ("Less than 18", "Aged under 18"),
+        ("<18", "Aged under 18"),
+        ("Under-18s", "Aged under 18"),
+        ("U18", "Aged under 18"),
+        ("> 65", "Aged 65 and over"),
+        ("65 & over", "Aged 65 and over"),
+        ("25-34 yo", "Aged 25 to 34"),
+        ("25-34 yrs.", "Aged 25 to 34"),
+        ("Between 18 and 24", "Aged 18 to 24"),
+        # Welsh, as bilingual forms write it.
+        ("18-24 oed", "Aged 18 to 24"),
+        ("Oed: 18-24", "Aged 18 to 24"),
+        ("18 i 24", "Aged 18 to 24"),
+        ("Rhwng 18 a 24", "Aged 18 to 24"),
+        ("Dan 18", "Aged under 18"),
+        ("O dan 18 oed", "Aged under 18"),
+        ("Dros 65", "Aged 65 and over"),
+        ("65 a hŷn", "Aged 65 and over"),
+        ("65 oed a throsodd", "Aged 65 and over"),
+        ("16 a iau", "Aged under 17"),
+        ("Hyd at 16", "Aged under 17"),
+        ("20 mlwydd oed", "Aged 16 to 24"),
     ],
 )
 def test_bands_are_read_however_a_form_writes_them(label: str, group: str):
@@ -241,6 +268,30 @@ def test_labels_that_are_not_ages_are_left_out_unless_set_by_hand():
     ]
 
 
+def test_an_age_where_one_band_ends_and_the_next_starts_goes_in_the_later():
+    result = _run({"18-25": 20, "25-35": 30, "35-50": 30, "50+": 20, "25": 10})
+
+    assert _by_group(result) == [
+        ("Aged 18 to 24", 20, 21000),
+        ("Aged 25 to 34", 40, 30000),
+        ("Aged 35 to 49", 30, 45000),
+        ("Aged 50 and over", 20, 150500),
+    ]
+    assert any("18 to 25 is compared as 18 to 24" in w for w in result.warnings)
+
+
+def test_labels_that_look_like_dates_are_warned_about():
+    # A spreadsheet shows the band "5-9" as "05-Sep", and "10-14" as "Oct-14".
+    dates = {"05-Sep": 10, "Oct-14": 10, "2026-09-05 00:00:00": 10}
+
+    with_dates = _run({"Under 5": 30, **dates})
+    without = _run({"Under 5": 30, "Adult": 30})
+
+    assert with_dates.figure("people_not_matched").value == 30
+    assert any("look like dates" in w for w in with_dates.warnings)
+    assert not any("look like dates" in w for w in without.warnings)
+
+
 def test_bands_that_overlap_stop_the_run_and_are_named():
     with pytest.raises(AnalysisInputError) as raised:
         _run({"18-24": 20, "20-29": 20})
@@ -253,8 +304,16 @@ def test_bands_that_overlap_stop_the_run_and_are_named():
 def test_the_connector_lets_band_labels_come_back_and_guards_the_rest():
     # "Under 18" comes back inside the group "Aged under 18", which the guard
     # allows only because the role's pattern matches it. A label with other
-    # words in it would have the whole answer withheld if it came back.
-    labels = ["18-24", "Under 18", "65 and over", "Adult (carer)", "Prefer not"]
+    # words in it would have the whole answer withheld if it came back, so the
+    # warning about a label that is a date must not repeat it.
+    labels = [
+        "18-24",
+        "Under 18",
+        "65 and over",
+        "Adult (carer)",
+        "Prefer not",
+        "05-Sep",
+    ]
 
     answer = run_analysis_on_counts(
         "who-we-miss",

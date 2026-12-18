@@ -179,25 +179,52 @@ NO_CONDITION = re.compile(
 )
 # The census counts residents by single year of age, up to 100 and over.
 OLDEST = 100
-# A whole label that gives a band of ages, such as "18-24", "25 to 34",
-# "65+", "65 years and over", "Over 65s" or "Under 18", with "aged", "ages"
-# or "years" around it or not. It is written in the syntax Python and
-# JavaScript share, and matched in full, ignoring case. A label with any other
-# words is not a band, so it says nothing more about a person than the band
-# does. The groups hold: 1 and 2 a range, 3 a start, 4 "over", 5 "under".
+# Each kind of band a whole label can give, in English or Welsh, with "aged",
+# "oed" or "years" around it or not. Each is a pattern whose groups hold the
+# label's ages, written in the syntax Python and JavaScript share, and matched
+# in full, ignoring case. A label with any other words is not a band, so it
+# says nothing more about a person than the band does.
 _NUMBER = r"(\d{1,3})"
-_RANGES = (
-    rf"{_NUMBER}\s*(?:[-\u2010\u2011\u2013\u2014\u2212]|to)\s*{_NUMBER}"
-    rf"|{_NUMBER}\s*(?:years?\s*)?(?:\+|plus|(?:and|or)\s*(?:over|older|above))"
-    rf"|over\s*{_NUMBER}s?"
-    rf"|under\s*{_NUMBER}s?"
+_YEARS = r"(?:years?|yrs?|yo|y/o|(?:[mb]lwydd\s*)?oed|mlynedd)"
+_AND = r"(?:and|or|&|a|neu)"
+_BANDS = {
+    # "18-24", "18 to 24", "Between 18 and 24", "18 i 24", "Rhwng 18 a 24".
+    "range": (
+        rf"(?:between\s*|rhwng\s*)?{_NUMBER}\s*"
+        rf"(?:[-\u2010\u2011\u2013\u2014\u2212]|to|and|&|i|a)\s*{_NUMBER}"
+    ),
+    # "65+", "65 years and over", "65 oed a throsodd", and "Over 65", ">65"
+    # and "Dros 65", as forms mean by "over 65".
+    "and over": (
+        rf"{_NUMBER}\s*(?:{_YEARS}\s*)?"
+        rf"(?:\+|plus|{_AND}\s*(?:over|older|above|h[y\u0177]n|throsodd))"
+        rf"|(?:over|>=?|\u2265|dros)\s*{_NUMBER}s?"
+    ),
+    # "Under 18", "Under-18s", "U18", "Below 18", "<18" or "Dan 18": to 17.
+    "under": rf"(?:under|below|less\s*than|<|u|(?:o\s*)?dan)[\s-]*{_NUMBER}s?",
+    # "Up to 16", "<=16", "Hyd at 16", "16 and under", "16 or younger" or
+    # "16 a iau": to 16.
+    "up to": (
+        rf"(?:up\s*to|<=|\u2264|hyd\s*at)\s*{_NUMBER}"
+        rf"|{_NUMBER}\s*(?:{_YEARS}\s*)?{_AND}\s*(?:under|younger|below|iau)"
+    ),
+}
+_BEFORE = r"\s*(?:(?:aged?|ages|oed)\s*:?\s*)?"
+_AFTER = rf"\s*(?:{_YEARS}(?:\s*olds?)?)?\.?\s*"
+AGE_BAND = rf"{_BEFORE}(?:{'|'.join(_BANDS.values())}){_AFTER}"
+# How a label is read: as one of the bands, or as a person's exact age, such as
+# "34", which a table with blanks holds as "34.0".
+_READERS = {
+    kind: re.compile(rf"{_BEFORE}(?:{pattern}){_AFTER}", re.IGNORECASE)
+    for kind, pattern in {**_BANDS, "exact": rf"{_NUMBER}(?:\.0+)?"}.items()
+}
+# A label that is a date, such as a spreadsheet makes of an age band: "05-Sep"
+# or "Sep-05" from "5-9", or "2026-09-05 00:00:00" read from a workbook.
+_MONTH = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*"
+_DATE = re.compile(
+    rf"\d{{1,2}}[-/ ]{_MONTH}(?:[-/ ]\d{{2,4}})?|{_MONTH}[-/ ]\d{{2,4}}"
+    r"|\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}(?: \d{1,2}:\d{2}(?::\d{2})?)?"
 )
-_BEFORE = r"\s*(?:(?:aged?|ages)\s*:?\s*)?"
-_AFTER = r"\s*(?:(?:years?|yrs?)(?:\s*olds?)?)?\s*"
-AGE_BAND = rf"{_BEFORE}(?:{_RANGES}){_AFTER}"
-# The same, or a person's exact age, such as "34", which a table with blanks
-# holds as "34.0": group 6.
-_AGES = re.compile(rf"{_BEFORE}(?:{_RANGES}|{_NUMBER}(?:\.0+)?){_AFTER}", re.IGNORECASE)
 # The bands an exact age goes in when none of the labels' bands holds it, cut
 # to the ages those bands leave: the census's broad bands, with its youngest
 # and its oldest joined.
@@ -1092,6 +1119,8 @@ class _Groups:
     blank: int
     labels: int
     set_by_hand: int
+    # What the person should know about how their labels were read.
+    warnings: tuple[str, ...] = ()
 
     @property
     def matched(self) -> int:
@@ -1123,8 +1152,9 @@ def _count_groups(
             blank += weight
         else:
             per_label[_tidy(label)] += weight
+    warnings: tuple[str, ...] = ()
     if characteristic is AGE:
-        compared, group_of = _age_groups(per_label, by_hand)
+        compared, group_of, warnings = _age_groups(per_label, by_hand)
     else:
         compared = tuple(
             _Compared(key, (i,)) for i, key in enumerate(characteristic.keys)
@@ -1146,21 +1176,25 @@ def _count_groups(
         raise AnalysisInputError(msg, role="group")
     set_by_hand = sum(1 for label in per_label if label in by_hand)
     people = [counts[group.name] for group in compared]
-    return _Groups(compared, people, not_matched, blank, len(per_label), set_by_hand)
+    return _Groups(
+        compared, people, not_matched, blank, len(per_label), set_by_hand, warnings
+    )
 
 
 def _age_groups(
     labels: Iterable[str], by_hand: dict[str, str]
-) -> tuple[tuple[_Compared, ...], dict[str, str | None]]:
-    """The bands a charity's labels give, and the band each label goes in.
+) -> tuple[tuple[_Compared, ...], dict[str, str | None], tuple[str, ...]]:
+    """The bands a charity's labels give, the band each label goes in, and
+    warnings about how the labels were read.
 
     An exact age goes in the band that holds it. When no band holds it, it
     goes in the census's broad band that does, cut to the ages the labels'
     bands leave, so with no bands at all exact ages go in the broad bands. A
-    label that gives no age goes in none.
+    label that gives no age goes in none. An age one band ends at and the next
+    starts at, as in "18-25" and "25-35", goes in the later band.
 
     Raises:
-        AnalysisInputError: If two bands overlap.
+        AnalysisInputError: If two bands overlap by more than that one age.
     """
     ages = {label: _read_ages(by_hand.get(label, label)) for label in labels}
     bands = sorted(
@@ -1170,6 +1204,15 @@ def _age_groups(
             if read and not read.exact
         }
     )
+    ending = {
+        earlier
+        for earlier, later in pairwise(bands)
+        if later[0] == earlier[1] > earlier[0]
+    }
+    bands = [
+        (youngest, oldest - 1) if (youngest, oldest) in ending else (youngest, oldest)
+        for youngest, oldest in bands
+    ]
     for earlier, later in pairwise(bands):
         if later[0] <= earlier[1]:
             msg = (
@@ -1198,33 +1241,75 @@ def _age_groups(
     # The bands do not overlap, and each label's band is one of them, so the
     # band that holds a label's youngest age is the one it goes in.
     band_at = {age: group.name for group in compared for age in group.positions}
-    return compared, {
+    group_of = {
         label: band_at.get(read.youngest) if read else None
         for label, read in ages.items()
     }
+    unread = [label for label, read in ages.items() if read is None]
+    return compared, group_of, _reading_warnings(sorted(ending), unread)
+
+
+def _reading_warnings(
+    ending: list[tuple[int, int]], unread: list[str]
+) -> tuple[str, ...]:
+    """Warn of ages counted in the later of two bands, and of labels that are dates.
+
+    No label is repeated, as the result may not repeat one.
+    """
+    warnings = []
+    if ending:
+        moved = names(
+            [
+                f"{_ages_text(youngest, oldest)} is compared as "
+                f"{_ages_text(youngest, oldest - 1)}"
+                for youngest, oldest in ending
+            ]
+        )
+        warnings.append(
+            "Some of your age groups end at the age the next one starts, so that "
+            f"age is counted in the later group: {moved}."
+        )
+    if any(_DATE.fullmatch(label) for label in unread):
+        warnings.append(
+            "Some of your labels look like dates, and match no age. A spreadsheet "
+            "can turn an age band such as 5-9 into a date, so save the bands as "
+            f"text and run again, or use {said('groups')}. If they are dates of "
+            "birth, work out each person's age first."
+        )
+    return tuple(warnings)
 
 
 def _read_ages(label: str) -> _Ages | None:
     """Read a whole label as the ages it gives, or None when it gives none.
 
-    "Under 18" is 0 to 17. "65+", "65 and over" and "Over 65" are 65 and over,
+    "Under 18" is 0 to 17, and "Up to 16" and "16 and under" are 0 to 16.
+    "65+", "65 and over" and "Over 65" are 65 and over,
     as forms mean by "over 65". Ages above 100 are 100 and over, as the census
     counts them. A bare number, such as "34", is one person's exact age. Runs
     of spaces are read as one, so a long label cannot make matching slow.
     """
-    read = _AGES.fullmatch(_tidy(label))
-    if read is None:
-        return None
-    low, high, start, over, under, exact = read.groups()
-    if exact:
-        age = min(int(exact), OLDEST)
+    text = _tidy(label)
+    for kind, reader in _READERS.items():
+        read = reader.fullmatch(text)
+        if read:
+            return _ages_of(kind, [int(number) for number in read.groups() if number])
+    return None
+
+
+def _ages_of(kind: str, numbers: list[int]) -> _Ages | None:
+    """The ages a kind of label gives, from the numbers in it."""
+    first = numbers[0]
+    if kind == "exact":
+        age = min(first, OLDEST)
         return _Ages(age, age, exact=True)
-    if under:
-        youngest, oldest = 0, int(under) - 1
-    elif low:
-        youngest, oldest = int(low), int(high)
+    if kind == "range":
+        youngest, oldest = first, numbers[-1]
+    elif kind == "under":
+        youngest, oldest = 0, first - 1
+    elif kind == "up to":
+        youngest, oldest = 0, first
     else:
-        youngest, oldest = int(start or over), OLDEST
+        youngest, oldest = first, OLDEST
     youngest, oldest = min(youngest, OLDEST), min(oldest, OLDEST)
     if not 0 <= youngest <= oldest:
         return None
@@ -1270,6 +1355,7 @@ def _note_groups(groups: _Groups, privacy: LeftOut, trail: Trail) -> None:
             "that matched no census group. They are left out of the shares. "
             f"Use {said('groups')} to say which group a label belongs to."
         )
+    trail.warnings.extend(groups.warnings)
     if groups.matched < FEW_PEOPLE:
         trail.warnings.append(
             f"Fewer than {FEW_PEOPLE} people were matched to a group. With so "
