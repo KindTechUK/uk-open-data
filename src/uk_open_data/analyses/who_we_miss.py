@@ -185,23 +185,31 @@ OLDEST = 100
 # in full, ignoring case. A label with any other words is not a band, so it
 # says nothing more about a person than the band does.
 _NUMBER = r"(\d{1,3})"
-_YEARS = r"(?:years?|yrs?|yo|y/o|(?:[mb]lwydd\s*)?oed|mlynedd)"
+_YEARS = r"(?:years?|yrs?|y[./]?o|(?:[mb]lwydd\s*)?oed|mlynedd)"
 _AND = r"(?:and|or|&|a|neu)"
 _BANDS = {
-    # "18-24", "18 to 24", "Between 18 and 24", "18 i 24", "Rhwng 18 a 24".
+    # "18-24", "18 to 24", "Between 18 and 24", "18 i 24", "Rhwng 18 a 24". A
+    # word between the numbers has spaces round it, so "4a12" is no band.
     "range": (
-        rf"(?:between\s*|rhwng\s*)?{_NUMBER}\s*"
-        rf"(?:[-\u2010\u2011\u2013\u2014\u2212]|to|and|&|i|a)\s*{_NUMBER}"
+        rf"(?:between\s*|rhwng\s*)?{_NUMBER}"
+        rf"(?:\s*(?:[-\u2010\u2011\u2013\u2014\u2212]|&|to)\s*|\s+(?:and|i|a)\s+)"
+        rf"{_NUMBER}"
     ),
-    # "65+", "65 years and over", "65 oed a throsodd", and "Over 65", ">65"
+    # "65+", "65 years and over", "65 oed a throsodd", ">=65", and "Over 65"
     # and "Dros 65", as forms mean by "over 65".
     "and over": (
         rf"{_NUMBER}\s*(?:{_YEARS}\s*)?"
         rf"(?:\+|plus|{_AND}\s*(?:over|older|above|h[y\u0177]n|throsodd))"
-        rf"|(?:over|>=?|\u2265|dros)\s*{_NUMBER}s?"
+        rf"|(?:over|>=|\u2265|dros)\s*{_NUMBER}s?"
     ),
-    # "Under 18", "Under-18s", "U18", "Below 18", "<18" or "Dan 18": to 17.
-    "under": rf"(?:under|below|less\s*than|<|u|(?:o\s*)?dan)[\s-]*{_NUMBER}s?",
+    # ">64", strictly, as "<" is: 65 and over.
+    "above": rf">\s*{_NUMBER}",
+    # "Under 18", "Under-18s", "U18", "Below 18", "<18", "O dan 18" or
+    # "Dan 18 oed": to 17. "Dan" alone is also a name, so it needs "oed".
+    "under": (
+        rf"(?:under|below|less\s*than|<|u|o\s*dan)[\s-]*{_NUMBER}s?"
+        rf"|dan\s*{_NUMBER}\s*(?:[mb]lwydd\s*)?oed"
+    ),
     # "Up to 16", "<=16", "Hyd at 16", "16 and under", "16 or younger" or
     # "16 a iau": to 16.
     "up to": (
@@ -210,7 +218,7 @@ _BANDS = {
     ),
 }
 _BEFORE = r"\s*(?:(?:aged?|ages|oed)\s*:?\s*)?"
-_AFTER = rf"\s*(?:{_YEARS}(?:\s*olds?)?)?\.?\s*"
+_AFTER = rf"\s*(?:{_YEARS}(?:[\s-]*olds?)?)?\.?\s*"
 AGE_BAND = rf"{_BEFORE}(?:{'|'.join(_BANDS.values())}){_AFTER}"
 # How a label is read: as one of the bands, or as a person's exact age, such as
 # "34", which a table with blanks holds as "34.0".
@@ -220,7 +228,10 @@ _READERS = {
 }
 # A label that is a date, such as a spreadsheet makes of an age band: "05-Sep"
 # or "Sep-05" from "5-9", or "2026-09-05 00:00:00" read from a workbook.
-_MONTH = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*"
+_MONTH = (
+    r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?"
+    r"|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
+)
 _DATE = re.compile(
     rf"\d{{1,2}}[-/ ]{_MONTH}(?:[-/ ]\d{{2,4}})?|{_MONTH}[-/ ]\d{{2,4}}"
     r"|\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}(?: \d{1,2}:\d{2}(?::\d{2})?)?"
@@ -1308,6 +1319,8 @@ def _ages_of(kind: str, numbers: list[int]) -> _Ages | None:
         youngest, oldest = 0, first - 1
     elif kind == "up to":
         youngest, oldest = 0, first
+    elif kind == "above":
+        youngest, oldest = first + 1, OLDEST
     else:
         youngest, oldest = first, OLDEST
     youngest, oldest = min(youngest, OLDEST), min(oldest, OLDEST)

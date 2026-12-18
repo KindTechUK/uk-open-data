@@ -4,12 +4,18 @@ The census figures are replaced with invented residents by single year of age,
 so no test uses the network.
 """
 
+import re
 import unittest.mock as mock
 
 import pandas as pd
 import pytest
 
-from uk_open_data.analyses import AnalysisInputError, list_datasets, run_analysis
+from uk_open_data.analyses import (
+    AnalysisInputError,
+    describe_analysis,
+    list_datasets,
+    run_analysis,
+)
 from uk_open_data.analyses.who_we_miss import download_residents
 from uk_open_data.connector.analyses import run_analysis_on_counts
 
@@ -149,18 +155,23 @@ def test_people_are_grouped_by_their_own_bands_and_set_against_those_ages():
         ("<18", "Aged under 18"),
         ("Under-18s", "Aged under 18"),
         ("U18", "Aged under 18"),
-        ("> 65", "Aged 65 and over"),
+        (">= 65", "Aged 65 and over"),
+        # ">" is strict, as "<" is: "> 64" is 65 and over.
+        ("> 64", "Aged 65 and over"),
         ("65 & over", "Aged 65 and over"),
         ("25-34 yo", "Aged 25 to 34"),
         ("25-34 yrs.", "Aged 25 to 34"),
+        ("25-34 y.o.", "Aged 25 to 34"),
+        ("18-24 year-olds", "Aged 18 to 24"),
         ("Between 18 and 24", "Aged 18 to 24"),
         # Welsh, as bilingual forms write it.
         ("18-24 oed", "Aged 18 to 24"),
         ("Oed: 18-24", "Aged 18 to 24"),
         ("18 i 24", "Aged 18 to 24"),
         ("Rhwng 18 a 24", "Aged 18 to 24"),
-        ("Dan 18", "Aged under 18"),
         ("O dan 18 oed", "Aged under 18"),
+        ("O dan 18", "Aged under 18"),
+        ("Dan 18 oed", "Aged under 18"),
         ("Dros 65", "Aged 65 and over"),
         ("65 a hŷn", "Aged 65 and over"),
         ("65 oed a throsodd", "Aged 65 and over"),
@@ -278,6 +289,29 @@ def test_an_age_where_one_band_ends_and_the_next_starts_goes_in_the_later():
         ("Aged 50 and over", 20, 150500),
     ]
     assert any("18 to 25 is compared as 18 to 24" in w for w in result.warnings)
+
+
+def test_bands_written_with_less_and_greater_than_signs_meet_without_a_shift():
+    result = _run({"<18": 20, "18-64": 40, ">64": 40})
+
+    assert _people(result) == [
+        ("Aged under 18", 20),
+        ("Aged 18 to 64", 40),
+        ("Aged 65 and over", 40),
+    ]
+    assert not any("compared as" in w for w in result.warnings)
+
+
+@pytest.mark.parametrize("label", ["Dan 18", "4a12", "12i30", "Junior 16"])
+def test_a_name_or_a_number_beside_an_age_is_not_a_band(label: str):
+    # "Dan" is Welsh for "under", and a first name, so alone it is not read.
+    group = describe_analysis("who-we-miss").roles[0]
+
+    result = _run({label: 10, "Under 18": 30})
+
+    assert result.figure("people_not_matched").value == 10
+    assert not re.fullmatch(group.reported_pattern, label, re.IGNORECASE)
+    assert not any("look like dates" in w for w in result.warnings)
 
 
 def test_labels_that_look_like_dates_are_warned_about():
