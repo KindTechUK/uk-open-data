@@ -1046,7 +1046,7 @@ For age, the groups are your own bands, read from your labels, so any form
 compares like for like. The residents of the same ages are added up from the
 census's count of each single year of age.
 
-- **A label is read as a band** when it is only a range of ages: "18-24", "25 to 34", "Between 35 and 44", "18-24 year olds", "65+", "65 & over", "Over 65s", "Under 18", "U18", "<18" or "16 and under", or in Welsh "18-24 oed", "Rhwng 18 a 24", "Dan 18" or "65 a hŷn". "Over 65" is read as 65 and over, as forms mean it, and "16 and under" or "Up to 16" as 16 and under.
+- **A label is read as a band** when it is only a range of ages: "18-24", "25 to 34", "Between 35 and 44", "18-24 year olds", "65+", "65 & over", "Over 65s", "Under 18", "U18", "<18", ">64" or "16 and under", or in Welsh "18-24 oed", "Rhwng 18 a 24", "Dan 18 oed" or "65 a hŷn". "Over 65" is read as 65 and over, as forms mean it, but the signs are strict: ">64" is 65 and over, as "<18" is under 18. "16 and under" and "Up to 16" are 16 and under.
 - **A bare number is a person's exact age**, such as "34", or "34.0" from a table with blank cells. It goes in your band that holds it. When none does, it goes in the census's broad band that holds it, cut to the ages your bands leave. With no bands at all, those are the broad bands: under 16, 16 to 24, 25 to 34, 35 to 49, 50 to 64, 65 to 74, and 75 and over.
 - **Only the ages your bands cover are compared.** If your bands start at 18, residents under 18 are left out, and the working says which ages were left out. The `residents` figure is then of the ages compared.
 - **An age one band ends at and the next starts at**, as in "18-25" and "25-35", is counted in the later band, so "18-25" is compared as 18 to 24. A warning says so.
