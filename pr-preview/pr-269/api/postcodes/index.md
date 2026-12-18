@@ -113,8 +113,8 @@ The postcode table lets you look them up locally instead.
 
 The table is one file of a few megabytes that maps every postcode in
 England and Wales to its 2021 LSOA and local authority. It is built from the
-ONS best-fit postcode lookup. This version of the package fetches the May 2026
-edition, 2,409,013 postcodes in about 6 MB. Fetch it once:
+ONS best-fit postcode lookup. This version of the package fetches the November
+2026 edition, 2,413,838 postcodes in about 6 MB. Fetch it once:
 
 ```bash
 uk-open-data postcodes download
