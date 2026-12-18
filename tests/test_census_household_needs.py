@@ -5,6 +5,7 @@ Nomis is replaced with invented counts, so no test uses the network.
 """
 
 from collections.abc import Iterator
+from typing import NamedTuple
 from unittest import mock
 
 import pandas as pd
@@ -13,46 +14,51 @@ from need_fakes import COUNCIL_COUNTS, RESIDENTS, RUNS, keep_places
 
 from uk_open_data.analyses import list_datasets, run_analysis
 
-# Each need, with the Nomis table it reads, the categories it asks for, what it
-# counts, and words its caveat says. Deprivation adds up households deprived in
-# three and in four dimensions. Overcrowding counts everyone, of every ethnic
-# group, in a household one bedroom or more short.
+
+class CensusNeed(NamedTuple):
+    """A need, the Nomis table it reads and the categories it asks for, what it
+    counts and words its caveat says, with invented counts for each council and
+    what Lewisham and Greenwich come to together."""
+
+    dataset: str
+    categories: dict[str, object]
+    unit: str
+    words: str
+    counts: dict[str, tuple[int, ...]]
+    total: int
+
+
+# Deprivation adds up households deprived in three and in four dimensions, a
+# row each. Overcrowding counts everyone, of every ethnic group, in a household
+# one bedroom or more short. Other places have one row of 100.
 NEEDS = {
-    "households_deprived_in_three_or_more_dimensions": (
+    "households_deprived_in_three_or_more_dimensions": CensusNeed(
         "NM_2031_1",
         {"c2021_dep_6": [4, 5]},
         "households",
         "education, employment, health and disability, and housing",
+        {"Lewisham": (5000, 400), "Greenwich": (3000, 200)},
+        8600,
     ),
-    "people_in_overcrowded_households": (
+    "people_in_overcrowded_households": CensusNeed(
         "NM_2128_1",
         {"c2021_eth_8": 0, "c2021_occrat_bedrooms_5": 4},
         "people",
         "fewer bedrooms than",
+        {"Lewisham": (24000,), "Greenwich": (15000,)},
+        39000,
     ),
 }
-# Invented counts for each table, a row for each category asked for. Other
-# places have 100 in each.
-COUNTS = {
-    "NM_2031_1": {"Lewisham": (5000, 400), "Greenwich": (3000, 200)},
-    "NM_2128_1": {"Lewisham": (24000,), "Greenwich": (15000,)},
-}
-# What each need counts in Lewisham and Greenwich together.
-TOTALS = {
-    "households_deprived_in_three_or_more_dimensions": 8600,
-    "people_in_overcrowded_households": 39000,
-}
+COUNTS = {need.dataset: need.counts for need in NEEDS.values()}
 
 
 def _counts(dataset: str, **_: object) -> pd.DataFrame:
     """Nomis's answer: a row for each category asked for in each council."""
-    counts = COUNTS[dataset]
-    others = (100,) * len(counts["Lewisham"])
     return pd.DataFrame(
         [
             {"geography_code": code, "geography_name": name, "obs_value": count}
             for code, name, _ in RESIDENTS
-            for count in counts.get(name, others)
+            for count in COUNTS[dataset].get(name, (100,))
         ]
     )
 
@@ -78,14 +84,14 @@ def test_each_need_analysis_asks_nomis_for_what_is_counted(
 ) -> None:
     result = run_analysis(analysis_id, rows, options={"need": need, **options})
 
-    dataset, categories, unit, _ = NEEDS[need]
+    asked = NEEDS[need]
     assert [
-        (call.args[0], {column: call.kwargs[column] for column in categories})
+        (call.args[0], {column: call.kwargs[column] for column in asked.categories})
         for call in nomis.call_args_list
-    ] == [(dataset, categories)]
+    ] == [(asked.dataset, asked.categories)]
     counted = result.figure("people_in_need")
-    assert counted.unit == unit
-    assert counted.label.lower().startswith(unit)
+    assert counted.unit == asked.unit
+    assert counted.label.lower().startswith(asked.unit)
 
 
 @pytest.mark.parametrize("need", NEEDS)
@@ -98,13 +104,13 @@ def test_a_result_adds_up_the_categories_and_says_when_and_what_was_counted(
         options={"need": need, "catchment": ["Lewisham", "Greenwich"]},
     )
 
-    _, _, unit, words = NEEDS[need]
-    assert result.figure("people_in_need").value == TOTALS[need]
+    counted = NEEDS[need]
+    assert result.figure("people_in_need").value == counted.total
     caveat = next(
-        c for c in result.caveats if c.startswith(f"The figures count {unit}")
+        c for c in result.caveats if c.startswith(f"The figures count {counted.unit}")
     )
     assert "21 March 2021" in caveat
-    assert words in caveat
+    assert counted.words in caveat
 
 
 def test_both_tables_are_listed_for_each_need_analysis() -> None:

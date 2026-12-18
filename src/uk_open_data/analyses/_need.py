@@ -380,8 +380,6 @@ _AGAINST_HOUSEHOLDS = (
 _HOUSEHOLDS_NOT_PEOPLE = (
     f"{_AGAINST_HOUSEHOLDS} Councils that sent no figures for the quarter are left out."
 )
-
-
 # Census 2021 table TS011, households by deprivation dimensions. Categories 4
 # and 5 are households deprived in three and in four of the four dimensions.
 _DEPRIVED = nomis_measure(
@@ -401,8 +399,8 @@ _DEPRIVED = nomis_measure(
     words=HOUSEHOLDS_IN_NEED,
 )
 # Census 2021 table RM028, ethnic group by occupancy rating for bedrooms, counts
-# people where TS052 counts households. Ethnic group 0 is everyone, and rating 4
-# is -1 or less: one bedroom or more too few.
+# the people in each household. Ethnic group 0 is everyone, and rating 4 is -1 or
+# less: one bedroom or more too few.
 _OVERCROWDED = nomis_measure(
     measure_id="people_in_overcrowded_households",
     label="People in overcrowded households, with fewer bedrooms than they need",
