@@ -663,7 +663,8 @@ classes in place of connectivity fifths.
 
 **The six classes**, in ONS's order: urban, larger rural, then smaller rural,
 each nearer to a major town or city before further from one. The order is not
-a scale, so the map's darker shades are later in ONS's list, not more rural.
+a scale, so the map's stronger shades are later in ONS's list, not more rural.
+The strongest is the darkest on a light page and the lightest on a dark one.
 ONS flags the four larger and smaller rural classes as rural, and the result
 puts that split first: the share of your people in rural neighbourhoods
 against the share of residents, and your reach in them against your reach in
