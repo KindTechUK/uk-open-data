@@ -230,6 +230,13 @@ def test_a_newer_postcode_lookup_is_found_with_its_council_codes_checked(
             id="a postcode with no neighbourhood",
         ),
         pytest.param(
+            _lookup_file(unplaced="E99999999"),
+            "Its council codes could not be checked (ValueError: The lookup "
+            "places no postcode in England or Wales.), so check them before "
+            "moving to it.",
+            id="no postcode placed",
+        ),
+        pytest.param(
             requests.Timeout("the portal took too long"),
             "Its council codes could not be checked (Timeout: the publisher "
             "could not be reached), so check them before moving to it.",
@@ -325,6 +332,17 @@ def test_newer_fuel_poverty_data_is_found_by_searching_gov_uk(
     )
 
 
+def test_fuel_poverty_data_is_not_checked_when_the_search_misses_the_pin(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Without the pinned release there is nothing to compare: the older
+    # release found is not newer.
+    older = ("Sub-regional fuel poverty data 2025 (2023 data)", "/older")
+    _serve(monkeypatch, {_editions.GOVUK_SEARCH: _found_on_govuk(older)})
+
+    assert "does not list the pinned release" in _unchecked("desnz-fuel-poverty")
+
+
 @pytest.mark.parametrize(
     "files",
     [
@@ -366,6 +384,14 @@ def test_another_file_of_the_same_connectivity_edition_is_not_newer(
             _files(("Connectivity metrics 2099", "https://assets/metrics_2099.ods")),
             id="a new file in its place",
         ),
+        pytest.param(
+            _files(
+                ("Connectivity metrics 2025", CONNECTIVITY_2025_URL),
+                ("Connectivity metrics 2098", "https://assets/metrics_2098.ods"),
+                ("Connectivity metrics 2099", "https://assets/metrics_2099.ods"),
+            ),
+            id="the latest listed after another",
+        ),
     ],
 )
 def test_a_new_connectivity_file_is_found(
@@ -381,6 +407,35 @@ def test_a_new_connectivity_file_is_found(
         "Connectivity metrics 2099",
         "https://assets/metrics_2099.ods",
     )
+
+
+def test_a_revised_connectivity_file_in_the_pins_place_is_found(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    revised = "https://assets/connectivity_metrics_2025_v2.ods"
+    _serve(
+        monkeypatch,
+        {
+            CONNECTIVITY: _files(
+                ("Connectivity metrics: data dictionary", "https://assets/dict.ods"),
+                ("Connectivity metrics 2025", revised),
+            )
+        },
+    )
+
+    found = _newer("dft-connectivity-2025")
+
+    assert found is not None
+    assert (found.found, found.url) == ("Connectivity metrics 2025", revised)
+
+
+def test_a_connectivity_pin_gone_with_no_edition_in_its_place_is_not_checked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    dictionary = ("Connectivity metrics: data dictionary", "https://assets/dict.ods")
+    _serve(monkeypatch, {CONNECTIVITY: _files(dictionary)})
+
+    assert "no longer has the pinned file" in _unchecked("dft-connectivity-2025")
 
 
 def test_a_revised_file_7_of_the_english_index_is_found(

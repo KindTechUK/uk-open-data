@@ -269,6 +269,10 @@ def _new_council_codes(item: str) -> list[str]:
     The edition's file is downloaded and read as the table is built from it:
     only postcodes placed in a neighbourhood of England or Wales count, so a
     pseudo code for a postcode ONS cannot place is not a council.
+
+    Raises:
+        ValueError: If no postcode in the file is placed in England or Wales,
+            so there are no codes to check, not merely no new ones.
     """
     content = _http.get(f"{PORTAL_ITEMS}/{item}/data").content
     with tempfile.TemporaryDirectory() as folder:
@@ -279,6 +283,9 @@ def _new_council_codes(item: str) -> list[str]:
             for row in _source_rows(source)
             if row["lsoa21cd"].strip().startswith(_NATIONS_KEPT)
         }
+    if not codes:
+        msg = "The lookup places no postcode in England or Wales."
+        raise ValueError(msg)
     return sorted(codes - local_authorities().keys())
 
 
@@ -292,7 +299,8 @@ def _fuel_poverty(dataset: str) -> Newer | None:
     list the latest release.
 
     Raises:
-        ValueError: If the search finds no sub-regional fuel poverty data.
+        ValueError: If the search finds no sub-regional fuel poverty data, or
+            not the pinned release, so its years cannot be compared.
     """
     answer = _http.get(
         GOVUK_SEARCH,
@@ -303,25 +311,26 @@ def _fuel_poverty(dataset: str) -> Newer | None:
             "fields": "title,link",
         },
     ).json()
-    releases = {
-        (int(match["year"]), int(match["data"])): (match[0], url)
+    # Each release by its year and the year of its data, with its title and page.
+    releases = [
+        ((int(match["year"]), int(match["data"])), match[0], url)
         for match, url in _titled(
             answer.get("results") or [], _FUEL_POVERTY_DATA, "link"
         )
-    }
+    ]
     if not releases:
         msg = "gov.uk's search finds no sub-regional fuel poverty data."
         raise ValueError(msg)
-    found, url = releases[max(releases)]
-    if url == RELEASE_PAGE:
+    pinned = next((release for release in releases if release[2] == RELEASE_PAGE), None)
+    if pinned is None:
+        msg = f"gov.uk's search does not list the pinned release, {RELEASE_PAGE}."
+        raise ValueError(msg)
+    years, found, url = max(releases, key=lambda release: release[0])
+    if years <= pinned[0]:
         return None
-    pinned = next(
-        (title for title, page in releases.values() if page == RELEASE_PAGE),
-        RELEASE_PAGE,
-    )
     return Newer(
         dataset=dataset,
-        pinned=pinned,
+        pinned=pinned[1],
         found=found,
         url=url,
         change="`RELEASE_PAGE` in fuel_poverty/api.py",
@@ -329,26 +338,39 @@ def _fuel_poverty(dataset: str) -> Newer | None:
 
 
 def _connectivity(dataset: str) -> Newer | None:
-    """A later edition on DfT's connectivity page, or the pinned file gone from it.
+    """The latest edition on DfT's connectivity page, or the pinned file's successor.
 
-    A later edition is a data file whose title names a year after the pinned
-    one. Other files of the same edition, such as a data dictionary or the same
-    data as CSV, are not newer.
+    An edition is a data file whose title names its year. The latest is the one
+    naming the greatest year, wherever the page lists it. Other files of the
+    pinned edition, such as the same data as CSV, are not newer, and a file whose
+    title names no year, such as a data dictionary, is no edition. If the pinned
+    file has gone and nothing later is attached, a file of its edition replaces
+    it, perhaps revised.
 
     Raises:
-        ValueError: If the page has no data file attached.
+        ValueError: If the page has no data file attached, or the pinned file
+            has gone and no file names its edition or a later one.
     """
     files = _data_files(CONNECTIVITY_PAGE)
     pinned_year = _pinned_year(dataset)
-    later = [
-        (title, url)
-        for title, url in files
-        if any(int(year) > pinned_year for year in re.findall(r"\d{4}", title))
-    ]
     pinned_there = any(url == CONNECTIVITY_2025_URL for _, url in files)
-    if pinned_there and not later:
+    editions = [
+        (year, title, url)
+        for title, url in files
+        if (year := max(map(int, re.findall(r"\d{4}", title)), default=0))
+        >= pinned_year
+    ]
+    # The first file the page lists of the latest edition.
+    latest = max(editions, key=lambda edition: edition[0], default=None)
+    if pinned_there and (latest is None or latest[0] == pinned_year):
         return None
-    found, url = (later or files)[0]
+    if latest is None:
+        msg = (
+            f"{CONNECTIVITY_PAGE} no longer has the pinned file, and no file "
+            "there names its edition or a later one."
+        )
+        raise ValueError(msg)
+    _, found, url = latest
     return Newer(
         dataset=dataset,
         pinned=CONNECTIVITY_2025_URL.rsplit("/", 1)[-1],
