@@ -91,6 +91,7 @@ from uk_open_data.analyses._steps import (
     Trail,
     catchment_entries,
     matched_codes,
+    note_wider_areas,
     read_min_share,
     read_threshold,
     whole_area,
@@ -175,7 +176,8 @@ INFO = AnalysisInfo(
             name="catchment",
             label=LABELS["catchment"],
             description=(
-                "The area you serve: a list of local authority names or codes in "
+                "The area you serve: a list of local authority names or codes, or "
+                "of wider areas such as Kent, in "
                 "England and Wales, or 'England', 'Wales' or 'England and "
                 "Wales'. Left empty, the analysis uses the local authorities "
                 "where most of your people live."
@@ -210,6 +212,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     areas, kept = _load_areas(nations, fifths, trail)
     located = _keep_scored(given.counts, areas, threshold, analysis_input.mode.name)
     catchment = _choose_catchment(located, areas, entries, whole, min_share)
+    note_wider_areas(trail, wanted, authority_names(areas))
     in_catchment = keep_catchment(located, areas, catchment, threshold)
     # Nothing that counts people is written until the totals that would give
     # away a few people left out are known.

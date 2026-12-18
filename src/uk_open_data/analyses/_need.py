@@ -117,6 +117,9 @@ RESERVED_FILTERS = (
     "recordlimit",
     "recordoffset",
 )
+# How Nomis refuses a table a person named: it is not there (Not Found, Gone),
+# or Nomis does not take its filters (Bad Request).
+TABLE_REFUSED = _http.GONE | {400}
 # The Nomis code for a count, as opposed to a percentage.
 COUNT_MEASURE = 20100
 NEED_FOLDER = "need"
@@ -229,6 +232,13 @@ class Measure:
         return nations_label(self.nations, "or")
 
 
+# What to check when a built-in Nomis need's figures cannot be loaded.
+_NOMIS_ADVICE = (
+    "Nomis may have moved or changed the table. Its tables are listed at "
+    "https://www.nomisweb.co.uk/."
+)
+
+
 def nomis_measure(
     measure_id: str,
     label: str,
@@ -237,6 +247,7 @@ def nomis_measure(
     reason: str,
     caveat: str,
     nations: tuple[str, ...] = ("E", "W"),
+    advice: str = _NOMIS_ADVICE,
 ) -> Measure:
     """Describe a count that Nomis publishes by local authority as a need.
 
@@ -254,10 +265,7 @@ def nomis_measure(
         nations=nations,
         reason=reason,
         caveat=caveat,
-        advice=(
-            f"Check that {said('need')} names a table Nomis publishes by local "
-            "authority, and that its filters are category names and codes."
-        ),
+        advice=advice,
     )
 
 
@@ -864,6 +872,10 @@ def _custom_measure(wanted: Mapping[str, Any]) -> Measure:
             "The need figures are the latest that Nomis holds for the table "
             "you chose. Check that their date suits your data."
         ),
+        advice=(
+            f"Check that {said('need')} names a table Nomis publishes by local "
+            "authority, and that its filters are category names and codes."
+        ),
     )
 
 
@@ -1051,11 +1063,9 @@ def _merged(parts: list[CouncilPart], into: Mapping[str, str]) -> list[CouncilPa
 def _note_shared(trail: Trail, measure: Measure, shared: _Shared) -> None:
     """Say how figures for bigger areas were shared out, and cite the lookup."""
     one = _area_word(measure.area)
-    trail.sources.append(
-        replace(
-            ONS_LOCAL_AUTHORITY_LOOKUPS,
-            used_for=f"Sharing need figures for {one}s out to councils, by residents.",
-        )
+    trail.cite(
+        ONS_LOCAL_AUTHORITY_LOOKUPS,
+        f"Sharing need figures for {one}s out to councils, by residents.",
     )
     published = (
         f" The figures of {plural(shared.published, 'council')} are as "
@@ -1211,18 +1221,22 @@ def _kept_or_fetched(
     try:
         figures = _in_nations(measure.fetch(), measure)
     except (TypeError, ValueError, KeyError, requests.HTTPError) as error:
-        if isinstance(error, requests.HTTPError) and not _http.gone(error):
-            # A source that is down, busy or turns the request away may
-            # answer next time, so the error is let out, as for every source.
-            # One that answers that the figures are not there will answer the
-            # same next time, like a table whose layout has changed.
+        # A failed answer is let out, as for every source, and the message
+        # says whether asking again could help. Only a table the person named,
+        # one that is not built in, is theirs to change, and only when it is
+        # not there or Nomis does not take its filters. Nomis turning away
+        # whoever asks is no fault of the table.
+        built_in = measure.id in MEASURES
+        if isinstance(error, requests.HTTPError) and (
+            built_in or _http.status(error) not in TABLE_REFUSED
+        ):
             raise
         # The error's own text can name the table a person gave, so it is
         # left out and the message says what to check instead.
         msg = f"The need figures could not be loaded from {measure.origin}."
         if measure.advice:
             msg = f"{msg} {measure.advice}"
-        raise AnalysisInputError(msg, option="need") from error
+        raise AnalysisInputError(msg, option=None if built_in else "need") from error
     cited = _with_edition(source, figures, measure)
     return figures, cited, f"Fetched from {measure.origin}."
 

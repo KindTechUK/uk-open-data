@@ -117,7 +117,9 @@ def _code(
     gave it: it is their choice, not a row of their table.
 
     The code prints the answer and every figure, so that running it gives
-    figures to set beside the ones in the result.
+    figures to set beside the ones in the result. It reads the table as the
+    command line does. pandas would read a label such as "None" as an empty
+    cell, and give other figures.
 
     The words are few and fixed, because a caller may search a result for
     words repeated from the person's data: the code names the analysis by its
@@ -138,11 +140,12 @@ def _code(
             f"# uk-open-data {result.package_version}. This runs it again with",
             "# the same settings. No row or heading of your table is written",
             "# here: put the name of your own column beside each role.",
-            "import pandas as pd",
+            "import csv",
             "",
             "from uk_open_data.analyses import run_analysis",
             "",
-            'data = pd.read_csv("your-table.csv")',
+            'with open("your-table.csv", newline="", encoding="utf-8-sig") as file:',
+            "    data = list(csv.DictReader(file))",
             "result = run_analysis(",
             f'    "{info.id}",',
             "    data,",

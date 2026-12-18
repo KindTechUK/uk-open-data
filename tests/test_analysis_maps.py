@@ -448,11 +448,11 @@ def test_a_name_gives_way_when_there_is_no_room(result):
     assert _texts(svg, "near") == ["Greenwich"]
 
 
-def test_second_layer_has_its_own_hue(result):
+def test_a_place_is_blue_and_your_own_work_is_orange(result):
     deprivation = render_map(result, boundaries=_boundaries())
     people = render_map(result, layer="people", boundaries=_boundaries())
-    assert "#0d366b" in deprivation and "#7f2d0c" not in deprivation
-    assert "#7f2d0c" in people and "#0d366b" not in people
+    assert "#1d3c6a" in deprivation and "#752b12" not in deprivation
+    assert "#752b12" in people and "#1d3c6a" not in people
 
 
 def test_multipolygons_are_drawn_as_one_area(result):
