@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import date
 from functools import lru_cache
@@ -180,52 +180,63 @@ NO_CONDITION = re.compile(
 # The census counts residents by single year of age, up to 100 and over.
 OLDEST = 100
 # Each kind of band a whole label can give, in English or Welsh, with "aged",
-# "oed" or "years" around it or not. Each is a pattern whose groups hold the
-# label's ages, written in the syntax Python and JavaScript share, and matched
-# in full, ignoring case. A label with any other words is not a band, so it
-# says nothing more about a person than the band does.
+# "oed" or "years" around it or not, and the ages it gives from the numbers in
+# it. Each is a pattern whose groups hold those numbers, written in the syntax
+# Python and JavaScript share, and matched in full, ignoring case. A label with
+# any other words is not a band, so it says nothing more about a person than
+# the band does. A word that joins two parts has spaces round it, so "4a12" is
+# no band.
 _NUMBER = r"(\d{1,3})"
-_YEARS = r"(?:years?|yrs?|y[./]?o|(?:[mb]lwydd\s*)?oed|mlynedd)"
-_AND = r"(?:and|or|&|a|neu)"
-_BANDS = {
-    # "18-24", "18 to 24", "Between 18 and 24", "18 i 24", "Rhwng 18 a 24". A
-    # word between the numbers has spaces round it, so "4a12" is no band.
-    "range": (
-        rf"(?:between\s*|rhwng\s*)?{_NUMBER}"
-        rf"(?:\s*(?:[-\u2010\u2011\u2013\u2014\u2212]|&|to)\s*|\s+(?:and|i|a)\s+)"
-        rf"{_NUMBER}"
+_OED = r"(?:[mb]lwydd\s*)?oed"
+_YEARS = rf"(?:years?|yrs?|y[./]?o|{_OED}|mlynedd)"
+# A number, with "years" after it or not.
+_AGE = rf"{_NUMBER}(?:\s*{_YEARS})?"
+# What joins an age to "over" or "under".
+_AND = r"(?:\s*&\s*|\s+(?:and|or|a|neu)\s+)"
+_BANDS: tuple[tuple[str, Callable[..., tuple[int, int]]], ...] = (
+    # "18-24", "18 to 24", "Between 18 and 24", "18 i 24", "Rhwng 18 a 24".
+    (
+        rf"(?:(?:between|rhwng)\s*)?{_NUMBER}"
+        rf"(?:\s*(?:[-\u2010\u2011\u2013\u2014\u2212&]|to)\s*|\s+(?:and|i|a)\s+)"
+        rf"{_NUMBER}",
+        lambda youngest, oldest: (youngest, oldest),
     ),
     # "65+", "65 years and over", "65 oed a throsodd", ">=65", and "Over 65"
     # and "Dros 65", as forms mean by "over 65".
-    "and over": (
-        rf"{_NUMBER}\s*(?:{_YEARS}\s*)?"
-        rf"(?:\+|plus|{_AND}\s*(?:over|older|above|h[y\u0177]n|throsodd))"
-        rf"|(?:over|>=|\u2265|dros)\s*{_NUMBER}s?"
+    (
+        rf"{_AGE}(?:\s*(?:\+|plus)"
+        rf"|{_AND}(?:over|older|above|h[y\u0177]n|throsodd))"
+        rf"|(?:over|>=|\u2265|dros)\s*{_NUMBER}s?",
+        lambda age: (age, OLDEST),
     ),
     # ">64", strictly, as "<" is: 65 and over.
-    "above": rf">\s*{_NUMBER}",
+    (rf">\s*{_NUMBER}", lambda age: (age + 1, OLDEST)),
     # "Under 18", "Under-18s", "U18", "Below 18", "<18", "O dan 18" or
     # "Dan 18 oed": to 17. "Dan" alone is also a name, so it needs "oed".
-    "under": (
+    (
         rf"(?:under|below|less\s*than|<|u|o\s*dan)[\s-]*{_NUMBER}s?"
-        rf"|dan\s*{_NUMBER}\s*(?:[mb]lwydd\s*)?oed"
+        rf"|dan\s*{_NUMBER}\s*{_OED}",
+        lambda age: (0, age - 1),
     ),
     # "Up to 16", "<=16", "Hyd at 16", "16 and under", "16 or younger" or
     # "16 a iau": to 16.
-    "up to": (
+    (
         rf"(?:up\s*to|<=|\u2264|hyd\s*at)\s*{_NUMBER}"
-        rf"|{_NUMBER}\s*(?:{_YEARS}\s*)?{_AND}\s*(?:under|younger|below|iau)"
+        rf"|{_AGE}{_AND}(?:under|younger|below|iau)",
+        lambda age: (0, age),
     ),
-}
-_BEFORE = r"\s*(?:(?:aged?|ages|oed)\s*:?\s*)?"
-_AFTER = rf"\s*(?:{_YEARS}(?:[\s-]*olds?)?)?\.?\s*"
-AGE_BAND = rf"{_BEFORE}(?:{'|'.join(_BANDS.values())}){_AFTER}"
-# How a label is read: as one of the bands, or as a person's exact age, such as
-# "34", which a table with blanks holds as "34.0".
-_READERS = {
-    kind: re.compile(rf"{_BEFORE}(?:{pattern}){_AFTER}", re.IGNORECASE)
-    for kind, pattern in {**_BANDS, "exact": rf"{_NUMBER}(?:\.0+)?"}.items()
-}
+)
+# Spaces can be taken only one way, so a long run of them cannot make
+# matching slow, even where they are not read as one first.
+_BEFORE = r"\s*(?:(?:aged?|ages|oed)(?:\s*:)?\s*)?"
+_AFTER = rf"(?:\s*{_YEARS}(?:[\s-]*olds?)?)?\.?\s*"
+AGE_BAND = rf"{_BEFORE}(?:{'|'.join(pattern for pattern, _ in _BANDS)}){_AFTER}"
+_BAND_READERS = tuple(
+    (re.compile(rf"{_BEFORE}(?:{pattern}){_AFTER}", re.IGNORECASE), ages)
+    for pattern, ages in _BANDS
+)
+# A person's exact age, such as "34", which a table with blanks holds as "34.0".
+_EXACT_AGE = re.compile(rf"{_BEFORE}{_NUMBER}(?:\.0+)?{_AFTER}", re.IGNORECASE)
 # A label that is a date, such as a spreadsheet makes of an age band: "05-Sep"
 # or "Sep-05" from "5-9", or "2026-09-05 00:00:00" read from a workbook.
 _MONTH = (
@@ -1131,7 +1142,7 @@ class _Groups:
     labels: int
     set_by_hand: int
     # What the person should know about how their labels were read.
-    warnings: tuple[str, ...] = ()
+    warnings: tuple[str, ...]
 
     @property
     def matched(self) -> int:
@@ -1215,11 +1226,11 @@ def _age_groups(
             if read and not read.exact
         }
     )
-    ending = {
+    ending = [
         earlier
         for earlier, later in pairwise(bands)
         if later[0] == earlier[1] > earlier[0]
-    }
+    ]
     bands = [
         (youngest, oldest - 1) if (youngest, oldest) in ending else (youngest, oldest)
         for youngest, oldest in bands
@@ -1256,13 +1267,11 @@ def _age_groups(
         label: band_at.get(read.youngest) if read else None
         for label, read in ages.items()
     }
-    unread = [label for label, read in ages.items() if read is None]
-    return compared, group_of, _reading_warnings(sorted(ending), unread)
+    dates = any(read is None and _DATE.fullmatch(label) for label, read in ages.items())
+    return compared, group_of, _reading_warnings(ending, dates)
 
 
-def _reading_warnings(
-    ending: list[tuple[int, int]], unread: list[str]
-) -> tuple[str, ...]:
+def _reading_warnings(ending: list[tuple[int, int]], dates: bool) -> tuple[str, ...]:
     """Warn of ages counted in the later of two bands, and of labels that are dates.
 
     No label is repeated, as the result may not repeat one.
@@ -1280,7 +1289,7 @@ def _reading_warnings(
             "Some of your age groups end at the age the next one starts, so that "
             f"age is counted in the later group: {moved}."
         )
-    if any(_DATE.fullmatch(label) for label in unread):
+    if dates:
         warnings.append(
             "Some of your labels look like dates, and match no age. A spreadsheet "
             "can turn an age band such as 5-9 into a date, so save the bands as "
@@ -1300,33 +1309,17 @@ def _read_ages(label: str) -> _Ages | None:
     of spaces are read as one, so a long label cannot make matching slow.
     """
     text = _tidy(label)
-    for kind, reader in _READERS.items():
+    for reader, ages in _BAND_READERS:
         read = reader.fullmatch(text)
         if read:
-            return _ages_of(kind, [int(number) for number in read.groups() if number])
-    return None
-
-
-def _ages_of(kind: str, numbers: list[int]) -> _Ages | None:
-    """The ages a kind of label gives, from the numbers in it."""
-    first = numbers[0]
-    if kind == "exact":
-        age = min(first, OLDEST)
-        return _Ages(age, age, exact=True)
-    if kind == "range":
-        youngest, oldest = first, numbers[-1]
-    elif kind == "under":
-        youngest, oldest = 0, first - 1
-    elif kind == "up to":
-        youngest, oldest = 0, first
-    elif kind == "above":
-        youngest, oldest = first + 1, OLDEST
-    else:
-        youngest, oldest = first, OLDEST
-    youngest, oldest = min(youngest, OLDEST), min(oldest, OLDEST)
-    if not 0 <= youngest <= oldest:
+            numbers = (int(number) for number in read.groups() if number)
+            youngest, oldest = (min(age, OLDEST) for age in ages(*numbers))
+            return _Ages(youngest, oldest) if 0 <= youngest <= oldest else None
+    exact = _EXACT_AGE.fullmatch(text)
+    if exact is None:
         return None
-    return _Ages(youngest, oldest)
+    age = min(int(exact.group(1)), OLDEST)
+    return _Ages(age, age, exact=True)
 
 
 def _ages_text(youngest: int, oldest: int) -> str:

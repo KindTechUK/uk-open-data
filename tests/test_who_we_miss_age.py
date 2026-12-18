@@ -302,7 +302,9 @@ def test_bands_written_with_less_and_greater_than_signs_meet_without_a_shift():
     assert not any("compared as" in w for w in result.warnings)
 
 
-@pytest.mark.parametrize("label", ["Dan 18", "4a12", "12i30", "Junior 16"])
+@pytest.mark.parametrize(
+    "label", ["Dan 18", "4a12", "12i30", "65aover", "16orunder", "Junior 16"]
+)
 def test_a_name_or_a_number_beside_an_age_is_not_a_band(label: str):
     # "Dan" is Welsh for "under", and a first name, so alone it is not read.
     group = describe_analysis("who-we-miss").roles[0]
