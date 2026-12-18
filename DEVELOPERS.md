@@ -78,6 +78,33 @@ itself.
 Every dataset in `list_datasets()` needs a check in `PROBES` in
 `tests/test_live_sources.py`. A test in the normal run fails until it has one.
 
+## Noticing newer editions
+
+Most loaders find the newest edition themselves. Some read one edition the
+package pins, because a publisher's next edition can change its layout. For
+each of these, a watch in `WATCHES` in `src/uk_open_data/_editions.py` asks the
+publisher's own list which edition is the newest:
+
+```bash
+uv run python -m uk_open_data._editions
+```
+
+It prints nothing when every pin is the newest. Otherwise it writes a table of
+the newer editions, with what to change for each, and the datasets it could not
+check, such as a page that has moved. For the postcode lookup it also reads the
+newer edition's council codes, and names any the package does not know: new
+council codes mean councils were reorganised, which is a release of its own.
+
+`.github/workflows/editions.yml` runs it every Monday and keeps one issue,
+"Newer editions of pinned datasets", up to date: opened when something is newer
+or could not be checked, updated when that changes, and closed when every pin
+is the newest again. A newer edition is not a fault, so it never fails a run.
+Moving to it is a person's job, because layouts change. For the postcode
+lookup, follow [How is the postcode table refreshed?](#how-is-the-postcode-table-refreshed)
+before a release. The weekly job has already done its council-code check.
+
+A loader that pins an edition needs a watch in `WATCHES` in `_editions.py`.
+
 ## Documentation
 
 Documentation is built using MkDocs:
