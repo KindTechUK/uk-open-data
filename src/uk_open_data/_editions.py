@@ -244,7 +244,7 @@ def _council_codes_note(item: str) -> str:
             "them before moving to it."
         )
     if not new_codes:
-        return ""
+        return "Every council code in it is one the package knows."
     return (
         f"New council codes: {', '.join(new_codes)}. Councils were reorganised, "
         "so moving to this edition also moves CODES_YEAR, the maps' outlines and "
@@ -305,7 +305,10 @@ def _fuel_poverty(dataset: str) -> Newer | None:
         raise ValueError(msg)
     pinned = next((match for match, url in releases if url == RELEASE_PAGE), None)
     if pinned is None:
-        msg = f"gov.uk's search does not list the pinned release, {RELEASE_PAGE}."
+        msg = (
+            f"gov.uk's search does not list the pinned release, {RELEASE_PAGE}. "
+            "If it has moved, change RELEASE_PAGE in fuel_poverty/api.py."
+        )
         raise ValueError(msg)
     newest, url = max(releases, key=lambda release: _release_years(release[0]))
     if _release_years(newest) <= _release_years(pinned):
@@ -349,7 +352,8 @@ def _connectivity(dataset: str) -> Newer | None:
     if year < pinned_year:
         msg = (
             f"{CONNECTIVITY_PAGE} no longer has the pinned file, and no file "
-            "there names its edition or a later one."
+            "there names its edition or a later one. Find the file DfT now "
+            "publishes and change CONNECTIVITY_2025_URL in connectivity/api.py."
         )
         raise ValueError(msg)
     return Newer(

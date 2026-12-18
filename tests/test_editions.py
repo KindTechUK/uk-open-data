@@ -211,6 +211,7 @@ def test_a_newer_postcode_lookup_is_found_with_its_council_codes_checked(
             "KindTechUK/uk-open-data/blob/main/DEVELOPERS.md"
             "#how-is-the-postcode-table-refreshed)"
         ),
+        note="Every council code in it is one the package knows.",
     )
 
 
@@ -226,7 +227,7 @@ def test_a_newer_postcode_lookup_is_found_with_its_council_codes_checked(
         ),
         pytest.param(
             _lookup_file("E09000023", unplaced="E99999999"),
-            "",
+            "Every council code in it is one the package knows.",
             id="a postcode with no neighbourhood",
         ),
         pytest.param(
