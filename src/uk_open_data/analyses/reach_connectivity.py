@@ -226,6 +226,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
                 threshold,
                 fifths,
                 COLUMN,
+                FIFTHS,
                 "Neighbourhoods in the area you serve: connectivity fifth and "
                 "people reached",
             )
@@ -360,6 +361,7 @@ def _fifth_table(
         "by_fifth",
         "People and residents by connectivity fifth, in the area you serve",
         COLUMN,
+        FIFTHS,
         people,
         residents,
         hide,

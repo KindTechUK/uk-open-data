@@ -10,7 +10,7 @@ What differs is the measure and the words for it, which each analysis passes in.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -663,20 +663,19 @@ def band_table(
     table_id: str,
     title: str,
     column: str,
+    labels: Sequence[int | str],
     people: list[int],
     residents: list[float],
     hide: list[bool],
-    names: tuple[str, ...] = (),
 ) -> Table:
     """People, residents and reach by band, in the catchment.
 
     Args:
-        column: The column that holds each band's number, from 1, or its name.
-        names: The name of each band, in order, when it is named, not numbered.
+        column: The column that holds each band's label.
+        labels: Each band's label, in order: its number, or its name.
     """
     total = sum(people)
     all_residents = sum(residents)
-    bands = names or range(1, len(people) + 1)
     rows = [
         {
             column: band,
@@ -687,7 +686,7 @@ def band_table(
             "people_per_1000": None if hidden else per_1000(n, lived),
             "suppressed": hidden,
         }
-        for band, n, lived, hidden in zip(bands, people, residents, hide, strict=True)
+        for band, n, lived, hidden in zip(labels, people, residents, hide, strict=True)
     ]
     return Table(
         id=table_id,
@@ -812,15 +811,15 @@ def neighbourhood_table(
     threshold: int,
     bands: Mapping[str, int],
     column: str,
+    labels: Sequence[int | str],
     title: str,
-    names: tuple[str, ...] = (),
 ) -> Table:
     """One row per catchment neighbourhood, with people in bands, for the map.
 
     Args:
-        bands: Each neighbourhood's band of the measure, by its code.
-        column: The column that holds the band.
-        names: The name of each band, in order, when it is named, not numbered.
+        bands: Each neighbourhood's band of the measure, by its code, from 1.
+        column: The column that holds the band's label.
+        labels: Each band's label, in order: its number, or its name.
     """
     # Only the catchment is sorted, not all 33,000 neighbourhoods of England.
     kept = [area for area in areas.values() if catchment.covers(area.lad_code)]
@@ -829,7 +828,7 @@ def neighbourhood_table(
             "geography_code": area.code,
             "geography_name": area.name,
             "lad_name": area.lad_name,
-            column: names[bands[area.code] - 1] if names else bands[area.code],
+            column: labels[bands[area.code] - 1],
             "residents": round(area.residents),
             "people_band": count_band(in_catchment.get(area.code, 0), threshold),
         }

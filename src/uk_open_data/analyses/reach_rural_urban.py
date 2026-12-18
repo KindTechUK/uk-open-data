@@ -101,8 +101,12 @@ BANDS = {code: band for band, code in enumerate(CLASSES, start=1)}
 NAMES = tuple(name for name, _ in CLASSES.values())
 URBAN = tuple(i for i, (_, flag) in enumerate(CLASSES.values()) if flag == "Urban")
 RURAL = tuple(i for i, (_, flag) in enumerate(CLASSES.values()) if flag == "Rural")
+# What the classification is, as an area outside it is told, and what a
+# neighbourhood it covers has.
+COVERED = "rural-urban classes"
+CLASS = "rural-urban class"
 # The words for a class, and for the figures by class, and its column.
-ONE = "a rural-urban class"
+ONE = f"a {CLASS}"
 ABOUT = "figures by class"
 COLUMN = "rural_urban_class"
 # The rural neighbourhoods, as a person lives in them and as a place is among
@@ -115,10 +119,6 @@ IN_ONS_ORDER = (
     "The classes are in ONS's order: urban, larger rural, then smaller rural, "
     "each nearer to a major town or city before further from one."
 )
-# What the classification is, as an area outside it is told, and what a
-# neighbourhood it covers has.
-COVERED = "rural-urban classes"
-CLASS = "rural-urban class"
 
 INFO = AnalysisInfo(
     id=ANALYSIS_ID,
@@ -203,9 +203,9 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
                 threshold,
                 bands,
                 COLUMN,
+                NAMES,
                 "Neighbourhoods in the area you serve: rural-urban class and "
                 "people reached",
-                names=NAMES,
             )
         )
         map_spec = _map_spec(threshold)
@@ -262,8 +262,9 @@ def _load_classes(trail: Trail) -> tuple[dict[str, int], str | None]:
         COVERED,
         "uk_open_data.rural_urban.download_rural_urban()",
     )
-    source = ONS_RURAL_URBAN_2021
-    trail.sources.append(source if note is None else kept_copy(source, note))
+    trail.sources.append(
+        ONS_RURAL_URBAN_2021 if note is None else kept_copy(ONS_RURAL_URBAN_2021, note)
+    )
     return {
         str(code): BANDS[ruc]
         for code, ruc in zip(
@@ -299,10 +300,10 @@ def _class_table(
         "by_class",
         "People and residents by rural-urban class, in the area you serve",
         COLUMN,
+        NAMES,
         people,
         residents,
         hide,
-        names=NAMES,
     )
 
 
