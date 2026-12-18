@@ -36,7 +36,11 @@ from uk_open_data.low_income.api import COLLECTION_PAGE
 from uk_open_data.ons._catalog import find_tables
 from uk_open_data.ons.api import NOMIS_BASE_URL
 from uk_open_data.postcodes.api import POSTCODES_BASE_URL
-from uk_open_data.postcodes.offline import SOURCE_NAME, SOURCE_URL
+from uk_open_data.postcodes.offline import (
+    SOURCE_NAME,
+    SOURCE_URL,
+    postcode_table_info,
+)
 from uk_open_data.vaccinations.api import (
     COLLECTION_PAGE as VACCINATIONS_PAGE,
 )
@@ -45,6 +49,7 @@ from uk_open_data.vaccinations.api import (
 CENSUS_UNEMPLOYMENT = "NM_2124_1"  # RM024, economic activity status by sex by age
 CENSUS_SEX = "NM_2028_1"  # TS008, sex
 CENSUS_ETHNIC_GROUP = "NM_2041_1"  # TS021, ethnic group
+CENSUS_DISABILITY = "NM_2056_1"  # TS038, disability
 # The neighbourhoods whose centres place each site. The local authorities'
 # centres are those of today's council codes (CODES_YEAR).
 NEIGHBOURHOOD_YEAR = 2021
@@ -116,6 +121,19 @@ POSTCODES_IO = Source(
     edition="Live service on the day of the run",
     used_for="Finding the neighbourhood each postcode is in.",
 )
+
+
+def installed_postcode_lookup() -> Source:
+    """Describe the ONS postcode lookup the table on this machine was built from.
+
+    ONS has renamed the lookup, so the title is the one its edition had.
+
+    Raises:
+        PostcodeTableError: If no postcode table is installed.
+    """
+    info = postcode_table_info()
+    lookup = ons_postcode_lookup(str(info["edition"]), tuple(info["attribution"]))
+    return replace(lookup, name=str(info["source"]))
 
 
 def ons_postcode_lookup(edition: str, attribution: tuple[str, ...]) -> Source:
@@ -337,8 +355,8 @@ ONS_CODE_HISTORY = Source(
 ONS_LOCAL_AUTHORITY_LOOKUPS = Source(
     id="ons-local-authority-lookups",
     name=(
-        "Local authority to county, community safety partnership and police "
-        "force area lookups, with 2021 Census residents"
+        "Local authority to county, community safety partnership, police force "
+        "area, combined authority and region lookups, with 2021 Census residents"
     ),
     publisher="Office for National Statistics, Open Geography Portal and Nomis",
     url=GEOPORTAL,
@@ -347,7 +365,20 @@ ONS_LOCAL_AUTHORITY_LOOKUPS = Source(
     used_for=(
         "The county, community safety partnership and police force area each "
         "council is in, and how many of its residents live in each, to share "
-        "figures published for those areas among councils."
+        "figures published for those areas among councils. With the combined "
+        "authorities and regions, they name the councils in a wider area."
+    ),
+)
+LIEUTENANCIES_ACT = Source(
+    id="lieutenancies-act-1997",
+    name="Lieutenancies Act 1997, Schedule 1: the counties of England",
+    publisher="The National Archives, legislation.gov.uk",
+    url="https://www.legislation.gov.uk/ukpga/1997/23/schedule/1",
+    licence=OGL,
+    edition="As amended to 18 March 2022",
+    used_for=(
+        "The councils in each of England's ceremonial counties, such as "
+        "Berkshire, to name the councils in a wider area."
     ),
 )
 

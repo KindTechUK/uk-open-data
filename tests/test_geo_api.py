@@ -174,6 +174,25 @@ def test_load_geodata_tries_layer_zero_when_a_service_lists_no_layer(listing):
 
 
 @pytest.mark.usefixtures("asks_for_layers")
+def test_load_geodata_lets_out_that_a_service_is_down_not_a_guess_refused():
+    """A service that is down is not asked at layer 0, which may not be its layer.
+
+    Its refusal there would say asking again will not help, though asking
+    again could find the layer.
+    """
+    down = {"error": {"code": 503, "message": "Service Unavailable"}}
+    no_layer_0 = {"error": {"code": 400, "message": "Invalid URL"}}
+    get = _answers(down, no_layer_0)
+    with (
+        mock.patch("uk_open_data._http.requests.get", get),
+        pytest.raises(requests.HTTPError) as raised,
+    ):
+        load_geodata("LSOA", year="2021", boundary_type="BFE")
+
+    assert raised.value.response.status_code == 503
+
+
+@pytest.mark.usefixtures("asks_for_layers")
 def test_get_field_info_reads_the_layer_a_service_holds():
     fields = {"fields": [{"name": "LSOA21CD"}]}
     get = _answers({"layers": [{"id": 3}]}, fields)

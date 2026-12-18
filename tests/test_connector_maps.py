@@ -19,7 +19,11 @@ pytest.importorskip("mcp")
 from mcp import Client  # noqa: E402
 
 from uk_open_data import cli  # noqa: E402
-from uk_open_data.analyses import need_reach, run_analysis  # noqa: E402
+from uk_open_data.analyses import (  # noqa: E402
+    load_map_boundaries,
+    need_reach,
+    run_analysis,
+)
 from uk_open_data.connector import build_server, command, maps  # noqa: E402
 from uk_open_data.connector.maps import (  # noqa: E402
     MAP_META_KEY,
@@ -84,6 +88,23 @@ class TestThePicture:
 
         assert picture is None
         assert note == maps.NO_OUTLINES
+
+    def test_outlines_from_a_service_that_has_gone_say_asking_again_will_not_help(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The service answers 200 with its error inside, as for a lost service."""
+        result = run_analysis("reach-deprivation", COUNTS)
+
+        # The real outlines, asked of a stand-in for the service's answer.
+        monkeypatch.setattr(maps, "load_map_boundaries", load_map_boundaries)
+        monkeypatch.setattr("uk_open_data._http.requests.get", fakes.token_required)
+
+        assert picture_for(result) == (
+            None,
+            "No map was drawn, because the service that holds the outlines of "
+            "the areas turned the request away, or could not be reached safely, "
+            "so asking again will not draw it. The figures are not affected.",
+        )
 
     def test_outlines_that_match_no_area_are_treated_the_same(self) -> None:
         result = run_analysis("reach-deprivation", COUNTS)
