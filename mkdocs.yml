@@ -106,6 +106,7 @@ nav:
     - Children in low income families: api/low-income.md
     - Childhood vaccinations: api/vaccinations.md
     - Police recorded crime: api/crime.md
+    - Asylum support: api/asylum.md
     - Council codes and areas: api/areas.md
     - Analyses: api/analyses.md
     - Command Line: api/cli.md

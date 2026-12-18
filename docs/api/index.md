@@ -138,6 +138,18 @@ from uk_open_data.crime import load_crime
 partnerships = load_crime()  # join on `geography_code`
 ```
 
+### [Asylum support](asylum.md) — `uk_open_data.asylum`
+
+Load the Home Office's people seeking asylum on its support, by council, type
+of support and type of accommodation, for every council in the United
+Kingdom. Say which quarter: the latest, a date, or all of them.
+
+```python
+from uk_open_data.asylum import load_asylum_support
+
+people = load_asylum_support("latest")  # join on `geography_code`
+```
+
 ### [Council codes and areas](areas.md) — `uk_open_data.areas`
 
 Bring a council code from any year to today's, so figures from sources made in

@@ -33,6 +33,7 @@ from uk_open_data.analyses.sources import (
     DFE_EDUCATION_STATISTICS,
     DFT_CONNECTIVITY_2025,
     DWP_CHILDREN_LOW_INCOME,
+    HOME_OFFICE_ASYLUM_SUPPORT,
     IOD_2019,
     IOD_2025,
     LIEUTENANCIES_ACT,
@@ -333,6 +334,15 @@ DATASETS = (
         _EVERY_NATION,
         _NEED,
         downloads=_kept_for_analyses(DWP_CHILDREN_LOW_INCOME),
+    ),
+    # The loader reads every nation. The analyses compare England and Wales.
+    Dataset(
+        HOME_OFFICE_ASYLUM_SUPPORT,
+        "people",
+        _TODAYS_COUNCILS,
+        _EVERY_NATION,
+        _NEED,
+        downloads=_kept_for_analyses(HOME_OFFICE_ASYLUM_SUPPORT),
     ),
     # Published for upper-tier councils, as they were in 2023. The needs share
     # the figures out to councils.

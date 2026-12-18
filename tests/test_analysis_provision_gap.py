@@ -151,6 +151,7 @@ def test_needs_can_be_picked_from_a_list():
         "children_without_mmr2_by_5",
         "recorded_crime",
         "violence_against_the_person",
+        "people_seeking_asylum_supported",
     ]
 
 
@@ -220,10 +221,10 @@ def test_need_must_be_chosen(nomis):
         "in low income families, before housing costs; Children under 16 in "
         "low income families, after housing costs; Children without a first "
         "dose of MMR vaccine by age 2; Children without a second dose of MMR "
-        "vaccine by age 5; Crimes recorded by the police, excluding fraud; or "
-        "Violence against the person recorded by the police. The places listed "
-        "depend on who your provision is for, so the analysis does not choose "
-        "for you."
+        "vaccine by age 5; Crimes recorded by the police, excluding fraud; "
+        "Violence against the person recorded by the police; or People seeking "
+        "asylum on Home Office support. The places listed depend on who your "
+        "provision is for, so the analysis does not choose for you."
     )
     assert not [row["Area"] for row in SPREAD if row["Area"] in message]
     assert nomis.asked == []

@@ -1,5 +1,6 @@
 """Small OpenDocument spreadsheets built from rows, to stand in for a download."""
 
+from datetime import date
 from io import BytesIO
 from xml.sax.saxutils import escape, quoteattr
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
@@ -26,7 +27,8 @@ CONTENT = """<?xml version="1.0" encoding="UTF-8"?>
 def ods(sheets: dict[str, list[list[object]]]) -> bytes:
     """Write sheets of rows as the bytes of an .ods file.
 
-    Numbers become number cells, ``None`` an empty cell and anything else text.
+    Numbers become number cells, dates date cells, ``None`` an empty cell and
+    anything else text.
     """
     tables = "".join(
         f"<table:table table:name={quoteattr(name)}>"
@@ -49,9 +51,15 @@ def _row(cells: list[object]) -> str:
 
 
 def _cell(value: object) -> str:
-    """One cell, typed as a number, text or nothing."""
+    """One cell, typed as a number, a date, text or nothing."""
     if value is None:
         return "<table:table-cell/>"
+    if isinstance(value, date):
+        return (
+            f'<table:table-cell office:value-type="date" '
+            f'office:date-value="{value.isoformat()}">'
+            f"<text:p>{value.isoformat()}</text:p></table:table-cell>"
+        )
     if isinstance(value, int | float) and not isinstance(value, bool):
         return (
             f'<table:table-cell office:value-type="float" office:value="{value}">'
