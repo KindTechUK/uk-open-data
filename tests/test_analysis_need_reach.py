@@ -486,8 +486,8 @@ def test_built_in_needs_can_be_picked_from_a_list():
             "Households deprived in three or more of the census's four dimensions",
         ),
         (
-            "overcrowded_households",
-            "Overcrowded households, with fewer bedrooms than they need",
+            "people_in_overcrowded_households",
+            "People in overcrowded households, with fewer bedrooms than they need",
         ),
         (
             "owed_a_homelessness_duty",

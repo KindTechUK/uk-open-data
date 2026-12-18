@@ -706,7 +706,7 @@ Choose the need with the `need` option:
 | `"unemployed_men"` | Unemployed men aged 16 to 64, not counting full-time students, Census 2021 |
 | `"residents"` | Everyone who lives there, of every age, Census 2021. Use it when what you offer is for anyone |
 | `"households_deprived_in_three_or_more_dimensions"` | Households deprived in three or four of the census's four dimensions: education, employment, health and disability, and housing, Census 2021 (TS011). These are ONS's dimensions, not the Index of Multiple Deprivation's domains |
-| `"overcrowded_households"` | Households with fewer bedrooms than they need under the bedroom standard, an occupancy rating of -1 or less, Census 2021 (TS052) |
+| `"people_in_overcrowded_households"` | People in households with fewer bedrooms than they need under the bedroom standard, an occupancy rating of -1 or less, Census 2021 (RM028). People in communal establishments, such as care homes, are not counted |
 | `"owed_a_homelessness_duty"` | Households a council assessed as owed a homelessness prevention or relief duty in the latest quarter, England only, from MHCLG |
 | `"in_temporary_accommodation"` | Households in temporary accommodation on the last day of the latest quarter, England only, from MHCLG. A household placed in another council's area is counted by the council that placed it |
 | `"households_in_fuel_poverty"` | Households in fuel poverty in one year, England only, from DESNZ. Modelled estimates, published as Official Statistics in Development |
@@ -752,10 +752,11 @@ Efficiency measure, and the result cites the year. DESNZ publishes them as
 Official Statistics in Development, for general patterns and to find places of
 particularly high or low fuel poverty, and the result's caveats say so.
 
-The two census household needs, households deprived in three or more
-dimensions and overcrowded households, count **households** in the same way.
-They describe census day, 21 March 2021, and count every council, with nothing
-held back.
+The census need of households deprived in three or more dimensions counts
+**households** in the same way: Nomis has no count of the people in them. The
+overcrowding need counts **people**, everyone in an overcrowded household, so
+the people you helped are set against people. Both describe census day, 21
+March 2021, and count every council, with nothing held back.
 
 The two low income needs count **children** under 16 in families whose income
 is below 60% of the UK's median that year, so the result says "children in low

@@ -382,58 +382,38 @@ _HOUSEHOLDS_NOT_PEOPLE = (
 )
 
 
-def _census_households(
-    measure_id: str, label: str, dataset: str, filters: Mapping[str, Any], counted: str
-) -> Measure:
-    """Describe a count of households from the 2021 Census as a need.
-
-    Args:
-        measure_id: The name the need option takes.
-        label: What is counted, in a few words.
-        dataset: The Nomis table it reads.
-        filters: The categories of households it adds up.
-        counted: Which households are counted, as the caveat says after its
-            opening words.
-    """
-    return nomis_measure(
-        measure_id=measure_id,
-        label=label,
-        dataset=dataset,
-        filters=filters,
-        reason=_CENSUS_REASON,
-        caveat=(
-            "The figures count households, not people, on census day, 21 "
-            f"March 2021: {counted}. {_AGAINST_HOUSEHOLDS}"
-        ),
-        words=HOUSEHOLDS_IN_NEED,
-    )
-
-
 # Census 2021 table TS011, households by deprivation dimensions. Categories 4
 # and 5 are households deprived in three and in four of the four dimensions.
-_DEPRIVED = _census_households(
+_DEPRIVED = nomis_measure(
     measure_id="households_deprived_in_three_or_more_dimensions",
     label="Households deprived in three or more of the census's four dimensions",
     dataset=CENSUS_DEPRIVATION,
     filters={"c2021_dep_6": [4, 5]},
-    counted=(
-        "those deprived in three or four of the census's dimensions of "
+    reason=_CENSUS_REASON,
+    caveat=(
+        "The figures count households, not people, on census day, 21 March "
+        "2021: those deprived in three or four of the census's dimensions of "
         "education, employment, health and disability, and housing, as ONS "
         "defines them. These are not the Index of Multiple Deprivation's domains. "
         "The employment dimension counts unemployment, which the pandemic "
-        "affected then"
+        f"affected then. {_AGAINST_HOUSEHOLDS}"
     ),
+    words=HOUSEHOLDS_IN_NEED,
 )
-# Census 2021 table TS052, occupancy rating for bedrooms. Categories 4 and 5
-# are ratings of -1 and of -2 or less: one bedroom, or two or more, too few.
-_OVERCROWDED = _census_households(
-    measure_id="overcrowded_households",
-    label="Overcrowded households, with fewer bedrooms than they need",
+# Census 2021 table RM028, ethnic group by occupancy rating for bedrooms, counts
+# people where TS052 counts households. Ethnic group 0 is everyone, and rating 4
+# is -1 or less: one bedroom or more too few.
+_OVERCROWDED = nomis_measure(
+    measure_id="people_in_overcrowded_households",
+    label="People in overcrowded households, with fewer bedrooms than they need",
     dataset=CENSUS_OCCUPANCY,
-    filters={"c2021_occrat_bedrooms_6": [4, 5]},
-    counted=(
-        "those with fewer bedrooms than they need for the ages, sexes and "
-        "relationships of the people in them, by the bedroom standard"
+    filters={"c2021_eth_8": 0, "c2021_occrat_bedrooms_5": 4},
+    reason=_CENSUS_REASON,
+    caveat=(
+        "The figures count people on census day, 21 March 2021, in households "
+        "with fewer bedrooms than they need for the ages, sexes and "
+        "relationships of the people in them, by the bedroom standard. People "
+        "living in communal establishments, such as care homes, are not counted."
     ),
 )
 _MHCLG_ADVICE = (

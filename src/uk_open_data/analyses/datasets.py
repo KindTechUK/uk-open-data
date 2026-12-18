@@ -257,8 +257,8 @@ _DEPRIVED_HOUSEHOLDS = nomis_table(
     CENSUS_DEPRIVATION,
     "Households in each local authority deprived in three or more dimensions.",
 )
-_OVERCROWDED_HOUSEHOLDS = nomis_table(
-    CENSUS_OCCUPANCY, "Overcrowded households in each local authority."
+_OVERCROWDED_PEOPLE = nomis_table(
+    CENSUS_OCCUPANCY, "People in overcrowded households in each local authority."
 )
 _BY_ETHNIC_GROUP = nomis_table(
     CENSUS_ETHNIC_GROUP, "Residents of each local authority, by ethnic group."
@@ -327,12 +327,12 @@ DATASETS = (
         downloads=_kept_for_analyses(_DEPRIVED_HOUSEHOLDS),
     ),
     Dataset(
-        _OVERCROWDED_HOUSEHOLDS,
+        _OVERCROWDED_PEOPLE,
         "people",
         _LOCAL_AUTHORITIES,
         ENGLAND_AND_WALES,
         _NEED,
-        downloads=_kept_for_analyses(_OVERCROWDED_HOUSEHOLDS),
+        downloads=_kept_for_analyses(_OVERCROWDED_PEOPLE),
     ),
     Dataset(
         MHCLG_HOMELESSNESS,

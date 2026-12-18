@@ -243,8 +243,8 @@ PROBES: dict[str, Callable[[], Any]] = {
         download_need_figures("households_deprived_in_three_or_more_dimensions"),
         "figures",
     ),
-    "nomis-nm_2070_1": lambda: _kept(
-        download_need_figures("overcrowded_households"), "figures"
+    "nomis-nm_2128_1": lambda: _kept(
+        download_need_figures("people_in_overcrowded_households"), "figures"
     ),
     "postcodes-io": lambda: lookup_postcodes([PUBLIC_POSTCODE]),
     "ons-postcode-lookup": _postcode_table,
