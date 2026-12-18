@@ -53,6 +53,16 @@ RESIDENTS_BY_SEX = (
     ("E09000023", "Lewisham", (156000, 144000)),
     ("E09000011", "Greenwich", (150000, 150000)),
 )
+# The names Nomis gives TS038's two groups.
+DISABILITY_NAMES = (
+    "Disabled under the Equality Act",
+    "Not disabled under the Equality Act",
+)
+# Invented residents by disability: disabled, not disabled.
+RESIDENTS_BY_DISABILITY = (
+    ("E09000023", "Lewisham", (45000, 255000)),
+    ("E09000011", "Greenwich", (48000, 252000)),
+)
 
 
 class _Nomis:
@@ -68,13 +78,20 @@ class _Nomis:
         self.asked.append((dataset, query))
         if dataset == "NM_2028_1":
             return self._frame("c_sex_name", self._sex_rows())
-        return self._frame("c2021_eth_20_name", self._ethnic_group_rows())
+        if dataset == "NM_2056_1":
+            rows = self._group_rows(RESIDENTS_BY_DISABILITY, DISABILITY_NAMES)
+            return self._frame("c2021_disability_5_name", rows)
+        rows = self._group_rows(RESIDENTS, CENSUS_NAMES)
+        rows.append(("S12000036", "City of Edinburgh", "White", 400000))
+        return self._frame("c2021_eth_20_name", rows)
 
-    def _ethnic_group_rows(self) -> list[tuple[str, str, str, float]]:
+    def _group_rows(
+        self, residents_by_group: tuple, census_names: tuple[str, ...]
+    ) -> list[tuple[str, str, str, float]]:
         rows = []
-        for code, name, residents in RESIDENTS:
+        for code, name, residents in residents_by_group:
             rows.append((code, name, "Total: All usual residents", sum(residents)))
-            for census_name, people in zip(CENSUS_NAMES, residents, strict=True):
+            for census_name, people in zip(census_names, residents, strict=True):
                 if census_name == self.leave_out:
                     continue
                 if self.own_rows:
@@ -82,7 +99,6 @@ class _Nomis:
                 # Two detailed rows that add up to the group.
                 rows.append((code, name, f"{census_name}: First", people - 100))
                 rows.append((code, name, f"{census_name}: Second", 100))
-        rows.append(("S12000036", "City of Edinburgh", "White", 400000))
         return rows
 
     def _sex_rows(self) -> list[tuple[str, str, str, float]]:
@@ -172,22 +188,30 @@ def test_characteristics_can_be_picked_from_a_list(capsys):
     assert [(choice.value, choice.label) for choice in option.choices] == [
         ("ethnic_group", "Ethnic group"),
         ("sex", "Sex"),
+        ("disability", "Disability"),
     ]
     assert main(["analysis", "describe", ANALYSIS_ID]) == EXIT_OK
     assert '    "sex": Sex' in capsys.readouterr().out
 
 
-def test_only_the_census_group_names_are_public_in_the_group_column():
+def test_only_the_census_names_are_public_in_the_group_column():
     info = describe_analysis(ANALYSIS_ID)
     group = info.roles[0]
-    # A label can be the same as one of these, and the result names them.
-    # Every other label is a person's own words and must never come back.
-    assert group.reported_values == (*GROUPS, "Female", "Male")
-    assert info.to_dict()["roles"][0]["reported_values"] == [
+    # A label can be the same as one of these, and the result names them: the
+    # census groups, and what each characteristic is called. Every other
+    # label is a person's own words and must never come back.
+    expected = (
         *GROUPS,
         "Female",
         "Male",
-    ]
+        "Disabled",
+        "Not disabled",
+        "Ethnic group",
+        "Sex",
+        "Disability",
+    )
+    assert group.reported_values == expected
+    assert info.to_dict()["roles"][0]["reported_values"] == list(expected)
     assert all(role.reported_values == () for role in info.roles[1:])
 
 
@@ -423,7 +447,8 @@ def test_answer_names_groups_with_nobody_last_and_says_so():
 def test_answer_when_no_group_is_reached_less_than_its_share():
     rows = [_group("A", 0.9), _group("B", 1.2), _group("C", None)]
     assert who_we_miss._answer(rows) == (
-        AGAINST + "none of the 2 groups less than its share. One more group has "
+        "Set against the people who live in the area you serve, you do not "
+        "reach any of the 2 groups less than its share. One more group has "
         "a hidden count and is not judged."
     )
 
@@ -522,16 +547,23 @@ def test_scotland_is_not_in_the_census_figures(nomis):
         ("Arab", "Other"),
         ("Any other ethnic group", "Other"),
         ("  ASIAN  ", "Asian"),
+        ("White British (information from referral)", "White"),
+        ("White - not known", "White"),
     ],
 )
 def test_labels_are_matched_by_their_wording(nomis, label, group):
-    rows = [*CLIENTS, {"Ethnicity": label, "Clients": 1000}]
-    with_label, without = _run(rows), _run(CLIENTS)
-    gained = {
+    gained = _gained(CLIENTS, label)
+    assert gained == {key: 1000 if key == group else 0 for key in GROUPS}
+
+
+def _gained(clients: list[dict], label: str, options=None) -> dict[str, int]:
+    """The people each group gains when 1,000 people with ``label`` are added."""
+    rows = [*clients, {"Ethnicity": label, "Clients": 1000}]
+    with_label, without = _run(rows, options), _run(clients, options)
+    return {
         key: row["people"] - _rows(without)[key]["people"]
         for key, row in _rows(with_label).items()
     }
-    assert gained == {key: 1000 if key == group else 0 for key in GROUPS}
 
 
 def test_a_few_people_left_out_cannot_be_worked_out_from_the_totals(nomis):
@@ -693,11 +725,32 @@ SEX_LABELS = (
     "Not stated",
     "Unknown",
 )
+# Answers a charity's form may give, and kinds of impairment it may record.
+DISABILITY_LABELS = (
+    "Disabled",
+    "Not disabled",
+    "Yes, a lot",
+    "Yes, a little",
+    "A little",
+    "Not at all",
+    "Disability",
+    "Learning disability",
+    "Mental health condition",
+    "Long-term health condition",
+    "Physical impairment",
+    "Deaf",
+    "Prefer not to say",
+    "Not known",
+)
 
 
 @pytest.mark.parametrize(
     ("characteristic", "labels"),
-    [("ethnic_group", ETHNIC_GROUP_LABELS), ("sex", SEX_LABELS)],
+    [
+        ("ethnic_group", ETHNIC_GROUP_LABELS),
+        ("sex", SEX_LABELS),
+        ("disability", DISABILITY_LABELS),
+    ],
 )
 def test_a_check_for_repeated_labels_finds_none(nomis, characteristic, labels):
     # What the connector does: leave out the values the role lists as public,
@@ -707,7 +760,10 @@ def test_a_check_for_repeated_labels_finds_none(nomis, characteristic, labels):
         for value in describe_analysis(ANALYSIS_ID).roles[0].reported_values
     }
     guarded = [label for label in labels if label.casefold() not in public]
-    assert len(guarded) == len(labels) - (5 if characteristic == "ethnic_group" else 2)
+    # The census names among the labels: the five ethnic groups, the two
+    # sexes, and the two disability groups with "Disability" itself.
+    named = {"ethnic_group": 5, "sex": 2, "disability": 3}
+    assert len(guarded) == len(labels) - named[characteristic]
     rows = [{"Ethnicity": label, "Clients": 7 + n} for n, label in enumerate(labels)]
     result = _run(
         rows, options={"catchment": "Lewisham", "characteristic": characteristic}
@@ -741,6 +797,181 @@ def test_a_label_that_names_both_sexes_is_not_matched(nomis):
     rows = _counts(Female=50, Male=50, Male_to_female=9)
     result = _run(rows, options={"catchment": "Lewisham", "characteristic": "sex"})
     assert result.figure("people_not_matched").value == 9
+
+
+# --- disability --------------------------------------------------------------
+
+BY_DISABILITY = {"catchment": "Lewisham", "characteristic": "disability"}
+DISABILITY_CLIENTS = _counts(Yes=10, Disabled=10, No=160, Not_disabled=20)
+
+
+def test_people_can_be_grouped_by_disability(nomis):
+    rows = [*DISABILITY_CLIENTS, *_counts(Prefer_not_to_say=5)]
+    result = _run(rows, options=BY_DISABILITY)
+    assert nomis.asked[0][0] == "NM_2056_1"
+    table = _rows(result)
+    assert list(table) == ["Disabled", "Not disabled"]
+    assert table["Disabled"]["people"] == 20
+    assert table["Disabled"]["share_of_people"] == 10.0
+    assert table["Disabled"]["residents"] == 45000
+    assert table["Disabled"]["share_of_residents"] == 15.0
+    assert table["Disabled"]["representation"] == 0.67
+    assert table["Disabled"]["under_represented"] is True
+    assert table["Not disabled"]["people"] == 180
+    assert table["Not disabled"]["residents"] == 255000
+    assert table["Not disabled"]["under_represented"] is False
+    assert result.figure("people_not_matched").value == 5
+    assert [source.id for source in result.sources] == ["nomis-nm_2056_1"]
+    choice = next(c for c in result.choices if c.id == "characteristic")
+    assert choice.value == "Disability"
+    assert any("Equality Act 2010" in caveat for caveat in result.caveats)
+
+
+@pytest.mark.parametrize(
+    ("label", "group"),
+    [
+        # The census's own answers.
+        ("Yes, a lot", "Disabled"),
+        ("Yes, a little", "Disabled"),
+        ("Day-to-day activities limited a little", "Disabled"),
+        ("Not at all", "Not disabled"),
+        ("No", "Not disabled"),
+        # Words for disability, and a plain yes.
+        ("Disabled", "Disabled"),
+        ("Yes", "Disabled"),
+        ("Has a disability", "Disabled"),
+        ("Learning disabilities", "Disabled"),
+        ("Physical impairment", "Disabled"),
+        ("Visually impaired", "Disabled"),
+        ("Limited a lot", "Disabled"),
+        ("Disability: Yes", "Disabled"),
+        ("Disabled without support", "Disabled"),
+        # A negation just before a word for disability, with only small words
+        # between them.
+        ("Not disabled", "Not disabled"),
+        ("Non-disabled", "Not disabled"),
+        ("No disability", "Not disabled"),
+        ("No impairment", "Not disabled"),
+        ("Not limited", "Not disabled"),
+        ("Not limited by my condition", "Not disabled"),
+        ("Without a disability", "Not disabled"),
+        ("I do not have a disability", "Not disabled"),
+        ("I don't have a disability", "Not disabled"),
+        ("I don't have a disability or impairment", "Not disabled"),
+        ("I have not got a disability", "Not disabled"),
+        ("I haven't got a disability", "Not disabled"),
+        ("I do not consider myself to have a disability", "Not disabled"),
+        ("Does not consider themselves disabled", "Not disabled"),
+        ("No longer disabled", "Not disabled"),
+        ("Disability: Not disabled", "Not disabled"),
+        ("No known disability", "Not disabled"),
+        (
+            "No known impairment, health condition or learning difference",
+            "Not disabled",
+        ),
+        # A label that ends in no, or holds "not at all".
+        ("None", "Not disabled"),
+        ("Disability: No", "Not disabled"),
+        ("Not at all limited", "Not disabled"),
+        # A label that says a person has no condition at all.
+        ("No long term physical or mental health conditions", "Not disabled"),
+        ("No long-term condition", "Not disabled"),
+        ("None of the above", "Not disabled"),
+        # A no to something else, or to one kind of condition only.
+        ("No reply", None),
+        ("No comment", None),
+        ("No support needs", None),
+        ("No mental health condition", None),
+        ("No known physical disability", None),
+        ("Physical disability, no known learning disability", None),
+        # Unclear: a negation further back, or both a yes and a no.
+        ("Not registered disabled", None),
+        ("Not registered as disabled", None),
+        ("No support needs but disabled", None),
+        ("No, but I have a disability", None),
+        ("Not disabled - learning disability", None),
+        ("Disabled - no support needed", None),
+        ("Yes/No", None),
+        # "Limited" as the census would not use it.
+        ("Limited English", None),
+        ("Limited in English", None),
+        ("Limited mobility", None),
+        # Welsh.
+        ("Anabl", "Disabled"),
+        ("Anabledd dysgu", "Disabled"),
+        ("Ddim yn anabl", "Not disabled"),
+        ("Dim anabledd", "Not disabled"),
+        ("Heb anabledd", "Not disabled"),
+        ("Nid yw'n anabl", "Not disabled"),
+        ("Anabledd: Dim", "Not disabled"),
+        ("Anabl: Nac oes", "Not disabled"),
+        ("Ydych chi'n anabl? Nac ydw", "Not disabled"),
+        ("Anabl: Oes/Nac oes", None),
+        ("Anabl? Oes / Nac oes", None),
+        # A Welsh yes or no on its own is set in `groups`.
+        ("Nac oes", None),
+        # A condition named without saying it disables is set in `groups`.
+        ("Deaf", None),
+        ("Colour blind", None),
+        ("Long-term health condition", None),
+        ("Mental health condition", None),
+        ("Y", None),
+        # Answers that are not known.
+        ("Prefer not to say", None),
+        ("Not known", None),
+        ("Don't know", None),
+        ("Not answered", None),
+        ("No answer", None),
+        ("No response", None),
+        ("Disability not known", None),
+        ("Do not wish to disclose disability", None),
+        ("Don't know if disabled", None),
+        ("Unsure whether disabled", None),
+        ("No known disability / Prefer not to say", None),
+    ],
+)
+def test_disability_labels_are_matched_by_their_wording(nomis, label, group):
+    gained = _gained(DISABILITY_CLIENTS, label, BY_DISABILITY)
+    assert gained == {
+        key: 1000 if key == group else 0 for key in ("Disabled", "Not disabled")
+    }
+
+
+def test_the_labels_check_says_unmatched_people_can_skew_the_shares(nomis):
+    result = _run(DISABILITY_CLIENTS, options=BY_DISABILITY)
+    (check,) = [c for c in result.checks if c.id == "labels_matched"]
+    assert (
+        "Labels that match no group are left out of every share. If a group is "
+        "more common among them than among the people matched, its share comes "
+        "out too low."
+    ) in check.why
+
+
+def test_the_label_none_is_not_repeated_when_no_group_is_missed(nomis):
+    # The connector withholds a result that holds a label anywhere in its text.
+    result = _run(_counts(Yes=30, None_=170), options=BY_DISABILITY)
+    assert not any(row["under_represented"] for row in _rows(result).values())
+    assert find_row_values(result.to_dict(), ["None"]) == []
+
+
+def test_the_code_reads_the_label_none_as_a_label(nomis, tmp_path, monkeypatch, capsys):
+    # pandas reads a cell that says "None" as empty, so code that read the
+    # table with it left these people out and gave other figures.
+    (tmp_path / "your-table.csv").write_text("group,count\nYes,30\nNone,170\n")
+    monkeypatch.chdir(tmp_path)
+    rows = [{"group": "Yes", "count": 30}, {"group": "None", "count": 170}]
+    result = run_analysis(ANALYSIS_ID, rows, options=BY_DISABILITY)
+    assert result.figure("people_matched").value == 200
+    code = result.code.replace('"group": ""', '"group": "group"')
+    exec(code.replace('"count": ""', '"count": "count"'), {})
+    assert "People matched to a census group 200" in capsys.readouterr().out
+
+
+def test_grouping_by_disability_asks_what_a_yes_meant(nomis):
+    by_disability = _run(DISABILITY_CLIENTS, options=BY_DISABILITY)
+    (check,) = [c for c in by_disability.checks if c.id == "disability_question"]
+    assert check.question == "Did a yes on your form mean the person is disabled?"
+    assert "disability_question" not in [c.id for c in _run(CLIENTS).checks]
 
 
 @pytest.mark.parametrize("characteristic", ["age", "", None, 3])
@@ -1067,13 +1298,23 @@ def test_kept_figures_are_for_one_characteristic(nomis):
     assert [dataset for dataset, _ in nomis.asked] == ["NM_2028_1"]
 
 
-def test_census_figures_can_be_downloaded_and_kept(nomis):
-    path = download_residents("ethnic_group")
-    assert path == residents_path("ethnic_group")
+@pytest.mark.parametrize(
+    ("characteristic", "clients", "group", "residents"),
+    [
+        ("ethnic_group", CLIENTS, "Black", 75000),
+        ("disability", DISABILITY_CLIENTS, "Disabled", 45000),
+    ],
+)
+def test_census_figures_can_be_downloaded_and_kept(
+    nomis, characteristic, clients, group, residents
+):
+    path = download_residents(characteristic)
+    assert path == residents_path(characteristic)
     assert len(nomis.asked) == 1
-    result = _run(CLIENTS)
+    options = {"catchment": "Lewisham", "characteristic": characteristic}
+    result = _run(clients, options)
     assert len(nomis.asked) == 1
-    assert _rows(result)["Black"]["residents"] == 75000
+    assert _rows(result)[group]["residents"] == residents
     assert "fetched from Nomis on" in result.sources[0].edition
 
 
