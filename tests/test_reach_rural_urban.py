@@ -305,6 +305,65 @@ def test_a_small_rural_count_is_hidden_with_another_rural_one() -> None:
     assert _value(result, "share_rural") == 35.5
 
 
+@pytest.mark.parametrize(
+    ("rows", "options", "authorities"),
+    [
+        # Unhidden, Denbighshire's 12 less its 10 smaller rural, a class no
+        # other council has, would give away the 2 in its urban neighbourhood.
+        pytest.param(
+            [
+                {"lsoa_code": "E01000005", "count": 20},
+                {"lsoa_code": "W01000240", "count": 2},
+                {"lsoa_code": "W01000241", "count": 10},
+            ],
+            {},
+            [("Newcastle upon Tyne", None), ("Denbighshire", None)],
+            id="a class is hidden",
+        ),
+        # Every class is shown. Unhidden, County Durham would be its 10 smaller
+        # rural, and the 25 urban less Bristol's 22 would give away the 3 in
+        # Newcastle upon Tyne, which is urban only.
+        pytest.param(
+            [
+                {"lsoa_code": "E01000005", "count": 3},
+                {"lsoa_code": "E01000008", "count": 22},
+                {"lsoa_code": "E01000010", "count": 10},
+            ],
+            {"catchment": ["Newcastle upon Tyne", "Bristol", "County Durham"]},
+            [
+                ("Bristol, City of", None),
+                ("County Durham", None),
+                ("Newcastle upon Tyne", None),
+            ],
+            id="a local authority is hidden",
+        ),
+        pytest.param(
+            [
+                {"lsoa_code": "E01000001", "count": 30},
+                {"lsoa_code": "W01000241", "count": 20},
+            ],
+            {"catchment": "England and Wales"},
+            [("Lewisham", 30), ("Denbighshire", 20)],
+            id="nothing is hidden",
+        ),
+    ],
+)
+def test_local_authorities_are_hidden_when_they_would_give_a_count_away(
+    rows: list[dict], options: dict[str, Any], authorities: list[tuple]
+) -> None:
+    result = _run(rows, **options)
+
+    assert [
+        (row["lad_name"], row["people"])
+        for row in result.table("by_local_authority").rows
+    ] == authorities
+    hid = "Hid the people in each local authority of the area you serve"
+    assert (hid in [step.title for step in result.working]) == (
+        authorities[0][1] is None
+    )
+    check_working(result)
+
+
 def test_the_map_shades_neighbourhoods_by_class() -> None:
     result = _run(LEWISHAM)
 

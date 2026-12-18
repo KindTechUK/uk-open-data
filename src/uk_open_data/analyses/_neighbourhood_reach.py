@@ -711,6 +711,8 @@ def authority_table(
     catchment: Catchment,
     privacy: LeftOut,
     trail: Trail,
+    *,
+    hide_area: bool = False,
 ) -> Table:
     """People by local authority, with small authorities grouped together.
 
@@ -719,6 +721,10 @@ def authority_table(
     added into one unnamed row, which is shown as it is because it names no
     place. When the people located are hidden, that row is a few people left
     out of the area, so it is hidden, and so is every share of the total.
+
+    Args:
+        hide_area: Hide every row that counts people of the area served, as
+            another table of them could otherwise be set against this one.
     """
     threshold = privacy.threshold
     per_authority = people_by_authority(located, areas)
@@ -729,6 +735,8 @@ def authority_table(
         ((per_authority[lad], lad) for lad in catchment.lad_codes), reverse=True
     )
     hide_core = cells_to_hide([n for n, _ in core], threshold)
+    if hide_area:
+        hide_core = [n > 0 for n, _ in core]
     trail.hidden += sum(hide_core)
     rest = [
         (n, lad)
@@ -756,9 +764,17 @@ def authority_table(
         row(n, lad, hidden, True)
         for (n, lad), hidden in zip(core, hide_core, strict=True)
     ]
-    rows += [row(n, lad, False, catchment.covers(lad)) for n, lad in named]
+    hide_named = [hide_area and catchment.covers(lad) for _, lad in named]
+    trail.hidden += sum(hide_named)
+    rows += [
+        row(n, lad, hidden, catchment.covers(lad))
+        for (n, lad), hidden in zip(named, hide_named, strict=True)
+    ]
     if unnamed:
-        trail.hidden += hide_rest
+        hide_others = hide_rest or (
+            hide_area and any(catchment.covers(lad) for _, lad in unnamed)
+        )
+        trail.hidden += hide_others
         rest_total = sum(n for n, _ in unnamed)
         rows.append(
             {
@@ -766,11 +782,11 @@ def authority_table(
                 "lad_name": "Other local authorities",
                 # Each holds someone, so how many there are could give the
                 # number of a few people away.
-                "local_authorities": None if hide_rest else len(unnamed),
-                "people": None if hide_rest else rest_total,
-                "share_of_people": share(rest_total, hide_rest),
+                "local_authorities": None if hide_others else len(unnamed),
+                "people": None if hide_others else rest_total,
+                "share_of_people": share(rest_total, hide_others),
                 "in_catchment": all(catchment.covers(lad) for _, lad in unnamed),
-                "suppressed": hide_rest,
+                "suppressed": hide_others,
             }
         )
     return Table(

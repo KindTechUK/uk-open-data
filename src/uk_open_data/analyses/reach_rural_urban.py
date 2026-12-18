@@ -10,10 +10,12 @@ on one scheme, so a result can cover both nations.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 
 import uk_open_data
 from uk_open_data.analyses._answers import number, shown_first
+from uk_open_data.analyses._deprivation import Area
 from uk_open_data.analyses._model import (
     Analysis,
     AnalysisInfo,
@@ -23,6 +25,7 @@ from uk_open_data.analyses._model import (
     Figure,
     MapLayer,
     MapSpec,
+    Privacy,
     Step,
     Table,
 )
@@ -31,6 +34,7 @@ from uk_open_data.analyses._neighbourhood_reach import (
     CATCHMENT_MIN_SHARE,
     INPUT_MODES,
     ROLES,
+    Catchment,
     area_choices,
     areas_in,
     authority_names,
@@ -54,6 +58,7 @@ from uk_open_data.analyses._neighbourhood_reach import (
     note_located,
     note_no_map,
     note_people,
+    people_by_authority,
     people_by_band,
     people_figures,
     reach_answer,
@@ -62,7 +67,7 @@ from uk_open_data.analyses._neighbourhood_reach import (
     read_people,
     residents_by_band,
 )
-from uk_open_data.analyses._privacy import LeftOut, cells_to_hide
+from uk_open_data.analyses._privacy import LeftOut, cells_to_hide, is_small
 from uk_open_data.analyses._steps import (
     EVERYWHERE,
     POSTCODE_LOOKUP,
@@ -181,10 +186,11 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     people = people_by_band(in_catchment, bands, len(BANDS))
     residents = residents_by_band(areas, bands, catchment, len(BANDS))
     hide = cells_to_hide(people, threshold, groups=(RURAL, URBAN))
-    tables = [
-        _class_table(people, residents, hide, trail),
-        authority_table(located, areas, catchment, privacy, trail),
-    ]
+    tables = [_class_table(people, residents, hide, trail)]
+    hide_area = _hide_councils(located, areas, catchment, threshold, hide, trail)
+    tables.append(
+        authority_table(located, areas, catchment, privacy, trail, hide_area=hide_area)
+    )
     map_spec = None
     if catchment.whole_country:
         note_no_map(trail, catchment)
@@ -223,7 +229,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
         caveats=CAVEATS,
         warnings=tuple(trail.warnings),
         sources=tuple(trail.sources),
-        privacy=reach_privacy(threshold, trail, ONE),
+        privacy=_privacy(threshold, trail),
         charts=(CHART,),
         answer=reach_answer(
             figures,
@@ -298,6 +304,37 @@ def _class_table(
         hide,
         names=NAMES,
     )
+
+
+def _hide_councils(
+    located: dict[str, int],
+    areas: dict[str, Area],
+    catchment: Catchment,
+    threshold: int,
+    hide: list[bool],
+    trail: Trail,
+) -> bool:
+    """Whether to hide the people in each local authority of the area served.
+
+    ONS publishes the class of every neighbourhood, so the people by class and
+    the people by local authority could be set against each other to work out
+    a count either table hides. So when either hides one, the local
+    authorities of the area served are hidden.
+    """
+    small = any(
+        is_small(n, threshold)
+        for lad, n in people_by_authority(located, areas).items()
+        if catchment.covers(lad)
+    )
+    if not small and not any(hide):
+        return False
+    trail.working.append(
+        Step(
+            title="Hid the people in each local authority of the area you serve",
+            detail=COUNCILS_HIDDEN,
+        )
+    )
+    return True
 
 
 CHART = band_chart(
@@ -375,6 +412,21 @@ CAVEATS = (
     "one group, such as older people, the true reach among that group is "
     "higher.",
 )
+
+# When and why the local authorities of the area served are hidden.
+COUNCILS_HIDDEN = (
+    "When a count by rural-urban class or by local authority is hidden, the "
+    "people in each local authority of the area you serve are hidden too. ONS "
+    "publishes the class of every neighbourhood, so the two could otherwise be "
+    "set against each other to work the count out."
+)
+
+
+def _privacy(threshold: int, trail: Trail) -> Privacy:
+    """Summarise how the result protects people."""
+    privacy = reach_privacy(threshold, trail, ONE)
+    return replace(privacy, notes=(*privacy.notes, COUNCILS_HIDDEN))
+
 
 CHOICES = (
     Choice(
