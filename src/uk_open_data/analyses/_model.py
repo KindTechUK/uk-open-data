@@ -227,7 +227,11 @@ class MapLayer:
 
     ``categories`` lists every value the column can hold, lowest first, so a
     map can give each a colour and a legend entry. ``emphasis`` says which end
-    of that list gets the strongest colour: ``"high"`` or ``"low"``.
+    of that list gets the strongest colour: ``"high"`` or ``"low"``. ``about``
+    says whose numbers the layer shows: ``"place"`` for a fact about the area,
+    such as deprivation or need, or ``"you"`` for your own work, such as the
+    people you reached. A map draws a place in blue and your own work in
+    orange.
     """
 
     id: str
@@ -237,6 +241,7 @@ class MapLayer:
     note: str = ""
     categories: tuple[Any, ...] = ()
     emphasis: str = "high"
+    about: str = "place"
 
 
 @dataclass(frozen=True)

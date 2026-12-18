@@ -13,7 +13,7 @@ from collections.abc import Mapping
 
 import pandas as pd
 import pytest
-from connector_fakes import LAD_FIELD
+from connector_fakes import LAD_FIELD, square_outlines
 from working_checks import check_working, worked_out
 
 from uk_open_data.analyses import (
@@ -874,6 +874,85 @@ def test_catchment_can_name_local_authorities(nomis):
     assert "Adur, Greenwich, Lewisham" in check.question
 
 
+# Tees Valley by its name, and by its ONS code as a combined authority.
+@pytest.mark.parametrize("area", ["Tees Valley", "E47000006"])
+def test_a_wider_area_served_is_its_local_authorities(nomis, area):
+    result = _run(
+        _counts(Hartlepool=30, Darlington=20, Lewisham=10),
+        options={"catchment": area},
+    )
+
+    # The combined authority's five councils, all in the need figures.
+    rows = result.table("by_local_authority").rows
+    assert sorted(row["geography_code"] for row in rows) == [
+        "E06000001",
+        "E06000002",
+        "E06000003",
+        "E06000004",
+        "E06000005",
+    ]
+    choice = next(c for c in result.choices if c.id == "catchment")
+    # In code order, as a list of councils is named.
+    assert choice.value == (
+        "Hartlepool, Middlesbrough, Redcar and Cleveland, Stockton-on-Tees, Darlington"
+    )
+
+
+def test_a_name_of_several_areas_warns_how_it_was_read(nomis):
+    # The figures list Blackburn with Darwen and Blackpool, of Lancashire's 14.
+    result = _run(_counts(Blackpool=30), options={"catchment": "Lancashire"})
+
+    assert (
+        "Lancashire is read as every area of that name: a county, a police force "
+        "area, a combined authority and a ceremonial county, which together hold "
+        "14 local authorities. The county holds 12 of them (E10000017). To use the "
+        "county alone, give its code."
+    ) in result.warnings
+
+
+def test_a_code_is_offered_only_when_it_adds_every_council_named(nomis):
+    # Durham's police force area has a code, but adds only Darlington.
+    need = (*NEED, ("E06000047", "County Durham", 900))
+    with mock.patch(f"{__name__}.NEED", need):
+        result = _run(_counts(County_Durham=30), options={"catchment": "Durham"})
+
+    assert (
+        "County Durham is read as the council. A police force area of that name "
+        "also holds Darlington (E23000008), and a ceremonial county Darlington, "
+        "Hartlepool and Stockton-on-Tees. The ceremonial county holds only part of "
+        "Stockton-on-Tees, but figures are for the whole council. To include them, "
+        "name them too."
+    ) in result.warnings
+
+
+def test_a_council_with_no_need_figure_is_not_advised_as_if_it_had_one(nomis):
+    # The figures list no York, so naming it as advised would stop the run.
+    need = (*NEED, ("E06000065", "North Yorkshire", 900))
+    with mock.patch(f"{__name__}.NEED", need):
+        result = _run(
+            _counts(North_Yorkshire=30), options={"catchment": "North Yorkshire"}
+        )
+
+    assert any(
+        warning.startswith("North Yorkshire is read as the council.")
+        and warning.endswith(
+            "To include them, name them too. The figures here do not cover York."
+        )
+        for warning in result.warnings
+    )
+
+
+def test_a_ceremonial_county_served_cites_the_act(nomis):
+    # Cheshire's ceremonial county and police force area are its four councils,
+    # of which the need figures list Halton and Warrington.
+    result = _run(_counts(Halton=30, Lewisham=10), options={"catchment": "Cheshire"})
+
+    rows = result.table("by_local_authority").rows
+    assert sorted(row["geography_code"] for row in rows) == ["E06000006", "E06000007"]
+    cited = {source.id for source in result.sources}
+    assert {"lieutenancies-act-1997", "ons-local-authority-lookups"} <= cited
+
+
 def test_catchment_can_be_a_country(nomis):
     wales = _run(_counts(Cardiff=10), options={"catchment": "Wales"})
     assert _names(wales.table("by_local_authority")) == ["Cardiff"]
@@ -1420,6 +1499,15 @@ def test_map_can_be_drawn(nomis):
         assert {texts[name] for name in ("Lewisham", "Greenwich", "Adur")} == {"name"}
         label = next(item.label for item in result.map.layers if item.id == layer)
         assert f"{label}, by local authority" in texts
+
+
+def test_map_is_orange_for_reach_and_blue_for_need(nomis):
+    result = _run(_counts(Lewisham=60, Greenwich=30, Adur=10))
+    boundaries = square_outlines(result)
+    own = render_map(result, layer="reach", boundaries=boundaries)
+    need = render_map(result, layer="need", boundaries=boundaries)
+    assert "#752b12" in own and "#1d3c6a" not in own
+    assert "#1d3c6a" in need and "#752b12" not in need
 
 
 def test_map_of_a_few_authorities_is_fetched_in_fine_detail(nomis):

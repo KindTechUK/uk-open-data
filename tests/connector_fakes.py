@@ -11,10 +11,12 @@ from types import SimpleNamespace
 from typing import Any
 
 import pandas as pd
+import requests
 
 from uk_open_data._mapping import geo_code_field
 from uk_open_data.analyses._deprivation import ENGLAND, WALES
-from uk_open_data.areas import local_authorities, local_authority_lookup
+from uk_open_data.analyses._steps import name_key, wider_areas
+from uk_open_data.areas import local_authorities
 
 # The fields the boundary service names a council's code and name by, for
 # today's codes (those of 2025).
@@ -72,15 +74,27 @@ _AREAS = [
     ),
     ("E01000013", "West Berkshire 001A", "E06000037", "West Berkshire", 13, 10, 0),
 ]
-# A neighbourhood with no residents in each other council of London and each
-# district of Gloucestershire, so naming either lists all of its councils, as
-# the full index does.
+# A neighbourhood with no residents in each other council of these wider areas,
+# and each English council with "North" in its name. So naming one lists all of
+# its councils, as the full index does.
+_WIDER = (
+    "London",
+    "Gloucestershire",
+    "Kent",
+    "Merseyside",
+    "Liverpool City Region",
+    "North East",
+    "Berkshire",
+    "Tyne and Wear",
+)
 _LISTED = {
-    code: name for code, name in local_authorities().items() if code.startswith("E09")
+    code: name
+    for code, name in local_authorities().items()
+    if code[:1] == "E" and " North " in f" {name} "
 } | {
-    part.lad_code: part.lad_name
-    for part in local_authority_lookup("county")
-    if part.area_name == "Gloucestershire"
+    code: name
+    for area in _WIDER
+    for code, name in wider_areas()[name_key(area)].councils.items()
 }
 _HELD = {lad_code for _, _, lad_code, *_ in _AREAS}
 _AREAS += [
@@ -545,3 +559,19 @@ def fake_engine(*, leak: bool = False) -> SimpleNamespace:
         runs=runs,
         AnalysisInputError=AnalysisInputError,
     )
+
+
+def refused(status: int) -> requests.HTTPError:
+    """A source's answer that it will not give what was asked, as ``status``."""
+    response = requests.Response()
+    response.status_code = status
+    return requests.HTTPError(f"{status} https://example.invalid", response=response)
+
+
+def token_required(url: str, **kwargs: object) -> requests.Response:
+    """The boundary service's answer for a lost service: 200, with the error inside."""
+    reply = requests.Response()
+    reply.status_code = 200
+    reply._content = b'{"error": {"code": 499, "message": "Token Required"}}'
+    reply.url = url
+    return reply
