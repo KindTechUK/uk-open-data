@@ -55,6 +55,8 @@ from uk_open_data.analyses._steps import (
     where_rows,
 )
 from uk_open_data.analyses.sources import (
+    CENSUS_DEPRIVATION,
+    CENSUS_OCCUPANCY,
     CENSUS_SEX,
     CENSUS_UNEMPLOYMENT,
     DESNZ_FUEL_POVERTY,
@@ -243,6 +245,7 @@ def nomis_measure(
     caveat: str,
     nations: tuple[str, ...] = ("E", "W"),
     advice: str = _NOMIS_ADVICE,
+    words: NeedWords = IN_NEED,
 ) -> Measure:
     """Describe a count that Nomis publishes by local authority as a need.
 
@@ -261,6 +264,7 @@ def nomis_measure(
         reason=reason,
         caveat=caveat,
         advice=advice,
+        words=words,
     )
 
 
@@ -270,6 +274,7 @@ def nomis_measure(
 # 2 is male. Ages 2 to 5 are the bands from 16 to 64.
 _WORKING_AGE = (2, 3, 4, 5)
 _NOT_STUDENTS = "not counting full-time students"
+_CENSUS_REASON = "The census counts every local authority, with nothing hidden."
 
 
 def _unemployed(measure_id: str, label: str, sexes: tuple[int, ...]) -> Measure:
@@ -283,7 +288,7 @@ def _unemployed(measure_id: str, label: str, sexes: tuple[int, ...]) -> Measure:
             "c_sex": list(sexes),
             "c2021_age_7": list(_WORKING_AGE),
         },
-        reason="The census counts every local authority, with nothing hidden.",
+        reason=_CENSUS_REASON,
         caveat=(
             "The need figures describe census day, 21 March 2021. Unemployment "
             "was affected by the pandemic then and has changed since. Full-time "
@@ -356,17 +361,15 @@ def council_measure(
 
 
 # Census 2021 table TS008, sex. Sex 0 is everyone.
-RESIDENTS = replace(
-    nomis_measure(
-        measure_id="residents",
-        label="Residents of every age",
-        dataset=CENSUS_SEX,
-        filters={"c_sex": 0},
-        reason="The census counts every local authority, with nothing hidden.",
-        caveat=(
-            "The residents are everyone counted on census day, 21 March 2021, "
-            "of every age. Not all of them need what you offer."
-        ),
+RESIDENTS = nomis_measure(
+    measure_id="residents",
+    label="Residents of every age",
+    dataset=CENSUS_SEX,
+    filters={"c_sex": 0},
+    reason=_CENSUS_REASON,
+    caveat=(
+        "The residents are everyone counted on census day, 21 March 2021, "
+        "of every age. Not all of them need what you offer."
     ),
     words=ALL_RESIDENTS,
 )
@@ -531,6 +534,47 @@ MEASURES = {
         _unemployed("unemployed_women", "Unemployed women aged 16 to 64", (1,)),
         _unemployed("unemployed_men", "Unemployed men aged 16 to 64", (2,)),
         RESIDENTS,
+        # Census 2021 table TS011, households by deprivation dimensions.
+        # Categories 4 and 5 are households deprived in three and in four of
+        # the four dimensions.
+        nomis_measure(
+            measure_id="households_deprived_in_three_or_more_dimensions",
+            label=(
+                "Households deprived in three or more of the census's four dimensions"
+            ),
+            dataset=CENSUS_DEPRIVATION,
+            filters={"c2021_dep_6": [4, 5]},
+            reason=_CENSUS_REASON,
+            caveat=(
+                "The figures count households, not people, on census day, 21 "
+                "March 2021: those deprived in three or four of the census's "
+                "dimensions of education, employment, health and disability, "
+                "and housing, as ONS defines them. These are not the Index of "
+                "Multiple Deprivation's domains. The employment dimension "
+                "counts unemployment, which the pandemic affected then. "
+                f"{_AGAINST_HOUSEHOLDS}"
+            ),
+            words=HOUSEHOLDS_IN_NEED,
+        ),
+        # Census 2021 table RM028, ethnic group by occupancy rating for
+        # bedrooms, counts the people in each household. Ethnic group 0 is
+        # everyone, and rating 4 is -1 or less: one bedroom or more too few.
+        nomis_measure(
+            measure_id="people_in_overcrowded_households",
+            label=(
+                "People in overcrowded households, with fewer bedrooms than they need"
+            ),
+            dataset=CENSUS_OCCUPANCY,
+            filters={"c2021_eth_8": 0, "c2021_occrat_bedrooms_5": 4},
+            reason=_CENSUS_REASON,
+            caveat=(
+                "The figures count people on census day, 21 March 2021, in "
+                "households with fewer bedrooms than they need for the ages, "
+                "sexes and relationships of the people in them, by the bedroom "
+                "standard. People living in communal establishments, such as "
+                "care homes, are not counted."
+            ),
+        ),
         council_measure(
             measure_id="owed_a_homelessness_duty",
             label="Households owed a homelessness prevention or relief duty",
