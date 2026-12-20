@@ -201,6 +201,21 @@ def test_each_neighbourhood_has_its_class_from_every_page(
             ],
             id="no neighbourhood code",
         ),
+        pytest.param(
+            [
+                FIRST_PAGE,
+                [
+                    _feature(
+                        "E01000001",
+                        "City of London 001A",
+                        "RSF1",
+                        "Smaller rural: Further from a major town or city",
+                        "Rural",
+                    )
+                ],
+            ],
+            id="a neighbourhood listed twice",
+        ),
     ],
 )
 def test_a_changed_table_says_which_source_changed(

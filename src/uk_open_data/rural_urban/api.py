@@ -87,8 +87,8 @@ def load_rural_urban() -> Any:
         "Urban" or "Rural".
 
     Raises:
-        ValueError: If the table is empty or holds a class this does not know,
-            or the kept copy cannot be read.
+        ValueError: If the table is empty, holds a class this does not know
+            or lists a neighbourhood twice, or the kept copy cannot be read.
         requests.RequestException: If the table cannot be fetched.
     """
     path = rural_urban_path()
@@ -137,7 +137,8 @@ def download_rural_urban() -> Path:
         The path of the file written.
 
     Raises:
-        ValueError: If the table is empty or holds a class this does not know.
+        ValueError: If the table is empty, holds a class this does not know
+            or lists a neighbourhood twice.
         requests.RequestException: If the table cannot be fetched.
     """
     content = {"columns": table_columns(_fetch())}
@@ -157,9 +158,10 @@ def _fetch() -> Any:
     features = _query_arcgis_service(RURAL_URBAN_SERVICE).get("features") or []
     if not features:
         raise ValueError(_changed("it holds no neighbourhoods"))
-    return dicts_to_frame(
-        [_row(feature.get("properties") or {}) for feature in features]
-    )
+    rows = [_row(feature.get("properties") or {}) for feature in features]
+    if _repeated([row["geography_code"] for row in rows]):
+        raise ValueError(_changed("a neighbourhood is listed twice"))
+    return dicts_to_frame(rows)
 
 
 def _row(properties: dict[str, Any]) -> dict[str, Any]:
@@ -188,6 +190,11 @@ def _problem(row: dict[str, Any]) -> str | None:
         found = ", ".join(repr(value) for value in (row["ruc_code"], *named))
         return f"it has a class this does not know: {found}"
     return None
+
+
+def _repeated(codes: list[str]) -> bool:
+    """Whether a neighbourhood is listed twice, which would give it two classes."""
+    return len(set(codes)) != len(codes)
 
 
 def _changed(what: str) -> str:
@@ -235,4 +242,4 @@ def _kept_columns(columns: Any) -> dict[str, list[Any]] | None:
     rows = zip(*kept.values(), strict=True)
     if any(_problem(dict(zip(COLUMNS, row, strict=True))) for row in rows):
         return None
-    return kept
+    return None if _repeated(kept["geography_code"]) else kept

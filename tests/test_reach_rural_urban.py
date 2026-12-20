@@ -483,6 +483,10 @@ def _kept_columns(**changed: list[Any]) -> str:
         ),
         pytest.param(_kept_columns(geography_code=None), id="no codes"),
         pytest.param(_kept_columns(ruc_code=["UN1"]), id="a short column"),
+        pytest.param(
+            _kept_columns(geography_code=["E01000001"] * len(fakes.RURAL_URBAN)),
+            id="a neighbourhood listed twice",
+        ),
     ],
 )
 def test_classes_kept_on_this_machine_that_cannot_be_read_are_an_input_error(
