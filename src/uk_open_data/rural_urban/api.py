@@ -26,7 +26,7 @@ from typing import Any
 import narwhals.stable.v2 as nw
 
 from uk_open_data import _caches
-from uk_open_data._frames import dicts_to_frame, get_native_namespace
+from uk_open_data._frames import dicts_to_frame
 from uk_open_data._kept import kept_file, kept_key, read_kept, table_columns, write_kept
 from uk_open_data.geo._catalog import get_service_url
 from uk_open_data.geo.api import _query_arcgis_service
@@ -156,29 +156,35 @@ def download_rural_urban() -> Path:
 def _fetch() -> Any:
     """Fetch the table, page by page, and check each neighbourhood's class."""
     features = _query_arcgis_service(RURAL_URBAN_SERVICE).get("features") or []
-    if not features:
-        raise ValueError(_changed("it holds no neighbourhoods"))
-    rows = [_row(feature.get("properties") or {}) for feature in features]
-    if _repeated([row["geography_code"] for row in rows]):
-        raise ValueError(_changed("a neighbourhood is listed twice"))
+    rows = [
+        {
+            column: (feature.get("properties") or {}).get(field)
+            for column, field in FIELDS.items()
+        }
+        for feature in features
+    ]
+    problem = _problem(rows)
+    if problem is not None:
+        raise ValueError(_changed(problem))
     return dicts_to_frame(rows)
 
 
-def _row(properties: dict[str, Any]) -> dict[str, Any]:
-    """One neighbourhood's row, from the table's fields.
+def _problem(rows: list[dict[str, Any]]) -> str | None:
+    """What is wrong with the table's rows, or None when nothing is."""
+    if not rows:
+        return "it holds no neighbourhoods"
+    for row in rows:
+        problem = _row_problem(row)
+        if problem is not None:
+            return problem
+    codes = [row["geography_code"] for row in rows]
+    if len(set(codes)) < len(codes):
+        # It would give the neighbourhood two classes.
+        return "a neighbourhood is listed twice"
+    return None
 
-    Raises:
-        ValueError: If it has no code, or its class is not one of the six, as
-            ONS names them.
-    """
-    row = {column: properties.get(field) for column, field in FIELDS.items()}
-    problem = _problem(row)
-    if problem is not None:
-        raise ValueError(_changed(problem))
-    return row
 
-
-def _problem(row: dict[str, Any]) -> str | None:
+def _row_problem(row: dict[str, Any]) -> str | None:
     """What is wrong with a neighbourhood's row, or None when nothing is."""
     code = row["geography_code"]
     if not isinstance(code, str) or not code:
@@ -192,11 +198,6 @@ def _problem(row: dict[str, Any]) -> str | None:
     return None
 
 
-def _repeated(codes: list[str]) -> bool:
-    """Whether a neighbourhood is listed twice, which would give it two classes."""
-    return len(set(codes)) != len(codes)
-
-
 def _changed(what: str) -> str:
     """Say that ONS's table has changed, and what was found."""
     return (
@@ -208,6 +209,9 @@ def _changed(what: str) -> str:
 def _read_kept(key: str) -> Any:
     """Read the kept copy of the classes as a DataFrame, and keep its note.
 
+    Each row is checked as a fetched one is, so a copy changed by hand, or
+    kept by a version that read the table differently, is not used.
+
     Args:
         key: The copy's key, as :func:`kept_key` names it.
 
@@ -215,31 +219,24 @@ def _read_kept(key: str) -> Any:
         ValueError: If the kept file does not hold the classes.
     """
     kept = read_kept(RURAL_URBAN_FOLDER, KEPT_NAME, RURAL_URBAN_FILE_FORMAT) or {}
-    columns = _kept_columns(kept.get("columns"))
-    if columns is None:
+    rows = _kept_rows(kept.get("columns"))
+    if rows is None or _problem(rows) is not None:
         msg = (
             f"{KEPT_NAME}.json does not hold the rural-urban classes. Fetch them "
             "again with uk_open_data.rural_urban.download_rural_urban()."
         )
         raise ValueError(msg)
     _NOTES[key] = str(kept.get("note") or "")
-    return get_native_namespace().DataFrame(columns)
+    return dicts_to_frame(rows)
 
 
-def _kept_columns(columns: Any) -> dict[str, list[Any]] | None:
-    """The kept copy's columns, or None when they do not hold the classes.
-
-    Each row is checked as a fetched one is, so a copy changed by hand, or
-    kept by a version that read the table differently, is not used.
-    """
+def _kept_rows(columns: Any) -> list[dict[str, Any]] | None:
+    """The kept copy's rows, or None when its columns are not the table's."""
     if not isinstance(columns, dict) or not all(
         isinstance(columns.get(column), list) for column in COLUMNS
     ):
         return None
-    kept = {column: columns[column] for column in COLUMNS}
-    if len({len(values) for values in kept.values()}) != 1 or not kept[COLUMNS[0]]:
+    kept = [columns[column] for column in COLUMNS]
+    if len({len(values) for values in kept}) != 1:
         return None
-    rows = zip(*kept.values(), strict=True)
-    if any(_problem(dict(zip(COLUMNS, row, strict=True))) for row in rows):
-        return None
-    return None if _repeated(kept["geography_code"]) else kept
+    return [dict(zip(COLUMNS, row, strict=True)) for row in zip(*kept, strict=True)]

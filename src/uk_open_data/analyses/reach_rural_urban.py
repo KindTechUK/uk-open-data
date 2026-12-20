@@ -49,12 +49,10 @@ from uk_open_data.analyses._neighbourhood_reach import (
     keep_catchment,
     keep_located,
     named_area,
-    nations_to_read,
     neighbourhood_table,
     note_catchment,
     note_hidden,
-    note_kept_copy,
-    note_kept_index,
+    note_kept_copies,
     note_located,
     note_no_map,
     note_people,
@@ -77,7 +75,7 @@ from uk_open_data.analyses._steps import (
     read_min_share,
     read_threshold,
 )
-from uk_open_data.analyses.sources import ONS_RURAL_URBAN_2021, kept_copy
+from uk_open_data.analyses.sources import ONS_RURAL_URBAN_2021
 from uk_open_data.rural_urban import (
     kept_rural_urban_note,
     load_rural_urban,
@@ -153,8 +151,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     wanted = analysis_input.options.get("catchment")
     entries, whole = named_area(wanted, COVERED)
     bands, kept_classes = _load_classes(trail)
-    nations = nations_to_read(given.counts, entries)
-    areas, kept = areas_in(nations, bands, trail)
+    areas, kept = areas_in(given.counts, entries, bands, trail)
     located = keep_located(
         given.counts, areas, threshold, analysis_input.mode.name, CLASS, COVERED
     )
@@ -174,9 +171,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     # away a few people left out are known.
     privacy = hide_people_totals(given, located, in_catchment, threshold)
     note_people(given, trail, privacy)
-    note_kept_copy(kept_classes, trail, COVERED)
-    for index, note in kept:
-        note_kept_index(note, trail, index)
+    note_kept_copies(kept_classes, kept, trail, COVERED)
     rural = sum(1 for band in bands.values() if band - 1 in RURAL)
     note_located(
         given.counts,
@@ -272,9 +267,8 @@ def _load_classes(trail: Trail) -> tuple[dict[str, int], str | None]:
         rural_urban_path,
         COVERED,
         "uk_open_data.rural_urban.download_rural_urban()",
-    )
-    trail.sources.append(
-        ONS_RURAL_URBAN_2021 if note is None else kept_copy(ONS_RURAL_URBAN_2021, note)
+        ONS_RURAL_URBAN_2021,
+        trail,
     )
     return {
         str(code): BANDS[ruc]

@@ -58,12 +58,10 @@ from uk_open_data.analyses._neighbourhood_reach import (
     keep_catchment,
     keep_located,
     named_area,
-    nations_to_read,
     neighbourhood_table,
     note_catchment,
     note_hidden,
-    note_kept_copy,
-    note_kept_index,
+    note_kept_copies,
     note_located,
     note_no_map,
     note_people,
@@ -85,7 +83,7 @@ from uk_open_data.analyses._steps import (
     read_min_share,
     read_threshold,
 )
-from uk_open_data.analyses.sources import DFT_CONNECTIVITY_2025, kept_copy
+from uk_open_data.analyses.sources import DFT_CONNECTIVITY_2025
 from uk_open_data.connectivity import (
     connectivity_path,
     kept_connectivity_note,
@@ -178,8 +176,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     scores, kept_scores = _load_scores(mode, trail)
     fifths = _fifths(scores)
     least = sum(1 for fifth in fifths.values() if fifth == 1)
-    nations = nations_to_read(given.counts, entries)
-    areas, kept = areas_in(nations, fifths, trail)
+    areas, kept = areas_in(given.counts, entries, fifths, trail)
     located = keep_located(
         given.counts, areas, threshold, analysis_input.mode.name, SCORE, COVERED
     )
@@ -192,9 +189,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     # away a few people left out are known.
     privacy = hide_people_totals(given, located, in_catchment, threshold)
     note_people(given, trail, privacy)
-    note_kept_copy(kept_scores, trail, COVERED)
-    for index, note in kept:
-        note_kept_index(note, trail, index)
+    note_kept_copies(kept_scores, kept, trail, COVERED)
     note_located(
         given.counts,
         located,
@@ -295,13 +290,6 @@ def _load_scores(mode: str, trail: Trail) -> tuple[dict[str, float], str | None]
         The scores, and the note of the copy kept on this machine, or None
         when they were downloaded.
     """
-    scores, note = read_measure(
-        load_connectivity,
-        kept_connectivity_note,
-        connectivity_path,
-        COVERED,
-        "uk_open_data.connectivity.download_connectivity()",
-    )
     source = replace(
         DFT_CONNECTIVITY_2025,
         used_for=(
@@ -309,7 +297,15 @@ def _load_scores(mode: str, trail: Trail) -> tuple[dict[str, float], str | None]
             "into fifths."
         ),
     )
-    trail.sources.append(source if note is None else kept_copy(source, note))
+    scores, note = read_measure(
+        load_connectivity,
+        kept_connectivity_note,
+        connectivity_path,
+        COVERED,
+        "uk_open_data.connectivity.download_connectivity()",
+        source,
+        trail,
+    )
     column = f"{mode}_overall"
     return {
         str(code): float(score)

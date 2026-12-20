@@ -50,6 +50,7 @@ from uk_open_data.analyses._model import (
     Option,
     Privacy,
     Role,
+    Source,
     Step,
     Table,
 )
@@ -79,6 +80,7 @@ from uk_open_data.analyses._steps import (
     use_postcode_table,
     whole_area,
 )
+from uk_open_data.analyses.sources import kept_copy
 
 ROLES = (
     Role(
@@ -270,23 +272,32 @@ def note_kept_index(note: str | None, trail: Trail, index: Index | None = None) 
     )
 
 
-def note_kept_copy(note: str | None, trail: Trail, what: str) -> None:
-    """Say in the working that the measure was a copy kept on this machine.
+def note_kept_copies(
+    note: str | None,
+    kept: list[tuple[Index, str | None]],
+    trail: Trail,
+    what: str,
+) -> None:
+    """Say in the working which of the measure and indices were kept copies.
 
     Args:
+        note: The note of the measure's copy kept on this machine, or None.
+        kept: Each index read, with the note of its kept copy, or None, as
+            :func:`areas_in` gives them.
         what: The measure, such as "connectivity scores".
     """
-    if note is None:
-        return
-    trail.working.append(
-        Step(
-            title=f"Read the {what} kept on this machine",
-            detail=(
-                f"A copy of the {what} kept on this machine was used, so they "
-                f"were not downloaded. The copy was {note}"
-            ),
+    if note is not None:
+        trail.working.append(
+            Step(
+                title=f"Read the {what} kept on this machine",
+                detail=(
+                    f"A copy of the {what} kept on this machine was used, so "
+                    f"they were not downloaded. The copy was {note}"
+                ),
+            )
         )
-    )
+    for index, index_note in kept:
+        note_kept_index(index_note, trail, index)
 
 
 # --- England and Wales together --------------------------------------------
@@ -324,8 +335,12 @@ def read_measure(
     kept_path: Callable[[], Path | None],
     what: str,
     download: str,
+    source: Source,
+    trail: Trail,
 ) -> tuple[nw.DataFrame, str | None]:
     """Load a measure of every neighbourhood, from a kept copy when there is one.
+
+    The measure's source is cited, as a kept copy when it was one.
 
     Args:
         load: The measure's loader.
@@ -334,6 +349,7 @@ def read_measure(
         what: The measure, such as "connectivity scores".
         download: The call that keeps it again, such as
             "uk_open_data.connectivity.download_connectivity()".
+        source: The measure's source.
 
     Returns:
         The measure, and the note of the copy kept on this machine, or None
@@ -344,7 +360,7 @@ def read_measure(
     """
     kept = kept_path() is not None
     try:
-        return nw.from_native(load(), eager_only=True), kept_note()
+        measure, note = nw.from_native(load(), eager_only=True), kept_note()
     except ValueError as error:
         if not kept:
             raise
@@ -353,6 +369,8 @@ def read_measure(
             f"again with {download}."
         )
         raise AnalysisInputError(msg) from error
+    trail.sources.append(source if note is None else kept_copy(source, note))
+    return measure, note
 
 
 def keep_located(
@@ -434,22 +452,21 @@ def note_located(
         )
 
 
-def nations_to_read(counts: Mapping[str, int], entries: list[str]) -> tuple[str, ...]:
-    """The nations whose neighbourhoods are read: where people live, or named."""
-    placed = {nation for nation, n in people_by_nation(counts).items() if n}
-    wanted = placed | nations_named(entries)
-    return tuple(nation for nation in ENGLAND_AND_WALES if nation in wanted)
-
-
 def areas_in(
-    nations: tuple[str, ...], measured: Collection[str], trail: Trail
+    counts: Mapping[str, int],
+    entries: list[str],
+    measured: Collection[str],
+    trail: Trail,
 ) -> tuple[dict[str, Area], list[tuple[Index, str | None]]]:
     """Each measured neighbourhood's name, local authority and residents.
 
     They come from the nations' indices of deprivation, which give the
-    residents of every 2021 neighbourhood. Only the nations given are read.
+    residents of every 2021 neighbourhood. Only the nations where people live,
+    or that the area served names, are read.
 
     Args:
+        counts: The people in each neighbourhood, by its code.
+        entries: The area served, as :func:`named_area` reads it.
         measured: The codes of the neighbourhoods the measure covers.
 
     Returns:
@@ -458,12 +475,19 @@ def areas_in(
     """
     areas: dict[str, Area] = {}
     kept: list[tuple[Index, str | None]] = []
-    for nation in nations:
+    for nation in _nations_to_read(counts, entries):
         index = INDICES[nation]
         read, note = read_index(index, trail, NEIGHBOURHOODS_USED_FOR)
         kept.append((index, note))
         areas.update((code, area) for code, area in read.items() if code in measured)
     return areas, kept
+
+
+def _nations_to_read(counts: Mapping[str, int], entries: list[str]) -> list[str]:
+    """The nations whose neighbourhoods are read: where people live, or named."""
+    placed = {nation for nation, n in people_by_nation(counts).items() if n}
+    wanted = placed | nations_named(entries)
+    return [nation for nation in ENGLAND_AND_WALES if nation in wanted]
 
 
 def catchment_in_england_and_wales(
@@ -731,16 +755,14 @@ def authority_table(
     lad_names = authority_names(areas)
     total = sum(per_authority.values())
     hide_rest = privacy.total(total) is None
-    core = sorted(
-        ((per_authority[lad], lad) for lad in catchment.lad_codes), reverse=True
-    )
+    core = [(per_authority[lad], lad) for lad in catchment.lad_codes]
     if hide_area:
         # By name: in order of count, the rows would rank the counts they hide.
-        core.sort(key=lambda item: lad_names[item[1]])
+        core.sort(key=lambda item: (lad_names[item[1]], item[1]))
         hide_core = [n > 0 for n, _ in core]
     else:
+        core.sort(reverse=True)
         hide_core = cells_to_hide([n for n, _ in core], threshold)
-    trail.hidden += sum(hide_core)
     rest = [
         (n, lad)
         for lad, n in per_authority.most_common()
@@ -767,17 +789,14 @@ def authority_table(
         row(n, lad, hidden, True)
         for (n, lad), hidden in zip(core, hide_core, strict=True)
     ]
-    hide_named = [hide_area and catchment.covers(lad) for _, lad in named]
-    trail.hidden += sum(hide_named)
     rows += [
-        row(n, lad, hidden, catchment.covers(lad))
-        for (n, lad), hidden in zip(named, hide_named, strict=True)
+        row(n, lad, hide_area and catchment.covers(lad), catchment.covers(lad))
+        for n, lad in named
     ]
     if unnamed:
         hide_others = hide_rest or (
             hide_area and any(catchment.covers(lad) for _, lad in unnamed)
         )
-        trail.hidden += hide_others
         rest_total = sum(n for n, _ in unnamed)
         rows.append(
             {
@@ -792,6 +811,7 @@ def authority_table(
                 "suppressed": hide_others,
             }
         )
+    trail.hidden += sum(entry["suppressed"] for entry in rows)
     return Table(
         id="by_local_authority",
         title="People by local authority",
