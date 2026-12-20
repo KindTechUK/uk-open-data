@@ -1877,6 +1877,9 @@ cannot be reused, and some are already planned.</p>
    from one published file, such as two needs, first add a test that keeping
    them fetches it once, as <code>test_keeping_both_needs_fetches_ukhsa_once</code> in
    <code>tests/test_vaccination_needs.py</code> does.</li>
+<li>If the loader reads one edition, rather than finding the newest itself, add
+   a watch for it to <code>WATCHES</code> in <code>src/uk_open_data/_editions.py</code>. It asks the
+   publisher's list for the newest edition, so a weekly job notices a newer one.</li>
 <li>Run <a href="../#the-checks">the checks</a>, then open a pull request.</li>
 </ol>
 <h2 id="checklist">Checklist</h2>
@@ -1893,6 +1896,7 @@ cannot be reused, and some are already planned.</p>
 <span class="k">- [ ]</span> If it can be kept, its entry has <span class="sb">`downloads`</span>
 <span class="k">- [ ]</span> If several files are kept from one published file, a test shows it is fetched once
 <span class="k">- [ ]</span> Anything its loader holds in memory is forgotten by <span class="sb">`clear_caches()`</span>
+<span class="k">- [ ]</span> If it reads one pinned edition, it has a watch in <span class="sb">`_editions.py`</span>
 <span class="k">- [ ]</span> Lint, format, types, tests and the docs build all pass
 <span class="k">- [ ]</span> Commits are signed off (<span class="sb">`git commit -s`</span>)
 <span class="k">- [ ]</span> The pull request says which tools helped, or &quot;None&quot;
