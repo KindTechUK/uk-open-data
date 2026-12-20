@@ -41,6 +41,8 @@ on each date, as a pandas or polars table, whichever you have:
 Councils in all four nations are listed: 347 on 30 September 2026, with 93,453
 people. A council with no one on support that day is not listed. Section 4
 support before 2018 has no council, so its code and name are missing (null).
+Children seeking asylum on their own are not counted: councils support them,
+not the Home Office.
 
 The [analyses](analyses.md#need-against-reach) take these figures as the need
 `people_seeking_asylum_supported`. It counts everyone on support in each

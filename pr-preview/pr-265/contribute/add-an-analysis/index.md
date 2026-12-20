@@ -10,12 +10,13 @@ the question with us before you start.
 
 One question, the columns a charity brings, the open data it joins, the
 method, a map, and the checks a person must make before using the figures.
-These six are in the package today. Start from the one closest to yours.
+These seven are in the package today. Start from the one closest to yours.
 
 | Analysis | The question | What a charity can bring |
 | --- | --- | --- |
 | `reach-deprivation` | Are we reaching people in the most deprived neighbourhoods? | Postcodes, or counts by neighbourhood |
 | `reach-connectivity` | Are we reaching people in the least-connected neighbourhoods? | Postcodes, or counts by neighbourhood |
+| `reach-rural-urban` | Are we reaching people in rural areas as well as in towns and cities? | Postcodes, or counts by neighbourhood |
 | `need-reach` | Where is need high and our presence low? | Postcodes, or counts by local authority |
 | `who-we-miss` | Who do we reach less than their share of the people who live here? | A group for each person, or counts by group |
 | `provision-gap` | Where is provision thin against need across a region? | Sites, or amounts by local authority |
@@ -74,7 +75,7 @@ source](add-a-data-source.md) first.
    do. Stand in for every web request. Call `check_working` from
    `tests/working_checks.py` on a result.
 5. Add a section for it to `docs/api/analyses.md`, in the same shape as the
-   six there.
+   seven there.
 6. Add its id to `used_by` of each dataset it cites, in `DATASETS` in
    `src/uk_open_data/analyses/datasets.py`, and update the table on the
    [Datasets](../api/datasets.md) page. A test fails until each is done, and
