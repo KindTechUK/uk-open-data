@@ -538,9 +538,11 @@ _SEEKING_ASYLUM = (
     "accommodation, in a hotel, or living with friends or family on money to "
     "live on. The Home Office decides where most of them live, so the figures "
     "show where it houses people, and they change as it opens and closes "
-    "accommodation, hotels above all. People whose claim has been decided, "
-    "and people seeking asylum who are not on its support, are not counted. "
-    "Nor are children seeking asylum on their own, whom councils support. "
+    "accommodation, hotels above all. Some of them have had a decision and are "
+    "still on its support, such as people refused asylum who cannot yet leave "
+    "the UK, whom it supports under Section 4. People seeking asylum who are "
+    "not on its support are not counted, nor are children seeking asylum on "
+    "their own, whom councils support. "
     "A council the Home Office does not list had no one on its support that "
     "day, and counts as none. "
     "Setting the people you help, or what you provide, against them shows "
@@ -552,8 +554,8 @@ def _supported_by_council() -> Any:
     """Each council's people seeking asylum on Home Office support, latest date.
 
     The Home Office counts them by type of support and of accommodation, so
-    each council's rows are added up, by its code. A council whose counts are
-    all held back has none to add up, and is missing. The Home Office lists
+    each council's rows are added up, by its code. A council with any count
+    held back is missing, so it is never part-counted. The Home Office lists
     only the councils with someone on its support, so one it leaves out, by
     any year's code, has none.
     """
@@ -565,6 +567,7 @@ def _supported_by_council() -> Any:
             nw.col("geography_name").first(),
             nw.col("people").sum(),
             nw.col("people").count().alias("counted"),
+            nw.len().alias("listed"),
         )
         .rows(named=True)
     )
@@ -574,7 +577,7 @@ def _supported_by_council() -> Any:
             "geography_code": row["geography_code"],
             "geography_name": row["geography_name"],
             "date": date,
-            "people": row["people"] if row["counted"] else None,
+            "people": row["people"] if row["counted"] == row["listed"] else None,
         }
         for row in totals
     ]
