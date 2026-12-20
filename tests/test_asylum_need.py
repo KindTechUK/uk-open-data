@@ -148,6 +148,11 @@ def test_a_result_counts_people_seeking_asylum() -> None:
         "People seeking asylum on Home Office support"
     )
     assert any("hotels above all" in caveat for caveat in result.caveats)
+    # The Home Office's notes say the table leaves out children seeking
+    # asylum on their own, whom councils support.
+    assert any(
+        "children seeking asylum on their own" in caveat for caveat in result.caveats
+    )
     # The result's own words say "people seeking asylum". Only the source it
     # cites keeps the Home Office's title for the table.
     payload = result.to_dict()

@@ -540,6 +540,7 @@ _SEEKING_ASYLUM = (
     "show where it houses people, and they change as it opens and closes "
     "accommodation, hotels above all. People whose claim has been decided, "
     "and people seeking asylum who are not on its support, are not counted. "
+    "Nor are children seeking asylum on their own, whom councils support. "
     "A council the Home Office does not list had no one on its support that "
     "day, and counts as none. "
     "Setting the people you help, or what you provide, against them shows "
