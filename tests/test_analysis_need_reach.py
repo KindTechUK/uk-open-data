@@ -520,6 +520,14 @@ def test_built_in_needs_can_be_picked_from_a_list():
             "people_seeking_asylum_supported",
             "People seeking asylum on Home Office support",
         ),
+        (
+            "helped_under_prevention_duty_wales",
+            "Households in Wales helped under the homelessness prevention duty",
+        ),
+        (
+            "helped_under_relief_duty_wales",
+            "Households in Wales helped under the homelessness relief duty",
+        ),
     ]
 
 
