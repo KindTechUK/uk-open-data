@@ -163,6 +163,13 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     )
     note_wider_areas(trail, wanted, authority_names(areas))
     in_catchment = keep_catchment(located, areas, catchment, threshold)
+    people = people_by_band(in_catchment, bands, len(BANDS))
+    hide = cells_to_hide(people, threshold, groups=(RURAL, URBAN))
+    hide_area = _hide_councils(located, areas, catchment, threshold, hide)
+    if hide_area:
+        # By name, before the area is written: an area worked out from where
+        # people live lists its local authorities by the counts hidden.
+        catchment = replace(catchment, names=tuple(sorted(catchment.names)))
     # Nothing that counts people is written until the totals that would give
     # away a few people left out are known.
     privacy = hide_people_totals(given, located, in_catchment, threshold)
@@ -183,11 +190,15 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
     )
     note_catchment(located, in_catchment, catchment, privacy, trail, ABOUT)
 
-    people = people_by_band(in_catchment, bands, len(BANDS))
     residents = residents_by_band(areas, bands, catchment, len(BANDS))
-    hide = cells_to_hide(people, threshold, groups=(RURAL, URBAN))
     tables = [_class_table(people, residents, hide, trail)]
-    hide_area = _hide_councils(located, areas, catchment, threshold, hide, trail)
+    if hide_area:
+        trail.working.append(
+            Step(
+                title="Hid the people in each local authority of the area you serve",
+                detail=COUNCILS_HIDDEN,
+            )
+        )
     tables.append(
         authority_table(located, areas, catchment, privacy, trail, hide_area=hide_area)
     )
@@ -313,7 +324,6 @@ def _hide_councils(
     catchment: Catchment,
     threshold: int,
     hide: list[bool],
-    trail: Trail,
 ) -> bool:
     """Whether to hide the people in each local authority of the area served.
 
@@ -322,20 +332,11 @@ def _hide_councils(
     a count either table hides. So when either hides one, the local
     authorities of the area served are hidden.
     """
-    small = any(
+    return any(hide) or any(
         is_small(n, threshold)
         for lad, n in people_by_authority(located, areas).items()
         if catchment.covers(lad)
     )
-    if not small and not any(hide):
-        return False
-    trail.working.append(
-        Step(
-            title="Hid the people in each local authority of the area you serve",
-            detail=COUNCILS_HIDDEN,
-        )
-    )
-    return True
 
 
 CHART = band_chart(

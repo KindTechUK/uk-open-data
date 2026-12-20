@@ -723,7 +723,8 @@ def authority_table(
 
     Args:
         hide_area: Hide every row that counts people of the area served, as
-            another table of them could otherwise be set against this one.
+            another table of them could otherwise be set against this one, and
+            list the local authorities of the area served by name.
     """
     threshold = privacy.threshold
     per_authority = people_by_authority(located, areas)
@@ -733,9 +734,12 @@ def authority_table(
     core = sorted(
         ((per_authority[lad], lad) for lad in catchment.lad_codes), reverse=True
     )
-    hide_core = cells_to_hide([n for n, _ in core], threshold)
     if hide_area:
+        # By name: in order of count, the rows would rank the counts they hide.
+        core.sort(key=lambda item: lad_names[item[1]])
         hide_core = [n > 0 for n, _ in core]
+    else:
+        hide_core = cells_to_hide([n for n, _ in core], threshold)
     trail.hidden += sum(hide_core)
     rest = [
         (n, lad)

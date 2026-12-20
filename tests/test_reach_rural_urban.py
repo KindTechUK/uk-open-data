@@ -317,7 +317,7 @@ def test_a_small_rural_count_is_hidden_with_another_rural_one() -> None:
                 {"lsoa_code": "W01000241", "count": 10},
             ],
             {},
-            [("Newcastle upon Tyne", None), ("Denbighshire", None)],
+            [("Denbighshire", None), ("Newcastle upon Tyne", None)],
             id="a class is hidden",
         ),
         # Every class is shown. Unhidden, County Durham would be its 10 smaller
@@ -362,6 +362,26 @@ def test_local_authorities_are_hidden_when_they_would_give_a_count_away(
         authorities[0][1] is None
     )
     check_working(result)
+
+
+def test_hidden_local_authorities_are_not_listed_in_order_of_their_counts() -> None:
+    # In order of count, the three hidden counts, which add up to the 5 people
+    # shown, would be 3, 1 and 1 or 2, 2 and 1: the last council would be 1.
+    rows = [
+        {"lsoa_code": "E01000005", "count": 3},
+        {"lsoa_code": "E01000008", "count": 1},
+        {"lsoa_code": "E01000010", "count": 1},
+    ]
+
+    result = _run(rows)
+
+    by_name = ["Bristol, City of", "County Durham", "Newcastle upon Tyne"]
+    authorities = result.table("by_local_authority").rows
+    assert [row["lad_name"] for row in authorities] == by_name
+    assert all(row["suppressed"] for row in authorities)
+    assert next(c for c in result.choices if c.id == "catchment").value == by_name
+    area = next(s for s in result.working if s.title == "Set the area you serve")
+    assert area.detail.startswith(f"Area: {', '.join(by_name)}.")
 
 
 def test_the_map_shades_neighbourhoods_by_class() -> None:
