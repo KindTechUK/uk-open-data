@@ -31,6 +31,7 @@ from uk_open_data.areas._ingestion import (
     newest_council_codes,
     newest_lookups,
 )
+from uk_open_data.asylum import api as asylum_api
 from uk_open_data.connectivity import download_connectivity, load_connectivity
 from uk_open_data.crime import api as crime_api
 from uk_open_data.education import list_publications, load_education
@@ -147,6 +148,19 @@ def _vaccinations() -> list[int | None]:
         *(count or None for count in counted["not_vaccinated"].to_list()),
         *_kept(download_need_figures("children_without_mmr1_by_2"), "figures"),
         *_kept(download_need_figures("children_without_mmr2_by_5"), "figures"),
+    ]
+
+
+def _asylum_support() -> list[Any]:
+    """How many councils have people on support on the latest date, and the date.
+
+    The need's figures are kept too, so a council column renamed is caught.
+    """
+    latest = nw.from_native(asylum_api.load_asylum_support("latest"), eager_only=True)
+    return [
+        latest["geography_code"].n_unique() or None,
+        latest["date"][0],
+        *_kept(download_need_figures("people_seeking_asylum_supported"), "figures"),
     ]
 
 
@@ -274,6 +288,7 @@ PROBES: dict[str, Callable[[], Any]] = {
     "dwp-children-low-income": _low_income,
     "ukhsa-childhood-vaccinations": _vaccinations,
     "ons-police-recorded-crime": _crime,
+    "home-office-asylum-support": _asylum_support,
 }
 
 
