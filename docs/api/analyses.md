@@ -652,6 +652,88 @@ result = run_analysis(
     of journeys in October to December 2024, which DfT calls experimental
     statistics, and they say nothing about reaching your own service.
 
+## Reach against rural and urban neighbourhoods
+
+`reach-rural-urban` answers: are we reaching people in rural areas as well as
+in towns and cities? It sets your people against the ONS
+[Rural Urban Classification (2021)](rural-urban.md), which puts every 2021
+neighbourhood (LSOA) of England and Wales in one of six classes. It works like
+[reach against connectivity](#reach-against-connectivity), with the six
+classes in place of connectivity fifths.
+
+**The six classes**, in ONS's order: urban, larger rural, then smaller rural,
+each nearer to a major town or city before further from one. The order is not
+a scale, so the map's stronger shades are later in ONS's list, not more rural.
+The strongest is the darkest on a light page and the lightest on a dark one.
+ONS flags the four larger and smaller rural classes as rural, and the result
+puts that split first: the share of your people in rural neighbourhoods
+against the share of residents, and your reach in them against your reach in
+the urban rest. The table, the chart and the map then show all six. One
+classification covers both nations, so one result can cover both.
+
+An area with no rural neighbourhood, such as a city, gets an answer that says
+so. That is expected, not a fault.
+
+**Names, councils and residents** of each neighbourhood come from the indices
+of deprivation, as in reach against connectivity, and only the nations your
+people were placed in, or that the area you serve names, are read. The classes
+are fetched from the ONS Open Geography Portal, or read from a
+[copy kept on your machine](rural-urban.md#keeping-the-classes-on-this-machine).
+A result that used a kept copy says so in its `sources` and its `working`.
+
+People are placed, counted and hidden as in reach against deprivation, with
+the same input modes and the same rules for the area you serve and for small
+counts. When two counts are hidden, the second is taken from the same side of
+the rural and urban split as the first where it can be, so the rural share can
+still be shown. ONS publishes the class of every neighbourhood, so the people
+by class and by local authority could be set against each other to work out a
+count either one hides. When either hides a count, the people in each local
+authority of the area you serve are hidden too, and those local authorities
+are listed by name, since an order by count would rank them. People in
+Scotland and Northern Ireland are left out, with a warning.
+
+| Figure | Meaning |
+| --- | --- |
+| `people_supplied` | People in the data you gave |
+| `people_located` | People placed in a neighbourhood of England or Wales |
+| `people_in_catchment` | People who live in the area you serve |
+| `share_rural` | Share of them in rural neighbourhoods |
+| `catchment_share_rural` | Share of residents of the area you serve who live in rural neighbourhoods, for comparison |
+| `reach_per_1000_rural` | People reached per 1,000 residents of the rural neighbourhoods of the area you serve |
+| `reach_per_1000_elsewhere` | People reached per 1,000 residents in the rest of the area you serve, which is urban |
+
+The chart `people_by_class` sets the share of your people in each class
+against the share of residents of the area you serve.
+
+| Table | Rows |
+| --- | --- |
+| `by_class` | One per class, named as ONS names it, in ONS's order: people, share of people, residents, share of residents, people per 1,000 |
+| `by_local_authority` | One per local authority; authorities outside the area you serve with few people share one unnamed row |
+| `by_neighbourhood` | One per neighbourhood in the area you serve: class, residents, and people in bands. This feeds the map |
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `suppress_below` | `5` | Counts above zero and below this are hidden |
+| `postcode_lookup` | `"auto"` | As in reach against deprivation |
+| `catchment` | worked out | A local authority name or code, a wider area such as Kent, or a list of them, in England and Wales, or `"England"`, `"Wales"` or `"England and Wales"` |
+| `catchment_min_share` | `0.05` | The share a local authority needs to join a worked-out area |
+
+```python
+result = run_analysis(
+    "reach-rural-urban",
+    clients,
+    columns={"postcode": "Client postcode"},
+    options={"catchment": ["Cumberland"]},
+)
+```
+
+!!! note "Before you use the figures"
+    Read `result.checks` and `result.caveats`. The class describes
+    neighbourhoods, not people, and rural neighbourhoods are large and mixed.
+    "Further from a major town or city" is about the size of places and the
+    distance between them, not about buses or services: pair this result with
+    [reach against connectivity](#reach-against-connectivity) for that.
+
 ## Need against reach
 
 `need-reach` answers: where is need high and our presence low? It covers
@@ -705,6 +787,8 @@ Choose the need with the `need` option:
 | `"unemployed_women"` | Unemployed women aged 16 to 64, not counting full-time students, Census 2021 |
 | `"unemployed_men"` | Unemployed men aged 16 to 64, not counting full-time students, Census 2021 |
 | `"residents"` | Everyone who lives there, of every age, Census 2021. Use it when what you offer is for anyone |
+| `"households_deprived_in_three_or_more_dimensions"` | Households deprived in three or four of the census's four dimensions: education, employment, health and disability, and housing, Census 2021 (TS011). These are ONS's dimensions, not the Index of Multiple Deprivation's domains |
+| `"people_in_overcrowded_households"` | People in households with fewer bedrooms than they need under the bedroom standard, an occupancy rating of -1 or less, Census 2021 (RM028). People in communal establishments, such as care homes, are not counted |
 | `"owed_a_homelessness_duty"` | Households a council assessed as owed a homelessness prevention or relief duty in the latest quarter, England only, from MHCLG |
 | `"in_temporary_accommodation"` | Households in temporary accommodation on the last day of the latest quarter, England only, from MHCLG. A household placed in another council's area is counted by the council that placed it |
 | `"helped_under_prevention_duty_wales"` | Households in Wales threatened with homelessness whose prevention duty (section 66 of the Housing (Wales) Act 2014) ended in the latest financial year, Wales only, from the Welsh Government. Wales counts its duties differently from England, so this is not set beside `owed_a_homelessness_duty` |
@@ -715,6 +799,7 @@ Choose the need with the `need` option:
 | `"children_without_mmr1_by_2"` | Children who turned 2 in the latest year, April to March, without a first dose of the measles, mumps and rubella (MMR) vaccine, England only, from UKHSA. Published for upper-tier councils and shared out to councils |
 | `"children_without_mmr2_by_5"` | Children who turned 5 in the latest year without both doses of MMR, England only, from UKHSA. Published for upper-tier councils and shared out to councils |
 | `"recorded_crime"` | Offences the police recorded in the latest year, excluding fraud, England and Wales, from ONS. Published for community safety partnerships and shared out to councils |
+| `"people_seeking_asylum_supported"` | People seeking asylum on Home Office support on the last day of the latest quarter, England and Wales, from the Home Office: in its accommodation, in hotels, or living with friends or family on money to live on. A council the Home Office doesn't list counts as none |
 | `"violence_against_the_person"` | Offences of violence against the person the police recorded in the latest year, England and Wales, from ONS. Published for community safety partnerships and shared out to councils |
 | `{"dataset": ..., "label": ..., "filters": {...}}` | Any table Nomis publishes by local authority. The filters are the category codes to add up. Counts are asked for (`measures` 20100) unless the filters name another measure |
 
@@ -751,6 +836,12 @@ are DESNZ's modelled estimates for one year, by the Low Income Low Energy
 Efficiency measure, and the result cites the year. DESNZ publishes them as
 Official Statistics in Development, for general patterns and to find places of
 particularly high or low fuel poverty, and the result's caveats say so.
+
+The census need of households deprived in three or more dimensions counts
+**households** in the same way: Nomis has no count of the people in them. The
+overcrowding need counts **people**, everyone in an overcrowded household, so
+the people you helped are set against people. Both describe census day, 21
+March 2021, and count every council, with nothing held back.
 
 The two low income needs count **children** under 16 in families whose income
 is below 60% of the UK's median that year, so the result says "children in low
@@ -1152,10 +1243,12 @@ the postcode table is installed, and with postcodes.io otherwise. Councils are
 compared in today's codes, as in [need against reach](#need-against-reach).
 
 The analysis loads a count of people in every local authority from
-[Nomis](ons.md), of households from [MHCLG or the Welsh
-Government](homelessness.md) or [DESNZ](fuel-poverty.md), or of children from [DWP](low-income.md), divides the
+[Nomis](ons.md), of households from Nomis, [MHCLG or the Welsh
+Government](homelessness.md) or [DESNZ](fuel-poverty.md), of children from
+[DWP](low-income.md) or [UKHSA](vaccinations.md), or of offences from
+[ONS](crime.md), divides the
 provision in each one by it, and lists the high-need local authorities with the
-least provision per 1,000 people, households or children. A local authority is high need when its count is in the top quarter
+least provision per 1,000 people, households, children or offences. A local authority is high need when its count is in the top quarter
 of the area you serve, as in the second analysis.
 
 The `need` option takes the same values as in the second analysis, and the same

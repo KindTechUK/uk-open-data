@@ -27,6 +27,7 @@ import narwhals as nw
 import requests
 
 from uk_open_data import _caches, _http
+from uk_open_data._frames import dicts_to_frame
 from uk_open_data._kept import kept_file, read_kept, write_kept
 from uk_open_data._nations import nations_label
 from uk_open_data.analyses._answers import (
@@ -37,6 +38,7 @@ from uk_open_data.analyses._answers import (
     HOUSEHOLDS_IN_NEED,
     IN_NEED,
     OFFENCES_RECORDED,
+    PEOPLE_SEEKING_ASYLUM,
     NeedWords,
     names,
 )
@@ -55,10 +57,13 @@ from uk_open_data.analyses._steps import (
     where_rows,
 )
 from uk_open_data.analyses.sources import (
+    CENSUS_DEPRIVATION,
+    CENSUS_OCCUPANCY,
     CENSUS_SEX,
     CENSUS_UNEMPLOYMENT,
     DESNZ_FUEL_POVERTY,
     DWP_CHILDREN_LOW_INCOME,
+    HOME_OFFICE_ASYLUM_SUPPORT,
     KEPT_COPY_USED,
     MHCLG_HOMELESSNESS,
     ONS_LOCAL_AUTHORITY_LOOKUPS,
@@ -72,11 +77,13 @@ from uk_open_data.areas import (
     AREA_KINDS,
     CouncilPart,
     bring_forward,
+    current_code,
     local_authorities,
     local_authority_lookup,
     retired,
     todays_codes,
 )
+from uk_open_data.asylum import api as asylum
 from uk_open_data.crime import api as crime
 from uk_open_data.fuel_poverty import api as fuel_poverty
 from uk_open_data.homelessness import api as homelessness
@@ -245,6 +252,7 @@ def nomis_measure(
     caveat: str,
     nations: tuple[str, ...] = ("E", "W"),
     advice: str = _NOMIS_ADVICE,
+    words: NeedWords = IN_NEED,
 ) -> Measure:
     """Describe a count that Nomis publishes by local authority as a need.
 
@@ -263,6 +271,7 @@ def nomis_measure(
         reason=reason,
         caveat=caveat,
         advice=advice,
+        words=words,
     )
 
 
@@ -272,6 +281,7 @@ def nomis_measure(
 # 2 is male. Ages 2 to 5 are the bands from 16 to 64.
 _WORKING_AGE = (2, 3, 4, 5)
 _NOT_STUDENTS = "not counting full-time students"
+_CENSUS_REASON = "The census counts every local authority, with nothing hidden."
 
 
 def _unemployed(measure_id: str, label: str, sexes: tuple[int, ...]) -> Measure:
@@ -285,7 +295,7 @@ def _unemployed(measure_id: str, label: str, sexes: tuple[int, ...]) -> Measure:
             "c_sex": list(sexes),
             "c2021_age_7": list(_WORKING_AGE),
         },
-        reason="The census counts every local authority, with nothing hidden.",
+        reason=_CENSUS_REASON,
         caveat=(
             "The need figures describe census day, 21 March 2021. Unemployment "
             "was affected by the pandemic then and has changed since. Full-time "
@@ -358,17 +368,15 @@ def council_measure(
 
 
 # Census 2021 table TS008, sex. Sex 0 is everyone.
-RESIDENTS = replace(
-    nomis_measure(
-        measure_id="residents",
-        label="Residents of every age",
-        dataset=CENSUS_SEX,
-        filters={"c_sex": 0},
-        reason="The census counts every local authority, with nothing hidden.",
-        caveat=(
-            "The residents are everyone counted on census day, 21 March 2021, "
-            "of every age. Not all of them need what you offer."
-        ),
+RESIDENTS = nomis_measure(
+    measure_id="residents",
+    label="Residents of every age",
+    dataset=CENSUS_SEX,
+    filters={"c_sex": 0},
+    reason=_CENSUS_REASON,
+    caveat=(
+        "The residents are everyone counted on census day, 21 March 2021, "
+        "of every age. Not all of them need what you offer."
     ),
     words=ALL_RESIDENTS,
 )
@@ -526,6 +534,64 @@ def _offences(measure_id: str, label: str, column: str) -> Measure:
     )
 
 
+_SEEKING_ASYLUM = (
+    "The figures count people seeking asylum, adults and children, who were "
+    "on Home Office support on the last day of one quarter: in its "
+    "accommodation, in a hotel, or living with friends or family on money to "
+    "live on. The Home Office decides where most of them live, so the figures "
+    "show where it houses people, and they change as it opens and closes "
+    "accommodation, hotels above all. Some of them have had a decision and are "
+    "still on its support, such as people refused asylum who cannot yet leave "
+    "the UK, whom it supports under Section 4. People seeking asylum who are "
+    "not on its support are not counted, nor are children seeking asylum on "
+    "their own, whom councils support. "
+    "A council the Home Office does not list had no one on its support that "
+    "day, and counts as none. "
+    "Setting the people you help, or what you provide, against them shows "
+    "where you do more or less between places, not a share of them."
+)
+
+
+def _supported_by_council() -> Any:
+    """Each council's people seeking asylum on Home Office support, latest date.
+
+    The Home Office counts them by type of support and of accommodation, so
+    each council's rows are added up, by its code. A council with any count
+    held back is missing, so it is never part-counted. The Home Office lists
+    only the councils with someone on its support, so one it leaves out, by
+    any year's code, has none.
+    """
+    table = nw.from_native(asylum.load_asylum_support(asylum.LATEST), eager_only=True)
+    totals = (
+        table.filter(~nw.col("geography_code").is_null())
+        .group_by("geography_code")
+        .agg(
+            nw.col("geography_name").first(),
+            nw.col("people").sum(),
+            nw.col("people").count().alias("counted"),
+            nw.len().alias("listed"),
+        )
+        .rows(named=True)
+    )
+    as_at = table["date"][0]
+    figures = [
+        {
+            "geography_code": row["geography_code"],
+            "geography_name": row["geography_name"],
+            "date": as_at,
+            "people": row["people"] if row["counted"] == row["listed"] else None,
+        }
+        for row in totals
+    ]
+    reached = {current_code(row["geography_code"]) for row in totals}
+    none = [
+        {"geography_code": code, "geography_name": name, "date": as_at, "people": 0.0}
+        for code, name in local_authorities().items()
+        if code not in reached
+    ]
+    return dicts_to_frame([*figures, *none])
+
+
 _WELSH_DUTIES = (
     "Wales's duties come from the Housing (Wales) Act 2014 and England's from "
     "the Homelessness Reduction Act 2017, so the two nations count differently, "
@@ -574,6 +640,47 @@ MEASURES = {
         _unemployed("unemployed_women", "Unemployed women aged 16 to 64", (1,)),
         _unemployed("unemployed_men", "Unemployed men aged 16 to 64", (2,)),
         RESIDENTS,
+        # Census 2021 table TS011, households by deprivation dimensions.
+        # Categories 4 and 5 are households deprived in three and in four of
+        # the four dimensions.
+        nomis_measure(
+            measure_id="households_deprived_in_three_or_more_dimensions",
+            label=(
+                "Households deprived in three or more of the census's four dimensions"
+            ),
+            dataset=CENSUS_DEPRIVATION,
+            filters={"c2021_dep_6": [4, 5]},
+            reason=_CENSUS_REASON,
+            caveat=(
+                "The figures count households, not people, on census day, 21 "
+                "March 2021: those deprived in three or four of the census's "
+                "dimensions of education, employment, health and disability, "
+                "and housing, as ONS defines them. These are not the Index of "
+                "Multiple Deprivation's domains. The employment dimension "
+                "counts unemployment, which the pandemic affected then. "
+                f"{_AGAINST_HOUSEHOLDS}"
+            ),
+            words=HOUSEHOLDS_IN_NEED,
+        ),
+        # Census 2021 table RM028, ethnic group by occupancy rating for
+        # bedrooms, counts the people in each household. Ethnic group 0 is
+        # everyone, and rating 4 is -1 or less: one bedroom or more too few.
+        nomis_measure(
+            measure_id="people_in_overcrowded_households",
+            label=(
+                "People in overcrowded households, with fewer bedrooms than they need"
+            ),
+            dataset=CENSUS_OCCUPANCY,
+            filters={"c2021_eth_8": 0, "c2021_occrat_bedrooms_5": 4},
+            reason=_CENSUS_REASON,
+            caveat=(
+                "The figures count people on census day, 21 March 2021, in "
+                "households with fewer bedrooms than they need for the ages, "
+                "sexes and relationships of the people in them, by the bedroom "
+                "standard. People living in communal establishments, such as "
+                "care homes, are not counted."
+            ),
+        ),
         council_measure(
             measure_id="owed_a_homelessness_duty",
             label="Households owed a homelessness prevention or relief duty",
@@ -695,6 +802,29 @@ MEASURES = {
             "violence_against_the_person",
             "Violence against the person recorded by the police",
             "violence_against_the_person",
+        ),
+        # The Home Office counts every nation's councils, with today's codes.
+        # The analyses compare England and Wales.
+        council_measure(
+            measure_id="people_seeking_asylum_supported",
+            label="People seeking asylum on Home Office support",
+            source=HOME_OFFICE_ASYLUM_SUPPORT,
+            load=_supported_by_council,
+            column="people",
+            period="date",
+            origin="Home Office",
+            nations=("E", "W"),
+            reason=(
+                "The Home Office counts everyone on its asylum support in each "
+                "council at the end of every quarter, from its own records."
+            ),
+            caveat=_SEEKING_ASYLUM,
+            advice=(
+                "The Home Office's tables may have moved or changed. They are "
+                f"listed at {asylum.DATA_TABLES_PAGE}."
+            ),
+            words=PEOPLE_SEEKING_ASYLUM,
+            edition="As at {}",
         ),
         _welsh_duty(
             "helped_under_prevention_duty_wales",
@@ -1474,6 +1604,7 @@ def clear_need_cache() -> None:
     low_income.clear_cache()
     vaccinations.clear_cache()
     crime.clear_cache()
+    asylum.clear_cache()
     homelessness_wales.clear_cache()
 
 

@@ -15,6 +15,7 @@ from uk_open_data.areas.api import (
     SOURCE_EDITION,
     SOURCE_PAGE,
 )
+from uk_open_data.asylum.api import DATA_TABLES_PAGE as ASYLUM_PAGE
 from uk_open_data.connectivity.api import CONNECTIVITY_PAGE
 from uk_open_data.crime.api import DATASET_PAGE as CRIME_PAGE
 from uk_open_data.education.api import API_DOCS
@@ -41,6 +42,7 @@ from uk_open_data.postcodes.offline import (
     SOURCE_URL,
     postcode_table_info,
 )
+from uk_open_data.rural_urban.api import RURAL_URBAN_PAGE
 from uk_open_data.vaccinations.api import (
     COLLECTION_PAGE as VACCINATIONS_PAGE,
 )
@@ -50,6 +52,8 @@ CENSUS_UNEMPLOYMENT = "NM_2124_1"  # RM024, economic activity status by sex by a
 CENSUS_SEX = "NM_2028_1"  # TS008, sex
 CENSUS_ETHNIC_GROUP = "NM_2041_1"  # TS021, ethnic group
 CENSUS_DISABILITY = "NM_2056_1"  # TS038, disability
+CENSUS_DEPRIVATION = "NM_2031_1"  # TS011, households by deprivation dimensions
+CENSUS_OCCUPANCY = "NM_2128_1"  # RM028, ethnic group by occupancy rating (bedrooms)
 # The neighbourhoods whose centres place each site. The local authorities'
 # centres are those of today's council codes (CODES_YEAR).
 NEIGHBOURHOOD_YEAR = 2021
@@ -258,6 +262,20 @@ DFT_CONNECTIVITY_2025 = Source(
     ),
 )
 
+ONS_RURAL_URBAN_2021 = Source(
+    id="ons-rural-urban-2021",
+    name="Rural Urban Classification (2021) of Lower layer Super Output Areas",
+    publisher="Office for National Statistics, Open Geography Portal",
+    url=RURAL_URBAN_PAGE,
+    licence=OGL,
+    edition="2021, on 2021 neighbourhoods",
+    used_for=(
+        "Whether each neighbourhood is urban, larger rural or smaller rural, "
+        "and nearer to or further from a major town or city."
+    ),
+    attribution=(_BOUNDARY_ATTRIBUTION[0],),
+)
+
 MHCLG_HOMELESSNESS = Source(
     id="mhclg-homelessness",
     name="Statutory homelessness: detailed local authority-level tables",
@@ -310,6 +328,19 @@ DWP_CHILDREN_LOW_INCOME = Source(
         "Children under 16 in relative low income families, before and after "
         "housing costs, in each council."
     ),
+)
+
+HOME_OFFICE_ASYLUM_SUPPORT = Source(
+    id="home-office-asylum-support",
+    name=(
+        "Immigration system statistics: asylum seekers in receipt of support "
+        "by local authority (table Asy_D11)"
+    ),
+    publisher="Home Office",
+    url=ASYLUM_PAGE,
+    licence=OGL,
+    edition="Quarterly. A result names the date it used",
+    used_for="People seeking asylum on Home Office support in each council.",
 )
 
 UKHSA_CHILDHOOD_VACCINATIONS = Source(

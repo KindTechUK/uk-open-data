@@ -482,6 +482,14 @@ def test_built_in_needs_can_be_picked_from_a_list():
         ),
         ("residents", "Residents of every age"),
         (
+            "households_deprived_in_three_or_more_dimensions",
+            "Households deprived in three or more of the census's four dimensions",
+        ),
+        (
+            "people_in_overcrowded_households",
+            "People in overcrowded households, with fewer bedrooms than they need",
+        ),
+        (
             "owed_a_homelessness_duty",
             "Households owed a homelessness prevention or relief duty",
         ),
@@ -507,6 +515,10 @@ def test_built_in_needs_can_be_picked_from_a_list():
         (
             "violence_against_the_person",
             "Violence against the person recorded by the police",
+        ),
+        (
+            "people_seeking_asylum_supported",
+            "People seeking asylum on Home Office support",
         ),
         (
             "helped_under_prevention_duty_wales",

@@ -17,7 +17,7 @@ Lewisham and Greenwich; the counts are invented.
 ## Try it
 
 You need [uv](https://docs.astral.sh/uv/). These lines install the
-`uk-open-data` command, list the six analyses and run one on a spreadsheet of
+`uk-open-data` command, list the seven analyses and run one on a spreadsheet of
 your own.
 
 ```bash

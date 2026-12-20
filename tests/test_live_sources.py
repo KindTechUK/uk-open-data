@@ -31,6 +31,7 @@ from uk_open_data.areas._ingestion import (
     newest_council_codes,
     newest_lookups,
 )
+from uk_open_data.asylum import api as asylum_api
 from uk_open_data.connectivity import download_connectivity, load_connectivity
 from uk_open_data.crime import api as crime_api
 from uk_open_data.education import list_publications, load_education
@@ -46,6 +47,7 @@ from uk_open_data.postcodes import (
     lookup_postcodes,
     postcode_to_lsoa,
 )
+from uk_open_data.rural_urban import download_rural_urban, load_rural_urban
 from uk_open_data.vaccinations import api as vaccinations_api
 
 # A public building's postcode, so nothing about a person is sent.
@@ -94,6 +96,12 @@ def _connectivity() -> Any:
     """Download the connectivity scores and read the kept copy back."""
     download_connectivity()
     return load_connectivity()
+
+
+def _rural_urban() -> Any:
+    """Download the rural-urban classes and read the kept copy back."""
+    download_rural_urban()
+    return load_rural_urban()
 
 
 def _homelessness() -> list[int | None]:
@@ -157,6 +165,19 @@ def _vaccinations() -> list[int | None]:
         *(count or None for count in counted["not_vaccinated"].to_list()),
         *_kept(download_need_figures("children_without_mmr1_by_2"), "figures"),
         *_kept(download_need_figures("children_without_mmr2_by_5"), "figures"),
+    ]
+
+
+def _asylum_support() -> list[Any]:
+    """How many councils have people on support on the latest date, and the date.
+
+    The need's figures are kept too, so a council column renamed is caught.
+    """
+    latest = nw.from_native(asylum_api.load_asylum_support("latest"), eager_only=True)
+    return [
+        latest["geography_code"].n_unique() or None,
+        latest["date"][0],
+        *_kept(download_need_figures("people_seeking_asylum_supported"), "figures"),
     ]
 
 
@@ -256,6 +277,13 @@ PROBES: dict[str, Callable[[], Any]] = {
     ],
     "nomis-nm_2041_1": lambda: _kept(download_residents("ethnic_group"), "residents"),
     "nomis-nm_2056_1": lambda: _kept(download_residents("disability"), "residents"),
+    "nomis-nm_2031_1": lambda: _kept(
+        download_need_figures("households_deprived_in_three_or_more_dimensions"),
+        "figures",
+    ),
+    "nomis-nm_2128_1": lambda: _kept(
+        download_need_figures("people_in_overcrowded_households"), "figures"
+    ),
     "postcodes-io": lambda: lookup_postcodes([PUBLIC_POSTCODE]),
     "ons-postcode-lookup": _postcode_table,
     "ons-local-authority-centres": lambda: _kept(download_centres(), "centres"),
@@ -267,6 +295,7 @@ PROBES: dict[str, Callable[[], Any]] = {
     "simd-2020": lambda: load_imd(nation="Scotland"),
     "nimdm-2017": lambda: load_imd(nation="Northern Ireland"),
     "dft-connectivity-2025": _connectivity,
+    "ons-rural-urban-2021": _rural_urban,
     "mhclg-homelessness": _homelessness,
     "welsh-government-homelessness": _homelessness_wales,
     "ons-code-history": _council_codes,
@@ -277,6 +306,7 @@ PROBES: dict[str, Callable[[], Any]] = {
     "dwp-children-low-income": _low_income,
     "ukhsa-childhood-vaccinations": _vaccinations,
     "ons-police-recorded-crime": _crime,
+    "home-office-asylum-support": _asylum_support,
 }
 
 

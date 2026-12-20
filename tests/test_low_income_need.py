@@ -5,7 +5,15 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
-from need_fakes import COUNCIL_COUNTS, RUNS, area, keep_places, serve_gov_uk
+from need_fakes import (
+    CARDIFF_CENTRE,
+    CARDIFF_RESIDENTS,
+    COUNCIL_COUNTS,
+    RUNS,
+    area,
+    keep_places,
+    serve_gov_uk,
+)
 from spreadsheets import ods
 
 from uk_open_data.analyses import AnalysisResult, run_analysis
@@ -54,10 +62,6 @@ AFTER = [
     ["Glasgow City", "S12000049", 26000.0, 0.29],
     ["Belfast", "N09000003", 11100.0, 0.23],
 ]
-# The shared places are in England. These figures cover Wales too, so Cardiff
-# joins them.
-CARDIFF_RESIDENTS = (("W06000015", "Cardiff", 360000),)
-CARDIFF_CENTRE = (("W06000015", 51.50, -3.20),)
 NEEDS = [
     "children_in_low_income_families",
     "children_in_low_income_families_after_housing_costs",

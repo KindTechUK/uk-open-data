@@ -211,6 +211,7 @@ def run(analysis_input: AnalysisInput) -> AnalysisResult:
                 threshold,
                 deciles,
                 COLUMN,
+                DECILES,
                 "Neighbourhoods in the area you serve: deprivation decile and "
                 "people reached",
             )
@@ -438,6 +439,7 @@ def _decile_table(
         "by_decile",
         "People and residents by deprivation decile, in the area you serve",
         COLUMN,
+        DECILES,
         people,
         residents,
         hide,

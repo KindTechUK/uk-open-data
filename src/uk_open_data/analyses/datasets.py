@@ -25,14 +25,17 @@ from uk_open_data.analyses._need import (
 )
 from uk_open_data.analyses._steps import ENGLAND_AND_WALES
 from uk_open_data.analyses.sources import (
+    CENSUS_DEPRIVATION,
     CENSUS_DISABILITY,
     CENSUS_ETHNIC_GROUP,
+    CENSUS_OCCUPANCY,
     CENSUS_SEX,
     CENSUS_UNEMPLOYMENT,
     DESNZ_FUEL_POVERTY,
     DFE_EDUCATION_STATISTICS,
     DFT_CONNECTIVITY_2025,
     DWP_CHILDREN_LOW_INCOME,
+    HOME_OFFICE_ASYLUM_SUPPORT,
     IOD_2019,
     IOD_2025,
     LIEUTENANCIES_ACT,
@@ -43,6 +46,7 @@ from uk_open_data.analyses.sources import (
     ONS_CODE_HISTORY,
     ONS_LOCAL_AUTHORITY_LOOKUPS,
     ONS_POLICE_RECORDED_CRIME,
+    ONS_RURAL_URBAN_2021,
     POSTCODES_IO,
     SIMD_2020,
     UK_COMPOSITE_IMD,
@@ -66,6 +70,7 @@ from uk_open_data.postcodes.offline import (
     postcode_table_info,
     postcode_table_path,
 )
+from uk_open_data.rural_urban.api import download_rural_urban
 
 logger = logging.getLogger(__name__)
 
@@ -234,7 +239,7 @@ class _NeedDownload:
 _NEED = ("need-reach", "provision-gap", "access-distance")
 # The analyses that place people in neighbourhoods and read their residents
 # from the indices of deprivation.
-_NEIGHBOURHOOD_REACH = ("reach-deprivation", "reach-connectivity")
+_NEIGHBOURHOOD_REACH = ("reach-deprivation", "reach-connectivity", "reach-rural-urban")
 _EVERY_ANALYSIS = (*_NEIGHBOURHOOD_REACH, "who-we-miss", *_NEED)
 # The census tables are published for the local authorities of 2023. The
 # centres, and the figures that give today's codes, are for today's councils.
@@ -252,6 +257,13 @@ _UNEMPLOYMENT = nomis_table(
     CENSUS_UNEMPLOYMENT, "Unemployed people in each local authority."
 )
 _BY_SEX = nomis_table(CENSUS_SEX, "Residents of each local authority, by sex.")
+_DEPRIVED_HOUSEHOLDS = nomis_table(
+    CENSUS_DEPRIVATION,
+    "Households in each local authority deprived in three or more dimensions.",
+)
+_OVERCROWDED_PEOPLE = nomis_table(
+    CENSUS_OCCUPANCY, "People in overcrowded households in each local authority."
+)
 _BY_ETHNIC_GROUP = nomis_table(
     CENSUS_ETHNIC_GROUP, "Residents of each local authority, by ethnic group."
 )
@@ -295,6 +307,14 @@ DATASETS = (
         downloads=(download_connectivity,),
     ),
     Dataset(
+        ONS_RURAL_URBAN_2021,
+        "land-and-property",
+        _NEIGHBOURHOODS,
+        ENGLAND_AND_WALES,
+        ("reach-rural-urban",),
+        downloads=(download_rural_urban,),
+    ),
+    Dataset(
         _UNEMPLOYMENT,
         "business-and-economy",
         _LOCAL_AUTHORITIES,
@@ -309,6 +329,22 @@ DATASETS = (
         ENGLAND_AND_WALES,
         (*_NEED, "who-we-miss"),
         downloads=_kept_for_analyses(_BY_SEX),
+    ),
+    Dataset(
+        _DEPRIVED_HOUSEHOLDS,
+        "people",
+        _LOCAL_AUTHORITIES,
+        ENGLAND_AND_WALES,
+        _NEED,
+        downloads=_kept_for_analyses(_DEPRIVED_HOUSEHOLDS),
+    ),
+    Dataset(
+        _OVERCROWDED_PEOPLE,
+        "people",
+        _LOCAL_AUTHORITIES,
+        ENGLAND_AND_WALES,
+        _NEED,
+        downloads=_kept_for_analyses(_OVERCROWDED_PEOPLE),
     ),
     Dataset(
         MHCLG_HOMELESSNESS,
@@ -342,6 +378,15 @@ DATASETS = (
         _EVERY_NATION,
         _NEED,
         downloads=_kept_for_analyses(DWP_CHILDREN_LOW_INCOME),
+    ),
+    # The loader reads every nation. The analyses compare England and Wales.
+    Dataset(
+        HOME_OFFICE_ASYLUM_SUPPORT,
+        "people",
+        _TODAYS_COUNCILS,
+        _EVERY_NATION,
+        _NEED,
+        downloads=_kept_for_analyses(HOME_OFFICE_ASYLUM_SUPPORT),
     ),
     # Published for upper-tier councils, as they were in 2023. The needs share
     # the figures out to councils.
