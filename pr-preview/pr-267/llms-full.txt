@@ -1079,6 +1079,18 @@ from uk_open_data.crime import load_crime
 partnerships = load_crime()  # join on `geography_code`
 ```
 
+### [Asylum support](asylum.md) — `uk_open_data.asylum`
+
+Load the Home Office's people seeking asylum on its support, by council, type
+of support and type of accommodation, for every council in the United
+Kingdom. Say which quarter: the latest, a date, or all of them.
+
+```python
+from uk_open_data.asylum import load_asylum_support
+
+people = load_asylum_support("latest")  # join on `geography_code`
+```
+
 ### [Council codes and areas](areas.md) — `uk_open_data.areas`
 
 Bring a council code from any year to today's, so figures from sources made in
@@ -1771,6 +1783,88 @@ result = run_analysis(
     of journeys in October to December 2024, which DfT calls experimental
     statistics, and they say nothing about reaching your own service.
 
+## Reach against rural and urban neighbourhoods
+
+`reach-rural-urban` answers: are we reaching people in rural areas as well as
+in towns and cities? It sets your people against the ONS
+[Rural Urban Classification (2021)](rural-urban.md), which puts every 2021
+neighbourhood (LSOA) of England and Wales in one of six classes. It works like
+[reach against connectivity](#reach-against-connectivity), with the six
+classes in place of connectivity fifths.
+
+**The six classes**, in ONS's order: urban, larger rural, then smaller rural,
+each nearer to a major town or city before further from one. The order is not
+a scale, so the map's stronger shades are later in ONS's list, not more rural.
+The strongest is the darkest on a light page and the lightest on a dark one.
+ONS flags the four larger and smaller rural classes as rural, and the result
+puts that split first: the share of your people in rural neighbourhoods
+against the share of residents, and your reach in them against your reach in
+the urban rest. The table, the chart and the map then show all six. One
+classification covers both nations, so one result can cover both.
+
+An area with no rural neighbourhood, such as a city, gets an answer that says
+so. That is expected, not a fault.
+
+**Names, councils and residents** of each neighbourhood come from the indices
+of deprivation, as in reach against connectivity, and only the nations your
+people were placed in, or that the area you serve names, are read. The classes
+are fetched from the ONS Open Geography Portal, or read from a
+[copy kept on your machine](rural-urban.md#keeping-the-classes-on-this-machine).
+A result that used a kept copy says so in its `sources` and its `working`.
+
+People are placed, counted and hidden as in reach against deprivation, with
+the same input modes and the same rules for the area you serve and for small
+counts. When two counts are hidden, the second is taken from the same side of
+the rural and urban split as the first where it can be, so the rural share can
+still be shown. ONS publishes the class of every neighbourhood, so the people
+by class and by local authority could be set against each other to work out a
+count either one hides. When either hides a count, the people in each local
+authority of the area you serve are hidden too, and those local authorities
+are listed by name, since an order by count would rank them. People in
+Scotland and Northern Ireland are left out, with a warning.
+
+| Figure | Meaning |
+| --- | --- |
+| `people_supplied` | People in the data you gave |
+| `people_located` | People placed in a neighbourhood of England or Wales |
+| `people_in_catchment` | People who live in the area you serve |
+| `share_rural` | Share of them in rural neighbourhoods |
+| `catchment_share_rural` | Share of residents of the area you serve who live in rural neighbourhoods, for comparison |
+| `reach_per_1000_rural` | People reached per 1,000 residents of the rural neighbourhoods of the area you serve |
+| `reach_per_1000_elsewhere` | People reached per 1,000 residents in the rest of the area you serve, which is urban |
+
+The chart `people_by_class` sets the share of your people in each class
+against the share of residents of the area you serve.
+
+| Table | Rows |
+| --- | --- |
+| `by_class` | One per class, named as ONS names it, in ONS's order: people, share of people, residents, share of residents, people per 1,000 |
+| `by_local_authority` | One per local authority; authorities outside the area you serve with few people share one unnamed row |
+| `by_neighbourhood` | One per neighbourhood in the area you serve: class, residents, and people in bands. This feeds the map |
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `suppress_below` | `5` | Counts above zero and below this are hidden |
+| `postcode_lookup` | `"auto"` | As in reach against deprivation |
+| `catchment` | worked out | A local authority name or code, a wider area such as Kent, or a list of them, in England and Wales, or `"England"`, `"Wales"` or `"England and Wales"` |
+| `catchment_min_share` | `0.05` | The share a local authority needs to join a worked-out area |
+
+```python
+result = run_analysis(
+    "reach-rural-urban",
+    clients,
+    columns={"postcode": "Client postcode"},
+    options={"catchment": ["Cumberland"]},
+)
+```
+
+!!! note "Before you use the figures"
+    Read `result.checks` and `result.caveats`. The class describes
+    neighbourhoods, not people, and rural neighbourhoods are large and mixed.
+    "Further from a major town or city" is about the size of places and the
+    distance between them, not about buses or services: pair this result with
+    [reach against connectivity](#reach-against-connectivity) for that.
+
 ## Need against reach
 
 `need-reach` answers: where is need high and our presence low? It covers
@@ -1824,6 +1918,8 @@ Choose the need with the `need` option:
 | `"unemployed_women"` | Unemployed women aged 16 to 64, not counting full-time students, Census 2021 |
 | `"unemployed_men"` | Unemployed men aged 16 to 64, not counting full-time students, Census 2021 |
 | `"residents"` | Everyone who lives there, of every age, Census 2021. Use it when what you offer is for anyone |
+| `"households_deprived_in_three_or_more_dimensions"` | Households deprived in three or four of the census's four dimensions: education, employment, health and disability, and housing, Census 2021 (TS011). These are ONS's dimensions, not the Index of Multiple Deprivation's domains |
+| `"people_in_overcrowded_households"` | People in households with fewer bedrooms than they need under the bedroom standard, an occupancy rating of -1 or less, Census 2021 (RM028). People in communal establishments, such as care homes, are not counted |
 | `"owed_a_homelessness_duty"` | Households a council assessed as owed a homelessness prevention or relief duty in the latest quarter, England only, from MHCLG |
 | `"in_temporary_accommodation"` | Households in temporary accommodation on the last day of the latest quarter, England only, from MHCLG. A household placed in another council's area is counted by the council that placed it |
 | `"helped_under_prevention_duty_wales"` | Households in Wales threatened with homelessness whose prevention duty (section 66 of the Housing (Wales) Act 2014) ended in the latest financial year, Wales only, from the Welsh Government. Wales counts its duties differently from England, so this is not set beside `owed_a_homelessness_duty` |
@@ -1834,6 +1930,7 @@ Choose the need with the `need` option:
 | `"children_without_mmr1_by_2"` | Children who turned 2 in the latest year, April to March, without a first dose of the measles, mumps and rubella (MMR) vaccine, England only, from UKHSA. Published for upper-tier councils and shared out to councils |
 | `"children_without_mmr2_by_5"` | Children who turned 5 in the latest year without both doses of MMR, England only, from UKHSA. Published for upper-tier councils and shared out to councils |
 | `"recorded_crime"` | Offences the police recorded in the latest year, excluding fraud, England and Wales, from ONS. Published for community safety partnerships and shared out to councils |
+| `"people_seeking_asylum_supported"` | People seeking asylum on Home Office support on the last day of the latest quarter, England and Wales, from the Home Office: in its accommodation, in hotels, or living with friends or family on money to live on. A council the Home Office doesn't list counts as none |
 | `"violence_against_the_person"` | Offences of violence against the person the police recorded in the latest year, England and Wales, from ONS. Published for community safety partnerships and shared out to councils |
 | `{"dataset": ..., "label": ..., "filters": {...}}` | Any table Nomis publishes by local authority. The filters are the category codes to add up. Counts are asked for (`measures` 20100) unless the filters name another measure |
 
@@ -1870,6 +1967,12 @@ are DESNZ's modelled estimates for one year, by the Low Income Low Energy
 Efficiency measure, and the result cites the year. DESNZ publishes them as
 Official Statistics in Development, for general patterns and to find places of
 particularly high or low fuel poverty, and the result's caveats say so.
+
+The census need of households deprived in three or more dimensions counts
+**households** in the same way: Nomis has no count of the people in them. The
+overcrowding need counts **people**, everyone in an overcrowded household, so
+the people you helped are set against people. Both describe census day, 21
+March 2021, and count every council, with nothing held back.
 
 The two low income needs count **children** under 16 in families whose income
 is below 60% of the UK's median that year, so the result says "children in low
@@ -2271,10 +2374,12 @@ the postcode table is installed, and with postcodes.io otherwise. Councils are
 compared in today's codes, as in [need against reach](#need-against-reach).
 
 The analysis loads a count of people in every local authority from
-[Nomis](ons.md), of households from [MHCLG or the Welsh
-Government](homelessness.md) or [DESNZ](fuel-poverty.md), or of children from [DWP](low-income.md), divides the
+[Nomis](ons.md), of households from Nomis, [MHCLG or the Welsh
+Government](homelessness.md) or [DESNZ](fuel-poverty.md), of children from
+[DWP](low-income.md) or [UKHSA](vaccinations.md), or of offences from
+[ONS](crime.md), divides the
 provision in each one by it, and lists the high-need local authorities with the
-least provision per 1,000 people, households or children. A local authority is high need when its count is in the top quarter
+least provision per 1,000 people, households, children or offences. A local authority is high need when its count is in the top quarter
 of the area you serve, as in the second analysis.
 
 The `need` option takes the same values as in the second analysis, and the same
@@ -2666,6 +2771,81 @@ sources fails and says what to do. The steps are at the top of
 **Licensing:** Office for National Statistics, Open Government Licence v3.0.
 `list_datasets()` lists the tables as `ons-code-history` and
 `ons-local-authority-lookups`.
+
+
+## Asylum support
+
+# Asylum support
+
+The `uk_open_data.asylum` module loads table Asy_D11 of the Home Office's
+[immigration system statistics](https://www.gov.uk/government/statistical-data-sets/immigration-system-statistics-data-tables):
+the people seeking asylum who were in receipt of Home Office support on the
+last day of a quarter, in each council in the United Kingdom.
+
+## `load_asylum_support(quarter)`
+
+```python
+from uk_open_data.asylum import load_asylum_support
+
+people = load_asylum_support("latest")
+people.groupby("geography_name")["people"].sum()
+```
+
+`quarter` has no default, so your code says which figures it reads. The latest
+changes every quarter:
+
+| `quarter` | What it reads |
+|---|---|
+| `"latest"` | The latest quarter in the latest workbook |
+| A date, such as `"30 Jun 2026"` | The quarter ending that day, written as the Home Office writes it. Quarters end on 31 Mar, 30 Jun, 30 Sep and 31 Dec |
+| `"all"` | Every quarter since 2014 |
+
+A date the tables don't hold raises a `ValueError` that says which dates they
+run from and to.
+
+It returns a row for each council, type of support and type of accommodation
+on each date, as a pandas or polars table, whichever you have:
+
+| Column | What it holds |
+|---|---|
+| `geography_code` | The council's code, as the Home Office gives it: the codes of April 2025 in recent quarters. They join to [boundaries](geo.md) and [statistics](ons.md) |
+| `geography_name` | The council's name |
+| `date` | The last day of the quarter, such as "30 Sep 2026" |
+| `support_type` | "Section 95", "Section 98" or "Section 4", the part of the Immigration and Asylum Act 1999 the support is given under |
+| `accommodation_type` | Such as "Dispersal Accommodation", "Contingency Accommodation - Hotel", "Initial Accommodation" or "Subsistence Only", for people who live with friends or family and get money to live on |
+| `people` | Main applicants and their dependants |
+
+Councils in all four nations are listed: 347 on 30 September 2026, with 93,453
+people. A council with no one on support that day is not listed. Section 4
+support before 2018 has no council, so its code and name are missing (null).
+Children seeking asylum on their own are not counted: councils support them,
+not the Home Office.
+
+The [analyses](analyses.md#need-against-reach) take these figures as the need
+`people_seeking_asylum_supported`. It counts everyone on support in each
+council in England and Wales on the latest date. A council the Home Office
+doesn't list counts as none.
+
+The workbook is fetched once and held for the rest of the session.
+`clear_cache()` forgets it, to fetch a new quarter.
+
+## Where the figures come from
+
+The Home Office publishes a new workbook every quarter, at a new address, on
+the immigration system statistics data tables page. The loader asks the
+[gov.uk content API](https://content-api.publishing.service.gov.uk/) for that
+page and reads the file whose title starts "Asylum seekers in receipt of Home
+Office support by local authority detailed datasets". It reads the sheet
+`Data_Asy_D11`, not the pivot table beside it.
+
+If the page lists no such file, or the sheet or a column the loader reads has
+changed, it fails with a `ValueError` naming the Home Office's tables. A
+weekly check fetches the latest workbook to make sure it still reads.
+
+Published by the Home Office under the
+[Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+Credit it as: "Source: Home Office, Immigration system statistics, licensed
+under the Open Government Licence v3.0."
 
 
 ## Command Line
@@ -3100,6 +3280,7 @@ changes the analysis options.
 | --- | --- | --- |
 | `reach-deprivation` | `{"lsoa_code": "E01003189", "count": 12}` | none |
 | `reach-connectivity` | `{"lsoa_code": "E01003189", "count": 12}` | none |
+| `reach-rural-urban` | `{"lsoa_code": "E01003189", "count": 12}` | none |
 | `need-reach` | `{"local_authority": "Lewisham", "count": 120}` | none |
 | `who-we-miss` | `{"group": "Black Caribbean", "count": 40}` | `catchment`, the area you serve |
 | `provision-gap` | `{"local_authority": "Lewisham", "volume": 1200}` | `need`, the people you are trying to reach |
@@ -4055,6 +4236,27 @@ each page as JSON at the page's address followed by `/data`.
 
 ---
 
+## Home Office asylum support
+
+The Home Office publishes its
+[immigration system statistics data tables](https://www.gov.uk/government/statistical-data-sets/immigration-system-statistics-data-tables)
+every quarter, as some forty workbooks attached to one page, each at a new
+address each time. The gov.uk content API lists them:
+`https://www.gov.uk/api/content/government/statistical-data-sets/immigration-system-statistics-data-tables`
+returns JSON whose `details.attachments` give each file's `title` and `url`.
+
+| Item | Value |
+|---|---|
+| File read | The attachment whose title starts "Asylum seekers in receipt of Home Office support by local authority detailed datasets", such as "…, year ending September 2026". A workbook titled "Asylum seekers in receipt of Home Office support detailed datasets" gives the same support without councils |
+| Sheet read | `Data_Asy_D11`, every quarter since 2014 Q1 in one long table. The sheet `Asy_D11` beside it is a pivot table of the same rows |
+| Header | The row whose first cell is "Date (as at...)", below one line of title. The loader takes the mark "(as at...)" out |
+| Columns | `Date (as at...)`, `Support Type`, `UK Region / Nation`, `Local Authority`, `LAD Code`, `Accommodation Type` and `People` |
+| Rows | One per date, type of support, council and type of accommodation. A council with no one on support that day has no row. Section 4 support before 2018 has "N/A - Section 4 (pre-2018)" for its region, council and code |
+| Codes | Councils in all four nations (`E06`, `E07`, `E08`, `E09`, `W06`, `S12` and `N09`), with the codes of April 2025 in recent quarters, such as Sheffield's `E08000039` |
+| Small counts | Shown as they are, down to 1. Nothing is held back |
+
+---
+
 ## StatsWales homelessness
 
 The Welsh Government publishes
@@ -4229,7 +4431,7 @@ from uk_open_data.analyses import list_datasets
 
 for dataset in list_datasets():
     print(dataset.source.id, dataset.topic, dataset.nations, dataset.used_by)
-# iod-2025 people ('E',) ('reach-deprivation', 'reach-connectivity')
+# iod-2025 people ('E',) ('reach-deprivation', 'reach-connectivity', 'reach-rural-urban')
 # nomis-nm_2124_1 business-and-economy ('E', 'W') ('need-reach', ...)
 # ...
 ```
@@ -4399,22 +4601,26 @@ Open Geography Portal.
 <!-- datasets:start -->
 | Dataset | Id | Publisher | Topic | Areas | Nations | Licence | Used by | Can be kept |
 |---|---|---|---|---|---|---|---|---|
-| [English Indices of Deprivation 2025 (File 7)](https://assets.publishing.service.gov.uk/media/691ded56d140bbbaa59a2a7d/File_7_IoD2025_All_Ranks_Scores_Deciles_Population_Denominators.csv) | `iod-2025` | Ministry of Housing, Communities and Local Government | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2021) | England | Open Government Licence v3.0 | `reach-deprivation`, `reach-connectivity` | Yes |
-| [Welsh Index of Multiple Deprivation (WIMD) 2025: index and domain ranks and groups, for Lower layer Super Output Areas](https://stats.gov.wales/en-GB/9706edd9-73ad-4902-bb12-7ccd7038626e) | `wimd-2025` | Welsh Government, through StatsWales | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2021) | Wales | Open Government Licence v3.0 | `reach-deprivation`, `reach-connectivity` | Yes |
-| [Population estimates - small area (2021 based) by single year of age - England and Wales (NM_2014_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2014_1.def.sdmx.json) | `nomis-nm_2014_1` | Office for National Statistics, through Nomis | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2021) | Wales | Open Government Licence v3.0 | `reach-deprivation`, `reach-connectivity` | Yes |
+| [English Indices of Deprivation 2025 (File 7)](https://assets.publishing.service.gov.uk/media/691ded56d140bbbaa59a2a7d/File_7_IoD2025_All_Ranks_Scores_Deciles_Population_Denominators.csv) | `iod-2025` | Ministry of Housing, Communities and Local Government | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2021) | England | Open Government Licence v3.0 | `reach-deprivation`, `reach-connectivity`, `reach-rural-urban` | Yes |
+| [Welsh Index of Multiple Deprivation (WIMD) 2025: index and domain ranks and groups, for Lower layer Super Output Areas](https://stats.gov.wales/en-GB/9706edd9-73ad-4902-bb12-7ccd7038626e) | `wimd-2025` | Welsh Government, through StatsWales | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2021) | Wales | Open Government Licence v3.0 | `reach-deprivation`, `reach-connectivity`, `reach-rural-urban` | Yes |
+| [Population estimates - small area (2021 based) by single year of age - England and Wales (NM_2014_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2014_1.def.sdmx.json) | `nomis-nm_2014_1` | Office for National Statistics, through Nomis | [people](https://www.data.gov.uk/collections/people) | Lower layer Super Output Areas (2021) | Wales | Open Government Licence v3.0 | `reach-deprivation`, `reach-connectivity`, `reach-rural-urban` | Yes |
 | [Transport connectivity metric](https://www.gov.uk/government/publications/transport-connectivity-metric) | `dft-connectivity-2025` | Department for Transport | [transport](https://www.data.gov.uk/collections/transport) | Lower layer Super Output Areas (2021) | England and Wales | Open Government Licence v3.0 | `reach-connectivity` | Yes |
+| [Rural Urban Classification (2021) of Lower layer Super Output Areas](https://geoportal.statistics.gov.uk/datasets/9dbf7613cbb147b8bb8627ddb3568cff) | `ons-rural-urban-2021` | Office for National Statistics, Open Geography Portal | [land-and-property](https://www.data.gov.uk/collections/land-and-property) | Lower layer Super Output Areas (2021) | England and Wales | Open Government Licence v3.0 | `reach-rural-urban` | Yes |
 | [RM024 - Economic activity status by sex by age (NM_2124_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2124_1.def.sdmx.json) | `nomis-nm_2124_1` | Office for National Statistics, through Nomis | [business-and-economy](https://www.data.gov.uk/collections/business-and-economy) | Local authority districts (2023) | England and Wales | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | Yes |
 | [TS008 - Sex (NM_2028_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2028_1.def.sdmx.json) | `nomis-nm_2028_1` | Office for National Statistics, through Nomis | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2023) | England and Wales | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance`, `who-we-miss` | Yes |
+| [TS011 - Households by deprivation dimensions (NM_2031_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2031_1.def.sdmx.json) | `nomis-nm_2031_1` | Office for National Statistics, through Nomis | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2023) | England and Wales | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | Yes |
+| [RM028 - Ethnic group by occupancy rating (bedrooms) (NM_2128_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2128_1.def.sdmx.json) | `nomis-nm_2128_1` | Office for National Statistics, through Nomis | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2023) | England and Wales | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | Yes |
 | [Statutory homelessness: detailed local authority-level tables](https://www.gov.uk/government/statistical-data-sets/live-tables-on-homelessness) | `mhclg-homelessness` | Ministry of Housing, Communities and Local Government | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2025) | England | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | Yes |
 | [Households for which assistance has been provided by outcome (Housing (Wales) Act 2014)](https://stats.gov.wales/en-GB/e856209f-09d4-4e98-824c-19c101813f67) | `welsh-government-homelessness` | Welsh Government, through StatsWales | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2025) | Wales | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | Yes |
 | [Sub-regional fuel poverty statistics](https://www.gov.uk/government/statistics/sub-regional-fuel-poverty-data-2026-2024-data) | `desnz-fuel-poverty` | Department for Energy Security and Net Zero | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2025) | England | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | Yes |
 | [Children in low income families: local area statistics](https://www.gov.uk/government/collections/children-in-low-income-families-local-area-statistics) | `dwp-children-low-income` | Department for Work and Pensions | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2023) | England, Wales, Scotland and Northern Ireland | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | Yes |
+| [Immigration system statistics: asylum seekers in receipt of support by local authority (table Asy_D11)](https://www.gov.uk/government/statistical-data-sets/immigration-system-statistics-data-tables) | `home-office-asylum-support` | Home Office | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2025) | England, Wales, Scotland and Northern Ireland | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | Yes |
 | [Childhood vaccination coverage statistics (COVER programme)](https://www.gov.uk/government/collections/cover-of-vaccination-evaluated-rapidly-cover-programme-statistics) | `ukhsa-childhood-vaccinations` | UK Health Security Agency | [people](https://www.data.gov.uk/collections/people) | Counties and unitary authorities (2023) | England | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | Yes |
 | [Crime in England and Wales: Police Force Area data tables](https://www.ons.gov.uk/peoplepopulationandcommunity/crimeandjustice/datasets/policeforceareadatatables) | `ons-police-recorded-crime` | Office for National Statistics, from Home Office police recorded crime | [people](https://www.data.gov.uk/collections/people) | Community safety partnerships (2025) | England and Wales | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | Yes |
 | [TS021 - Ethnic group (NM_2041_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2041_1.def.sdmx.json) | `nomis-nm_2041_1` | Office for National Statistics, through Nomis | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2023) | England and Wales | Open Government Licence v3.0 | `who-we-miss` | Yes |
 | [TS038 - Disability (NM_2056_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2056_1.def.sdmx.json) | `nomis-nm_2056_1` | Office for National Statistics, through Nomis | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2023) | England and Wales | Open Government Licence v3.0 | `who-we-miss` | Yes |
-| [postcodes.io](https://postcodes.io) | `postcodes-io` | postcodes.io, built on the ONS Postcode Directory | [land-and-property](https://www.data.gov.uk/collections/land-and-property) | Postcodes | England, Wales, Scotland and Northern Ireland | Open Government Licence v3.0 | `reach-deprivation`, `reach-connectivity`, `who-we-miss`, `need-reach`, `provision-gap`, `access-distance` | No |
-| [Postcode to 2021 Census Output Area to Lower Layer Super Output Area to Middle Layer Super Output Area to Local Authority District Lookup in the UK](https://geoportal.statistics.gov.uk) | `ons-postcode-lookup` | Office for National Statistics | [land-and-property](https://www.data.gov.uk/collections/land-and-property) | Postcodes | England and Wales | Open Government Licence v3.0 | `reach-deprivation`, `reach-connectivity`, `who-we-miss`, `need-reach`, `provision-gap`, `access-distance` | Yes |
+| [postcodes.io](https://postcodes.io) | `postcodes-io` | postcodes.io, built on the ONS Postcode Directory | [land-and-property](https://www.data.gov.uk/collections/land-and-property) | Postcodes | England, Wales, Scotland and Northern Ireland | Open Government Licence v3.0 | `reach-deprivation`, `reach-connectivity`, `reach-rural-urban`, `who-we-miss`, `need-reach`, `provision-gap`, `access-distance` | No |
+| [Postcode to 2021 Census Output Area to Lower Layer Super Output Area to Middle Layer Super Output Area to Local Authority District Lookup in the UK](https://geoportal.statistics.gov.uk) | `ons-postcode-lookup` | Office for National Statistics | [land-and-property](https://www.data.gov.uk/collections/land-and-property) | Postcodes | England and Wales | Open Government Licence v3.0 | `reach-deprivation`, `reach-connectivity`, `reach-rural-urban`, `who-we-miss`, `need-reach`, `provision-gap`, `access-distance` | Yes |
 | [Local Authority Districts (December 2025) Boundaries UK](https://geoportal.statistics.gov.uk/) | `ons-local-authority-centres` | Office for National Statistics, Open Geography Portal | [environment](https://www.data.gov.uk/collections/environment) | Local authority districts (2025) | England and Wales | Open Government Licence v3.0 | `access-distance` | Yes |
 | [Lower layer Super Output Areas (December 2021) Boundaries EW](https://geoportal.statistics.gov.uk/) | `ons-neighbourhood-centres-2021` | Office for National Statistics, Open Geography Portal | [environment](https://www.data.gov.uk/collections/environment) | Lower layer Super Output Areas (2021) | England and Wales | Open Government Licence v3.0 | `access-distance` | Yes |
 | [Composite UK Index of Multiple Deprivation](https://raw.githubusercontent.com/mysociety/composite_uk_imd/main/data/uk_index/UK_IMD_E.csv) | `mysociety-composite-uk-imd` | mySociety | [people](https://www.data.gov.uk/collections/people) | Neighbourhoods, data zones and super output areas | England, Wales, Scotland and Northern Ireland | Creative Commons Attribution 4.0 | Loader only | No |
@@ -4423,8 +4629,8 @@ Open Geography Portal.
 | [Scottish Index of Multiple Deprivation 2020](https://www.gov.scot/binaries/content/documents/govscot/publications/statistics/2020/01/scottish-index-of-multiple-deprivation-2020-ranks-and-domain-ranks/documents/scottish-index-of-multiple-deprivation-2020-ranks-and-domain-ranks/scottish-index-of-multiple-deprivation-2020-ranks-and-domain-ranks/govscot%3Adocument/SIMD%2B2020v2%2B-%2Branks.xlsx) | `simd-2020` | Scottish Government | [people](https://www.data.gov.uk/collections/people) | Data zones (2011) | Scotland | Open Government Licence v3.0 | Loader only | No |
 | [Northern Ireland Multiple Deprivation Measure 2017](https://admin.opendatani.gov.uk/dataset/e202fde9-7f0b-4d88-8711-e18a8817cff8/resource/60f31f62-53e7-424c-8fb5-d3b1c66ea277/download/nimdm2017-soa.csv) | `nimdm-2017` | Northern Ireland Statistics and Research Agency | [people](https://www.data.gov.uk/collections/people) | Super output areas (2001) | Northern Ireland | Open Government Licence v3.0 | Loader only | No |
 | [Code History Database, with local authority names and codes](https://geoportal.statistics.gov.uk/datasets/e0bc41722b1a4b76a6ecfff14f91cbb4) | `ons-code-history` | Office for National Statistics, Open Geography Portal | [government-and-parliament](https://www.data.gov.uk/collections/government-and-parliament) | Local authorities, by every year's codes | England, Wales, Scotland and Northern Ireland | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance`, `who-we-miss` | No |
-| [Local authority to county, community safety partnership, police force area, combined authority and region lookups, with 2021 Census residents](https://geoportal.statistics.gov.uk/) | `ons-local-authority-lookups` | Office for National Statistics, Open Geography Portal and Nomis | [government-and-parliament](https://www.data.gov.uk/collections/government-and-parliament) | Local authority districts (2025), with their counties, community safety partnerships, police force areas, combined authorities and regions | England and Wales | Open Government Licence v3.0 | `reach-deprivation`, `reach-connectivity`, `who-we-miss`, `need-reach`, `provision-gap`, `access-distance` | No |
-| [Lieutenancies Act 1997, Schedule 1: the counties of England](https://www.legislation.gov.uk/ukpga/1997/23/schedule/1) | `lieutenancies-act-1997` | The National Archives, legislation.gov.uk | [government-and-parliament](https://www.data.gov.uk/collections/government-and-parliament) | Local authority districts (2025), by ceremonial county | England | Open Government Licence v3.0 | `reach-deprivation`, `reach-connectivity`, `who-we-miss`, `need-reach`, `provision-gap`, `access-distance` | No |
+| [Local authority to county, community safety partnership, police force area, combined authority and region lookups, with 2021 Census residents](https://geoportal.statistics.gov.uk/) | `ons-local-authority-lookups` | Office for National Statistics, Open Geography Portal and Nomis | [government-and-parliament](https://www.data.gov.uk/collections/government-and-parliament) | Local authority districts (2025), with their counties, community safety partnerships, police force areas, combined authorities and regions | England and Wales | Open Government Licence v3.0 | `reach-deprivation`, `reach-connectivity`, `reach-rural-urban`, `who-we-miss`, `need-reach`, `provision-gap`, `access-distance` | No |
+| [Lieutenancies Act 1997, Schedule 1: the counties of England](https://www.legislation.gov.uk/ukpga/1997/23/schedule/1) | `lieutenancies-act-1997` | The National Archives, legislation.gov.uk | [government-and-parliament](https://www.data.gov.uk/collections/government-and-parliament) | Local authority districts (2025), by ceremonial county | England | Open Government Licence v3.0 | `reach-deprivation`, `reach-connectivity`, `reach-rural-urban`, `who-we-miss`, `need-reach`, `provision-gap`, `access-distance` | No |
 | [Explore education statistics API](https://api.education.gov.uk/statistics/docs/) | `dfe-education-statistics` | Department for Education | [people](https://www.data.gov.uk/collections/people) | Local authorities (upper tier), and others | England | Open Government Licence v3.0 | Loader only | No |
 <!-- datasets:end -->
 
@@ -5637,6 +5843,99 @@ See [Data Sources](data-sources.md#postcodesio) for the underlying datasets,
 licensing, and limits.
 
 
+## Rural and urban neighbourhoods
+
+# Rural and urban neighbourhoods
+
+The `uk_open_data.rural_urban` module loads the Office for National Statistics'
+[Rural Urban Classification (2021)](https://geoportal.statistics.gov.uk/datasets/9dbf7613cbb147b8bb8627ddb3568cff)
+of every neighbourhood in England and Wales.
+
+ONS puts each neighbourhood in one of six classes. It looks at the settlement
+most of its residents live in: urban, a larger rural one or a smaller rural
+one. Then it looks at whether they can reach a major town or city, of more
+than 75,000 people, easily or not: "nearer to" or "further from" one. The
+classification follows the 2021 Census, and changes only with the next one.
+
+## `load_rural_urban()`
+
+```python
+from uk_open_data.rural_urban import load_rural_urban
+
+classes = load_rural_urban()
+classes[["geography_code", "ruc_code", "urban_rural"]]
+```
+
+It returns one row per 2021 neighbourhood (Lower layer Super Output Area):
+35,672 rows. `geography_code` joins to [boundaries](geo.md),
+[statistics](ons.md) and the [deprivation index](imd.md). The table is pandas or
+polars, whichever you have.
+
+| Column | What it holds |
+|---|---|
+| `geography_code` | The neighbourhood's 2021 code, such as `E01000001` |
+| `geography_name` | Its name, such as "City of London 001A" |
+| `ruc_code` | Its class, by ONS's code |
+| `ruc_name` | Its class, as ONS names it |
+| `urban_rural` | "Urban" or "Rural" |
+
+The six classes, in ONS's order: urban, larger rural, then smaller rural, each
+nearer to a major town or city before further from one. The order is not a
+scale: a larger rural place further from a city is not less rural than a
+smaller one nearer.
+
+| `ruc_code` | `ruc_name` | `urban_rural` | Neighbourhoods |
+|---|---|---|---|
+| `UN1` | Urban: Nearer to a major town or city | Urban | 27,106 |
+| `UF1` | Urban: Further from a major town or city | Urban | 2,451 |
+| `RLN1` | Larger rural: Nearer to a major town or city | Rural | 2,127 |
+| `RLF1` | Larger rural: Further from a major town or city | Rural | 1,021 |
+| `RSN1` | Smaller rural: Nearer to a major town or city | Rural | 1,735 |
+| `RSF1` | Smaller rural: Further from a major town or city | Rural | 1,232 |
+
+"Further from a major town or city" is about the size of places and the
+distance between them. It says nothing about buses or services: for that, see
+[transport connectivity](connectivity.md).
+
+## In the analyses
+
+[Reach against rural and urban neighbourhoods](analyses.md#reach-against-rural-and-urban-neighbourhoods)
+sets the people a charity reaches in rural neighbourhoods, and in each of the
+six classes, against the residents there.
+
+## Keeping the classes on this machine
+
+ONS gives the table a thousand rows at a time, so fetching it takes 36
+pages. Keep the classes once, when a server is built:
+
+```python
+from uk_open_data.rural_urban import download_rural_urban
+
+download_rural_urban()
+```
+
+From then on `load_rural_urban()` reads the copy, from the data folder beside
+the postcode table (see [Postcodes](postcodes.md)), and uses no network.
+`rural_urban_path()` says where the copy is, or `None` when there is none, and
+`kept_rural_urban_note()` gives the note it was kept with, such as when it was
+fetched, so a result can cite it.
+
+## What is left out
+
+ONS also classifies output areas, and local authorities by their 2024 codes.
+The loader reads only the neighbourhoods. The table also gives each
+neighbourhood's Welsh name, which the loader leaves out.
+
+## The source and how to credit it
+
+| | |
+|---|---|
+| Publisher | Office for National Statistics, Open Geography Portal |
+| Edition | 2021, on 2021 neighbourhoods |
+| Licence | [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/), under the [ONS geography licence](https://www.ons.gov.uk/methodology/geography/licences) |
+| Credit | Source: Office for National Statistics licensed under the Open Government Licence v.3.0 |
+
+
 ## Childhood vaccinations
 
 # Childhood vaccinations
@@ -5956,7 +6255,10 @@ cannot be reused, and some are already planned.
    from one published file, such as two needs, first add a test that keeping
    them fetches it once, as `test_keeping_both_needs_fetches_ukhsa_once` in
    `tests/test_vaccination_needs.py` does.
-7. Run [the checks](index.md#the-checks), then open a pull request.
+7. If the loader reads one edition, rather than finding the newest itself, add
+   a watch for it to `WATCHES` in `src/uk_open_data/_editions.py`. It asks the
+   publisher's list for the newest edition, so a weekly job notices a newer one.
+8. Run [the checks](index.md#the-checks), then open a pull request.
 
 ## Checklist
 
@@ -5975,6 +6277,7 @@ Copy this into your pull request and tick each line.
 - [ ] If it can be kept, its entry has `downloads`
 - [ ] If several files are kept from one published file, a test shows it is fetched once
 - [ ] Anything its loader holds in memory is forgotten by `clear_caches()`
+- [ ] If it reads one pinned edition, it has a watch in `_editions.py`
 - [ ] Lint, format, types, tests and the docs build all pass
 - [ ] Commits are signed off (`git commit -s`)
 - [ ] The pull request says which tools helped, or "None"
@@ -6008,12 +6311,13 @@ the question with us before you start.
 
 One question, the columns a charity brings, the open data it joins, the
 method, a map, and the checks a person must make before using the figures.
-These six are in the package today. Start from the one closest to yours.
+These seven are in the package today. Start from the one closest to yours.
 
 | Analysis | The question | What a charity can bring |
 | --- | --- | --- |
 | `reach-deprivation` | Are we reaching people in the most deprived neighbourhoods? | Postcodes, or counts by neighbourhood |
 | `reach-connectivity` | Are we reaching people in the least-connected neighbourhoods? | Postcodes, or counts by neighbourhood |
+| `reach-rural-urban` | Are we reaching people in rural areas as well as in towns and cities? | Postcodes, or counts by neighbourhood |
 | `need-reach` | Where is need high and our presence low? | Postcodes, or counts by local authority |
 | `who-we-miss` | Who do we reach less than their share of the people who live here? | A group for each person, or counts by group |
 | `provision-gap` | Where is provision thin against need across a region? | Sites, or amounts by local authority |
@@ -6072,7 +6376,7 @@ source](add-a-data-source.md) first.
    do. Stand in for every web request. Call `check_working` from
    `tests/working_checks.py` on a result.
 5. Add a section for it to `docs/api/analyses.md`, in the same shape as the
-   six there.
+   seven there.
 6. Add its id to `used_by` of each dataset it cites, in `DATASETS` in
    `src/uk_open_data/analyses/datasets.py`, and update the table on the
    [Datasets](../api/datasets.md) page. A test fails until each is done, and

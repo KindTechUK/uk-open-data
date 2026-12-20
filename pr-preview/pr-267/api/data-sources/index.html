@@ -929,6 +929,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../rural-urban/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rural and urban neighbourhoods
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../homelessness/" class="md-nav__link">
         
   
@@ -1077,6 +1105,34 @@
     
   
     Police recorded crime
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../asylum/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Asylum support
   
 
     
@@ -1655,6 +1711,17 @@
     <span class="md-ellipsis">
       
         ONS police recorded crime
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#home-office-asylum-support" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Home Office asylum support
       
     </span>
   </a>
@@ -2576,6 +2643,17 @@
     <span class="md-ellipsis">
       
         ONS police recorded crime
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#home-office-asylum-support" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Home Office asylum support
       
     </span>
   </a>
@@ -3821,6 +3899,52 @@ each page as JSON at the page's address followed by <code>/data</code>.</p>
 </tbody>
 </table>
 <hr />
+<h2 id="home-office-asylum-support">Home Office asylum support</h2>
+<p>The Home Office publishes its
+<a href="https://www.gov.uk/government/statistical-data-sets/immigration-system-statistics-data-tables">immigration system statistics data tables</a>
+every quarter, as some forty workbooks attached to one page, each at a new
+address each time. The gov.uk content API lists them:
+<code>https://www.gov.uk/api/content/government/statistical-data-sets/immigration-system-statistics-data-tables</code>
+returns JSON whose <code>details.attachments</code> give each file's <code>title</code> and <code>url</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>File read</td>
+<td>The attachment whose title starts "Asylum seekers in receipt of Home Office support by local authority detailed datasets", such as "…, year ending September 2026". A workbook titled "Asylum seekers in receipt of Home Office support detailed datasets" gives the same support without councils</td>
+</tr>
+<tr>
+<td>Sheet read</td>
+<td><code>Data_Asy_D11</code>, every quarter since 2014 Q1 in one long table. The sheet <code>Asy_D11</code> beside it is a pivot table of the same rows</td>
+</tr>
+<tr>
+<td>Header</td>
+<td>The row whose first cell is "Date (as at...)", below one line of title. The loader takes the mark "(as at...)" out</td>
+</tr>
+<tr>
+<td>Columns</td>
+<td><code>Date (as at...)</code>, <code>Support Type</code>, <code>UK Region / Nation</code>, <code>Local Authority</code>, <code>LAD Code</code>, <code>Accommodation Type</code> and <code>People</code></td>
+</tr>
+<tr>
+<td>Rows</td>
+<td>One per date, type of support, council and type of accommodation. A council with no one on support that day has no row. Section 4 support before 2018 has "N/A - Section 4 (pre-2018)" for its region, council and code</td>
+</tr>
+<tr>
+<td>Codes</td>
+<td>Councils in all four nations (<code>E06</code>, <code>E07</code>, <code>E08</code>, <code>E09</code>, <code>W06</code>, <code>S12</code> and <code>N09</code>), with the codes of April 2025 in recent quarters, such as Sheffield's <code>E08000039</code></td>
+</tr>
+<tr>
+<td>Small counts</td>
+<td>Shown as they are, down to 1. Nothing is held back</td>
+</tr>
+</tbody>
+</table>
+<hr />
 <h2 id="statswales-homelessness">StatsWales homelessness</h2>
 <p>The Welsh Government publishes
 <a href="https://stats.gov.wales/en-GB/e856209f-09d4-4e98-824c-19c101813f67">households for which assistance has been provided by outcome</a>
@@ -4141,7 +4265,7 @@ table. In code:</p>
 
 <span class="k">for</span> <span class="n">dataset</span> <span class="ow">in</span> <span class="n">list_datasets</span><span class="p">():</span>
     <span class="nb">print</span><span class="p">(</span><span class="n">dataset</span><span class="o">.</span><span class="n">source</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">dataset</span><span class="o">.</span><span class="n">topic</span><span class="p">,</span> <span class="n">dataset</span><span class="o">.</span><span class="n">nations</span><span class="p">,</span> <span class="n">dataset</span><span class="o">.</span><span class="n">used_by</span><span class="p">)</span>
-<span class="c1"># iod-2025 people (&#39;E&#39;,) (&#39;reach-deprivation&#39;, &#39;reach-connectivity&#39;)</span>
+<span class="c1"># iod-2025 people (&#39;E&#39;,) (&#39;reach-deprivation&#39;, &#39;reach-connectivity&#39;, &#39;reach-rural-urban&#39;)</span>
 <span class="c1"># nomis-nm_2124_1 business-and-economy (&#39;E&#39;, &#39;W&#39;) (&#39;need-reach&#39;, ...)</span>
 <span class="c1"># ...</span>
 </code></pre></div>
