@@ -571,19 +571,19 @@ def _supported_by_council() -> Any:
         )
         .rows(named=True)
     )
-    date = table["date"][0]
+    as_at = table["date"][0]
     figures = [
         {
             "geography_code": row["geography_code"],
             "geography_name": row["geography_name"],
-            "date": date,
+            "date": as_at,
             "people": row["people"] if row["counted"] == row["listed"] else None,
         }
         for row in totals
     ]
     reached = {current_code(row["geography_code"]) for row in totals}
     none = [
-        {"geography_code": code, "geography_name": name, "date": date, "people": 0.0}
+        {"geography_code": code, "geography_name": name, "date": as_at, "people": 0.0}
         for code, name in local_authorities().items()
         if code not in reached
     ]

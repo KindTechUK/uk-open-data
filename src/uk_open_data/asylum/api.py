@@ -104,11 +104,12 @@ def load_asylum_support(quarter: str) -> Any:
     wanted = _wanted(quarter)
     table = _every_quarter()
     # A copy, so a caller that changes its table does not change the next one.
+    # Filtering makes a new table already.
     if wanted == ALL:
         return table.clone().to_native()
     dates = sorted(table["date"].unique().to_list(), key=_day)
-    date = dates[-1] if wanted == LATEST else _held(wanted, dates)
-    return table.filter(nw.col("date") == date).clone().to_native()
+    chosen = dates[-1] if wanted == LATEST else _held(wanted, dates)
+    return table.filter(nw.col("date") == chosen).to_native()
 
 
 @_caches.register
@@ -139,17 +140,17 @@ def _wanted(quarter: str) -> str:
         raise ValueError(msg) from None
 
 
-def _held(date: str, dates: list[str]) -> str:
-    """Return ``date`` when the tables hold it, or say which dates they hold.
+def _held(asked: str, dates: list[str]) -> str:
+    """Return ``asked`` when the tables hold it, or say which dates they hold.
 
     Args:
-        date: The date asked for.
+        asked: The date asked for.
         dates: The dates the tables hold, earliest first.
     """
-    if date in dates:
-        return date
+    if asked in dates:
+        return asked
     msg = (
-        f"The Home Office's tables have no quarter ending {date}. They run "
+        f"The Home Office's tables have no quarter ending {asked}. They run "
         f"from {dates[0]} to {dates[-1]}, a quarter ending on 31 Mar, 30 Jun, "
         "30 Sep or 31 Dec."
     )
@@ -161,13 +162,20 @@ def _day(text: str) -> datetime:
     return datetime.strptime(text, DATE_FORMAT)
 
 
-def _is_date(text: str) -> bool:
-    """Whether ``text`` is a date as the Home Office writes it."""
+def _date_text(cell: Any) -> str | None:
+    """A date cell as the Home Office writes it, or None if it holds no date.
+
+    A date the sheet keeps as a date, not as text, is written as the Home
+    Office writes it, so only text is read to check it.
+    """
+    if isinstance(cell, date):
+        return cell.strftime(DATE_FORMAT)
+    text = text_or_blank(cell)
     try:
         _day(text)
     except ValueError:
-        return False
-    return True
+        return None
+    return text
 
 
 @lru_cache(maxsize=1)
@@ -201,11 +209,7 @@ def _read_rows(content: bytes) -> Any:
     if missing:
         raise ValueError(_changed(f"sheet {SHEET} has no column '{missing[0]}'"))
     # A row without a date, such as a note below the figures, is left out.
-    read = [
-        row
-        for row in (_row(cells, headings) for cells in rows)
-        if _is_date(row["date"])
-    ]
+    read = [row for row in (_row(cells, headings) for cells in rows) if row["date"]]
     if not read:
         raise ValueError(_changed(f"sheet {SHEET} has no rows"))
     return dicts_to_frame(read)
@@ -216,15 +220,10 @@ def _row(row: dict[str, Any], headings: dict[str, str]) -> dict[str, Any]:
     cells = {name: row[headings[heading]] for heading, name in COLUMNS.items()}
     code = text_or_blank(cells["geography_code"])
     council = _COUNCIL_CODE.fullmatch(code) is not None
-    day = cells["date"]
     return {
         "geography_code": code if council else None,
         "geography_name": text_or_blank(cells["geography_name"]) if council else None,
-        # A date the sheet keeps as a date, not as text, is written as the
-        # Home Office writes it.
-        "date": day.strftime(DATE_FORMAT)
-        if isinstance(day, date)
-        else text_or_blank(day),
+        "date": _date_text(cells["date"]),
         "support_type": text_or_blank(cells["support_type"]),
         "accommodation_type": text_or_blank(cells["accommodation_type"]),
         "people": number_or_none(cells["people"]),
