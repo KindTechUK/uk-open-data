@@ -109,7 +109,8 @@ def load_asylum_support(quarter: str) -> Any:
         return table.clone().to_native()
     dates = sorted(table["date"].unique().to_list(), key=_day)
     chosen = dates[-1] if wanted == LATEST else _held(wanted, dates)
-    return table.filter(nw.col("date") == chosen).to_native()
+    # Numbered from 0 in pandas, as a table read on its own would be.
+    return nw.maybe_reset_index(table.filter(nw.col("date") == chosen)).to_native()
 
 
 @_caches.register

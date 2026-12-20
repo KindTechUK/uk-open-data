@@ -126,6 +126,18 @@ def test_the_latest_quarter_is_read_from_the_councils_workbook(
     ]
 
 
+def test_a_quarter_is_numbered_from_its_first_row(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # In pandas, the latest quarter's rows are numbered as if it were read on
+    # its own, not by where they sit among every quarter's.
+    _serve(monkeypatch)
+
+    table = load_asylum_support("latest")
+
+    assert list(table.index) == [0, 1, 2, 3]
+
+
 def test_a_quarter_is_named_by_the_date_it_ends(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
