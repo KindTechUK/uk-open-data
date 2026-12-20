@@ -253,6 +253,13 @@ PROBES: dict[str, Callable[[], Any]] = {
     ],
     "nomis-nm_2041_1": lambda: _kept(download_residents("ethnic_group"), "residents"),
     "nomis-nm_2056_1": lambda: _kept(download_residents("disability"), "residents"),
+    "nomis-nm_2031_1": lambda: _kept(
+        download_need_figures("households_deprived_in_three_or_more_dimensions"),
+        "figures",
+    ),
+    "nomis-nm_2128_1": lambda: _kept(
+        download_need_figures("people_in_overcrowded_households"), "figures"
+    ),
     "postcodes-io": lambda: lookup_postcodes([PUBLIC_POSTCODE]),
     "ons-postcode-lookup": _postcode_table,
     "ons-local-authority-centres": lambda: _kept(download_centres(), "centres"),
