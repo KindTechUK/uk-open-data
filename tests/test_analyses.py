@@ -9,6 +9,8 @@ import csv
 import io
 import json
 import logging
+import subprocess
+import sys
 import unittest.mock as mock
 from pathlib import Path
 
@@ -279,6 +281,22 @@ def test_list_and_describe_analyses():
     json.dumps(info.to_dict())
 
 
+def test_importing_the_analyses_leaves_logging_to_the_application():
+    # A new process, as this one has imported the analyses already.
+    code = (
+        "import logging, uk_open_data.analyses; "
+        "assert not logging.getLogger().handlers, logging.getLogger().handlers"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+
+
 def test_amount_roles_are_marked_in_every_analysis():
     # A count or a volume is added up, so a lone row's number comes back as
     # its place's total. Nothing else that is a number may come back.
@@ -289,6 +307,7 @@ def test_amount_roles_are_marked_in_every_analysis():
     assert amounts == {
         "reach-deprivation": ["count"],
         "reach-connectivity": ["count"],
+        "reach-rural-urban": ["count"],
         "need-reach": ["count"],
         "who-we-miss": ["count"],
         "provision-gap": ["volume"],
