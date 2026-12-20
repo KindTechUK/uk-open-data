@@ -1076,6 +1076,18 @@ from uk_open_data.crime import load_crime
 partnerships = load_crime()  # join on `geography_code`
 ```
 
+### [Asylum support](asylum.md) — `uk_open_data.asylum`
+
+Load the Home Office's people seeking asylum on its support, by council, type
+of support and type of accommodation, for every council in the United
+Kingdom. Say which quarter: the latest, a date, or all of them.
+
+```python
+from uk_open_data.asylum import load_asylum_support
+
+people = load_asylum_support("latest")  # join on `geography_code`
+```
+
 ### [Council codes and areas](areas.md) — `uk_open_data.areas`
 
 Bring a council code from any year to today's, so figures from sources made in
@@ -1913,6 +1925,7 @@ Choose the need with the `need` option:
 | `"children_without_mmr1_by_2"` | Children who turned 2 in the latest year, April to March, without a first dose of the measles, mumps and rubella (MMR) vaccine, England only, from UKHSA. Published for upper-tier councils and shared out to councils |
 | `"children_without_mmr2_by_5"` | Children who turned 5 in the latest year without both doses of MMR, England only, from UKHSA. Published for upper-tier councils and shared out to councils |
 | `"recorded_crime"` | Offences the police recorded in the latest year, excluding fraud, England and Wales, from ONS. Published for community safety partnerships and shared out to councils |
+| `"people_seeking_asylum_supported"` | People seeking asylum on Home Office support on the last day of the latest quarter, England and Wales, from the Home Office: in its accommodation, in hotels, or living with friends or family on money to live on. A council the Home Office doesn't list counts as none |
 | `"violence_against_the_person"` | Offences of violence against the person the police recorded in the latest year, England and Wales, from ONS. Published for community safety partnerships and shared out to councils |
 | `{"dataset": ..., "label": ..., "filters": {...}}` | Any table Nomis publishes by local authority. The filters are the category codes to add up. Counts are asked for (`measures` 20100) unless the filters name another measure |
 
@@ -2750,6 +2763,81 @@ sources fails and says what to do. The steps are at the top of
 **Licensing:** Office for National Statistics, Open Government Licence v3.0.
 `list_datasets()` lists the tables as `ons-code-history` and
 `ons-local-authority-lookups`.
+
+
+## Asylum support
+
+# Asylum support
+
+The `uk_open_data.asylum` module loads table Asy_D11 of the Home Office's
+[immigration system statistics](https://www.gov.uk/government/statistical-data-sets/immigration-system-statistics-data-tables):
+the people seeking asylum who were in receipt of Home Office support on the
+last day of a quarter, in each council in the United Kingdom.
+
+## `load_asylum_support(quarter)`
+
+```python
+from uk_open_data.asylum import load_asylum_support
+
+people = load_asylum_support("latest")
+people.groupby("geography_name")["people"].sum()
+```
+
+`quarter` has no default, so your code says which figures it reads. The latest
+changes every quarter:
+
+| `quarter` | What it reads |
+|---|---|
+| `"latest"` | The latest quarter in the latest workbook |
+| A date, such as `"30 Jun 2026"` | The quarter ending that day, written as the Home Office writes it. Quarters end on 31 Mar, 30 Jun, 30 Sep and 31 Dec |
+| `"all"` | Every quarter since 2014 |
+
+A date the tables don't hold raises a `ValueError` that says which dates they
+run from and to.
+
+It returns a row for each council, type of support and type of accommodation
+on each date, as a pandas or polars table, whichever you have:
+
+| Column | What it holds |
+|---|---|
+| `geography_code` | The council's code, as the Home Office gives it: the codes of April 2025 in recent quarters. They join to [boundaries](geo.md) and [statistics](ons.md) |
+| `geography_name` | The council's name |
+| `date` | The last day of the quarter, such as "30 Sep 2026" |
+| `support_type` | "Section 95", "Section 98" or "Section 4", the part of the Immigration and Asylum Act 1999 the support is given under |
+| `accommodation_type` | Such as "Dispersal Accommodation", "Contingency Accommodation - Hotel", "Initial Accommodation" or "Subsistence Only", for people who live with friends or family and get money to live on |
+| `people` | Main applicants and their dependants |
+
+Councils in all four nations are listed: 347 on 30 September 2026, with 93,453
+people. A council with no one on support that day is not listed. Section 4
+support before 2018 has no council, so its code and name are missing (null).
+Children seeking asylum on their own are not counted: councils support them,
+not the Home Office.
+
+The [analyses](analyses.md#need-against-reach) take these figures as the need
+`people_seeking_asylum_supported`. It counts everyone on support in each
+council in England and Wales on the latest date. A council the Home Office
+doesn't list counts as none.
+
+The workbook is fetched once and held for the rest of the session.
+`clear_cache()` forgets it, to fetch a new quarter.
+
+## Where the figures come from
+
+The Home Office publishes a new workbook every quarter, at a new address, on
+the immigration system statistics data tables page. The loader asks the
+[gov.uk content API](https://content-api.publishing.service.gov.uk/) for that
+page and reads the file whose title starts "Asylum seekers in receipt of Home
+Office support by local authority detailed datasets". It reads the sheet
+`Data_Asy_D11`, not the pivot table beside it.
+
+If the page lists no such file, or the sheet or a column the loader reads has
+changed, it fails with a `ValueError` naming the Home Office's tables. A
+weekly check fetches the latest workbook to make sure it still reads.
+
+Published by the Home Office under the
+[Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+Credit it as: "Source: Home Office, Immigration system statistics, licensed
+under the Open Government Licence v3.0."
 
 
 ## Command Line
@@ -4140,6 +4228,27 @@ each page as JSON at the page's address followed by `/data`.
 
 ---
 
+## Home Office asylum support
+
+The Home Office publishes its
+[immigration system statistics data tables](https://www.gov.uk/government/statistical-data-sets/immigration-system-statistics-data-tables)
+every quarter, as some forty workbooks attached to one page, each at a new
+address each time. The gov.uk content API lists them:
+`https://www.gov.uk/api/content/government/statistical-data-sets/immigration-system-statistics-data-tables`
+returns JSON whose `details.attachments` give each file's `title` and `url`.
+
+| Item | Value |
+|---|---|
+| File read | The attachment whose title starts "Asylum seekers in receipt of Home Office support by local authority detailed datasets", such as "…, year ending September 2026". A workbook titled "Asylum seekers in receipt of Home Office support detailed datasets" gives the same support without councils |
+| Sheet read | `Data_Asy_D11`, every quarter since 2014 Q1 in one long table. The sheet `Asy_D11` beside it is a pivot table of the same rows |
+| Header | The row whose first cell is "Date (as at...)", below one line of title. The loader takes the mark "(as at...)" out |
+| Columns | `Date (as at...)`, `Support Type`, `UK Region / Nation`, `Local Authority`, `LAD Code`, `Accommodation Type` and `People` |
+| Rows | One per date, type of support, council and type of accommodation. A council with no one on support that day has no row. Section 4 support before 2018 has "N/A - Section 4 (pre-2018)" for its region, council and code |
+| Codes | Councils in all four nations (`E06`, `E07`, `E08`, `E09`, `W06`, `S12` and `N09`), with the codes of April 2025 in recent quarters, such as Sheffield's `E08000039` |
+| Small counts | Shown as they are, down to 1. Nothing is held back |
+
+---
+
 ## Dataset Aliases
 
 Instead of remembering NOMIS dataset IDs like `NM_2002_1`, you can use
@@ -4476,6 +4585,7 @@ Open Geography Portal.
 | [Statutory homelessness: detailed local authority-level tables](https://www.gov.uk/government/statistical-data-sets/live-tables-on-homelessness) | `mhclg-homelessness` | Ministry of Housing, Communities and Local Government | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2025) | England | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | Yes |
 | [Sub-regional fuel poverty statistics](https://www.gov.uk/government/statistics/sub-regional-fuel-poverty-data-2026-2024-data) | `desnz-fuel-poverty` | Department for Energy Security and Net Zero | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2025) | England | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | Yes |
 | [Children in low income families: local area statistics](https://www.gov.uk/government/collections/children-in-low-income-families-local-area-statistics) | `dwp-children-low-income` | Department for Work and Pensions | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2023) | England, Wales, Scotland and Northern Ireland | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | Yes |
+| [Immigration system statistics: asylum seekers in receipt of support by local authority (table Asy_D11)](https://www.gov.uk/government/statistical-data-sets/immigration-system-statistics-data-tables) | `home-office-asylum-support` | Home Office | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2025) | England, Wales, Scotland and Northern Ireland | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | Yes |
 | [Childhood vaccination coverage statistics (COVER programme)](https://www.gov.uk/government/collections/cover-of-vaccination-evaluated-rapidly-cover-programme-statistics) | `ukhsa-childhood-vaccinations` | UK Health Security Agency | [people](https://www.data.gov.uk/collections/people) | Counties and unitary authorities (2023) | England | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | Yes |
 | [Crime in England and Wales: Police Force Area data tables](https://www.ons.gov.uk/peoplepopulationandcommunity/crimeandjustice/datasets/policeforceareadatatables) | `ons-police-recorded-crime` | Office for National Statistics, from Home Office police recorded crime | [people](https://www.data.gov.uk/collections/people) | Community safety partnerships (2025) | England and Wales | Open Government Licence v3.0 | `need-reach`, `provision-gap`, `access-distance` | Yes |
 | [TS021 - Ethnic group (NM_2041_1)](https://www.nomisweb.co.uk/api/v01/dataset/NM_2041_1.def.sdmx.json) | `nomis-nm_2041_1` | Office for National Statistics, through Nomis | [people](https://www.data.gov.uk/collections/people) | Local authority districts (2023) | England and Wales | Open Government Licence v3.0 | `who-we-miss` | Yes |
